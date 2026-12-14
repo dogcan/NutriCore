@@ -208,7 +208,7 @@ def run():
     preferences = {}
     stress = {}
     session = Session()
-    print("NutriCore v0.2.6 | Yalnızca kurgusal eğitim vakaları. Çıkınca veriler silinir.")
+    print("NutriCore v0.2.7 | Yalnızca kurgusal eğitim vakaları. Çıkınca veriler silinir.")
     print("! işlemi iptal eder. Bilinmeyen bilgi, yok anlamına gelmez.")
     while True:
         c = session.current
@@ -219,12 +219,15 @@ def run():
         print("6 Kompozisyon   7 Beslenme   8 Klinik ve yaşam tarzı   9 Kaynaklar")
         print("10 Örnek vaka aç   11 Vaka değiştir   12 Enerji karşılaştırması   13 Yöntem seçimi   14 Aktivite ve TEE   15 Ağırlık yönetimi   16 Klinik stres   17 Makrolar   18 Protein   19 Sıvı   20 Mineraller")
         print("21 Merkezi vaka raporu   22 Besin veri tabanı   23 USDA SR Legacy   24 Türkçe ara   25 Filtre ve karşılaştır   26 Genişletilmiş veriler")
-        print("27 Porsiyon ve ev ölçüleri   28 Tarifler   0 Çıkış")
+        print("27 Porsiyon ve ev ölçüleri   28 Tarifler   29 Pişirme analizi   0 Çıkış")
         try:
             op=ask("Seçim")
             if op=="0":
                 if not session.cases or ask("Oturum verileri silinecek. Çık? e/h","h")=="e":
                     return
+            elif op=="29":
+                from app.services.cooking import cooking_menu
+                cooking_menu(ask)
             elif op=="28":
                 recipe_menu(ask)
             elif op=="27":
