@@ -84,7 +84,7 @@ def test_profiles(root):
 
 def test_cli(root,monkeypatch,capsys):
     monkeypatch.setattr("app.database.catalog.ROOT",root)
-    answers = iter(["1","0"]+["1","1"]*4+["1","60","1","1","1","1","3","5","1","3","Test"])
+    answers = iter(["1","0"]+["1","1"]*4+["1","60","e","1","1","1","1","3","5","1","3","Test"])
     match_menu(lambda *_:next(answers))
     out = capsys.readouterr().out
     assert "141.2500" in out and "132.9000" in out and "Kaydedildi" in out

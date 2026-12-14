@@ -35,6 +35,9 @@ def choose(db,ask,line):
                 each = number(ask("Bir TAM adetten elde edilen seçili ürünün yenilebilir gramı"))
                 if not each:
                     raise ValueError("Gram sıfır olamaz.")
+                print(f"{line.name} • {line.net:f} adet × {each:f} g = {line.net*each:f} g")
+                if ask("Bu dönüşümü onaylıyor musun? e/h", "h").lower() != "e":
+                    continue
             level = int(ask("Eşleşmeye güvenin • 1 yaklaşık  2 yüksek  3 düşük","1"))
             if not 1<=level<=3:
                 raise ValueError("1–3 arasında seç.")
