@@ -189,15 +189,16 @@ def sources():
 
 def run():
     from app.services.energy_view import energy_menu
+    from app.services.choice_view import show_choice
     session = Session()
-    print("NutriCore v0.1.0 | Yalnızca kurgusal eğitim vakaları. Çıkınca veriler silinir.")
+    print("NutriCore v0.1.1 | Yalnızca kurgusal eğitim vakaları. Çıkınca veriler silinir.")
     print("! işlemi iptal eder. Bilinmeyen bilgi, yok anlamına gelmez.")
     while True:
         c = session.current
         print("\nAktif vaka:", c.name if c else "Yok", "| Oturum:",len(session.cases))
         print("1 Yeni vaka   2 Özet   3 Bilgileri düzelt   4 Antropometri   5 Ağırlık geçmişi")
         print("6 Kompozisyon   7 Beslenme   8 Klinik ve yaşam tarzı   9 Kaynaklar")
-        print("10 Örnek vaka aç   11 Vaka değiştir   12 Enerji karşılaştırması   0 Çıkış")
+        print("10 Örnek vaka aç   11 Vaka değiştir   12 Enerji karşılaştırması   13 Yöntem seçimi   0 Çıkış")
         try:
             op=ask("Seçim")
             if op=="0":
@@ -214,6 +215,8 @@ def run():
                 session.select(ask("Vaka etiketi"))
             elif not c:
                 print("Önce 1 veya 10 ile vaka aç.")
+            elif op=="13":
+                show_choice(c,ask)
             elif op=="12":
                 energy_menu(c)
             elif op=="2":

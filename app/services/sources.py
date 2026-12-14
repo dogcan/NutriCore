@@ -117,4 +117,10 @@ SOURCES = build_registry([
     dict(id="pmi24",title="ESPEN practical guideline: Nutritional support for polymorbid medical inpatients",
          author="Wunderle C et al.",year=2024,kind="guideline",
          url="https://academy.espen.org/files/ESPEN-Guidelines/ESPEN-practical-guideline-Nutritional-support-for-polymorbid-medical-inpatients.pdf#page=7",checked="2026-12-14"),
+    dict(id="geri22",title="ESPEN practical guideline: Clinical nutrition and hydration in geriatrics",
+         author="Volkert D et al.",year=2022,kind="guideline",
+         url="https://www.espen.org/files/ESPEN-Guidelines/ESPEN_practical_guideline_Clinical_nutrition_and_hydration_in_geriatrics.pdf",checked="2026-12-14"),
+    dict(id="obesity16",title="Estimation of energy expenditure using prediction equations in overweight and obese adults: a systematic review",
+         author="Madden AM et al.",year=2016,kind="study",pmid=26923904,
+         url="https://pubmed.ncbi.nlm.nih.gov/26923904/",checked="2026-12-14"),
 ])

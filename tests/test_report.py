@@ -36,4 +36,4 @@ def test_demo(monkeypatch, capsys):
     main()
     report = capsys.readouterr().out
     assert "0,963" in report and "0,589" in report
-    assert "22 kaynak, 12 kural" in report
+    assert "24 kaynak, 12 kural" in report
