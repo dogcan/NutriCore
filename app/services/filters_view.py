@@ -7,8 +7,10 @@ from app.database.filters import RATIOS,read_foods,filters,search,compare
 def fmt(value):
     if value is None:
         return "—"
-    if 0<value<0.005:
-        return "<0.005"
+    if 0<value<0.0001:
+        return "<0.0001"
+    if value<1 and value!=round(value,2):
+        return f"{value:.4f}"
     return f"{value:.2f}"
 
 
@@ -17,7 +19,11 @@ def filters_menu(ask):
         with catalog() as db:
             records=install(db)
             labels={k:f"{name} ({unit})" for k,name,unit in db.execute("SELECT code,name,unit FROM nutrients")}
+            if "leu" in labels:
+                labels.update(bcaa="BCAA (g, hesap)",epa_dha="EPA + DHA (g, hesap)")
             labels.update({k:v[0] for k,v in RATIOS.items()})
+            if "leu" not in labels:
+                labels.pop("leu_pro")
             foods=read_foods(db,records)
     except (sqlite3.Error,OSError) as exc:
         print("Katalog açılamadı.",exc)
@@ -38,7 +44,7 @@ def filters_menu(ask):
                     print("  USDA •",r["original"])
             print(f"{'Karşılaştırma':<35}",*(f"{i:>12}" for i in ids))
             for k,vals in values.items():
-                if k=="protein100":
+                if k==next(x for x in labels if x in RATIOS):
                     print("Yoğunluk • porsiyondan bağımsız")
                 print(f"{labels[k]:<35}",*(f"{fmt(n):>12}" for n in vals))
             continue

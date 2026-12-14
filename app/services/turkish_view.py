@@ -33,6 +33,6 @@ def turkish_menu(ask):
             with catalog() as db:
                 for code,name,unit in db.execute("SELECT code,name,unit FROM nutrients ORDER BY rowid"):
                     n,_=totals(db,[(item["id"],grams)],code)
-                    print(f"{name:<28}", "Bilinmiyor" if n is None else f"{n:.2f} {unit}")
+                    print(f"{name:<28}", "Bilinmiyor" if n is None else (f"{n:.2f} {unit}" if n == round(n,2) else f"{n.normalize():f} {unit}"))
     except (OSError,sqlite3.Error) as exc:
         print("Türkçe katalog açılamadı.",exc)

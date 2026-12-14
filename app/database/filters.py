@@ -4,6 +4,7 @@ from app.database.usda import SOURCE
 from app.database.turkish import words
 
 RATIOS = {
+    "leu_pro": ("Lösin mg/g protein","leu","protein",1000),
     "protein100": ("Protein g/100 kcal","protein","energy",100),
     "fiber100": ("Lif g/100 kcal","fiber","energy",100),
     "p_pro": ("Fosfor mg/g protein","p","protein",1),
@@ -25,6 +26,10 @@ def density(row):
     out={}
     for code,(_,a,b,mult) in RATIOS.items():
         out[code]=row[a]*mult/row[b] if row.get(a) is not None and row.get(b) else None
+    if all(row.get(k) is not None for k in ("ile","leu","val")):
+        out["bcaa"]=row["ile"]+row["leu"]+row["val"]
+    if row.get("epa") is not None and row.get("dha") is not None:
+        out["epa_dha"]=row["epa"]+row["dha"]
     return out
 
 

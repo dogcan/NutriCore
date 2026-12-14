@@ -24,7 +24,7 @@ def rows(z,table):
 
 def counts(db,sid):
     return (db.execute("SELECT COUNT(*) FROM foods WHERE source_id=?",(sid,)).fetchone()[0],
-            db.execute("SELECT COUNT(*) FROM food_nutrients WHERE source_id=?",(sid,)).fetchone()[0])
+            db.execute("SELECT COUNT(*) FROM food_nutrients WHERE source_id=? AND nutrient_code IN (" + ",".join("?" for _ in CODES) + ")",(sid,*CODES.values())).fetchone()[0])
 
 
 def verified(db,sid):

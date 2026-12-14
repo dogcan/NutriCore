@@ -1,0 +1,68 @@
+id,code,label,unit,original,count
+1007,ash,Kül,G,Ash,7790
+1009,starch,Nişasta,G,Starch,1167
+2000,sugars,Toplam şeker,G,"Sugars, Total",6007
+1010,sucrose,Sakkaroz,G,Sucrose,1733
+1011,glucose,Glikoz,G,Glucose,1740
+1012,fructose,Fruktoz,G,Fructose,1745
+1013,lactose,Laktoz,G,Lactose,1712
+1014,maltose,Maltoz,G,Maltose,1711
+1075,galactose,Galaktoz,G,Galactose,1579
+1057,caffeine,Kafein,MG,Caffeine,5215
+1098,cu,Bakır,MG,"Copper, Cu",7284
+1099,fluoride,Florür,UG,"Fluoride, F",538
+1101,mn,Manganez,MG,"Manganese, Mn",6492
+1103,se,Selenyum,UG,"Selenium, Se",6865
+1106,vit_a,A vitamini (RAE),UG,"Vitamin A, RAE",6918
+1105,retinol,Retinol,UG,Retinol,6788
+1107,beta_car,Beta karoten,UG,"Carotene, beta",5440
+1108,alpha_car,Alfa karoten,UG,"Carotene, alpha",5352
+1109,vit_e,E vitamini (alfa tokoferol),MG,Vitamin E (alpha-tocopherol),5580
+1114,vit_d,D vitamini (D2 + D3),UG,Vitamin D (D2 + D3),5185
+1111,d2,D2 vitamini,UG,Vitamin D2 (ergocalciferol),138
+1112,d3,D3 vitamini,UG,Vitamin D3 (cholecalciferol),1819
+1122,lycopene,Likopen,UG,Lycopene,5314
+1162,vit_c,C vitamini,MG,"Vitamin C, total ascorbic acid",7332
+1165,b1,B1 (tiamin),MG,Thiamin,7402
+1166,b2,B2 (riboflavin),MG,Riboflavin,7421
+1167,b3,B3 (niasin),MG,Niacin,7402
+1170,b5,B5 (pantotenik asit),MG,Pantothenic acid,6376
+1175,b6,B6 vitamini,MG,Vitamin B-6,7262
+1177,folate,B9 (toplam folat),UG,"Folate, total",6851
+1186,folic_acid,Folik asit,UG,Folic acid,6500
+1187,food_folate,Besin folatı,UG,"Folate, food",6722
+1190,dfe,Folat (DFE),UG,"Folate, DFE",6482
+1178,b12,B12 vitamini,UG,Vitamin B-12,7113
+1180,choline,Toplam kolin,MG,"Choline, total",4611
+1185,k1,K1 (filokinon),UG,Vitamin K (phylloquinone),5054
+1183,mk4,K2 (MK-4),UG,Vitamin K (Menaquinone-4),606
+1253,chol,Kolesterol,MG,Cholesterol,7394
+1257,trans,Trans yağ asitleri,G,"Fatty acids, total trans",4179
+1258,sfa,Doymuş yağ asitleri,G,"Fatty acids, total saturated",7450
+1292,mufa,Tekli doymamış yağ asitleri,G,"Fatty acids, total monounsaturated",7277
+1293,pufa,Çoklu doymamış yağ asitleri,G,"Fatty acids, total polyunsaturated",7279
+1404,ala,ALA (18:3 n-3),G,"PUFA 18:3 n-3 c,c,c (ALA)",1967
+1278,epa,EPA (20:5 n-3),G,PUFA 20:5 n-3 (EPA),5800
+1272,dha,DHA (22:6 n-3),G,PUFA 22:6 n-3 (DHA),5772
+1280,dpa,DPA (22:5 n-3),G,PUFA 22:5 n-3 (DPA),5756
+1316,la,"Linoleik asit (18:2 n-6 c,c)",G,"PUFA 18:2 n-6 c,c",1842
+1406,aa,Araşidonik asit (20:4 n-6),G,PUFA 20:4 n-6,1260
+1210,trp,Triptofan,G,Tryptophan,5030
+1211,thr,Treonin,G,Threonine,5080
+1212,ile,İzolösin,G,Isoleucine,5084
+1213,leu,Lösin,G,Leucine,5083
+1214,lys,Lizin,G,Lysine,5097
+1215,met,Metiyonin,G,Methionine,5096
+1216,cys,Sistin,G,Cystine,4930
+1217,phe,Fenilalanin,G,Phenylalanine,5079
+1218,tyr,Tirozin,G,Tyrosine,5049
+1219,val,Valin,G,Valine,5083
+1220,arg,Arjinin,G,Arginine,5070
+1221,his,Histidin,G,Histidine,5076
+1222,alanine,Alanin,G,Alanine,5025
+1223,asp,Aspartik asit,G,Aspartic acid,4872
+1224,glu,Glutamik asit,G,Glutamic acid,5029
+1225,gly,Glisin,G,Glycine,5025
+1226,pro,Prolin,G,Proline,5017
+1227,ser,Serin,G,Serine,5025
+1228,hyp,Hidroksiprolin,G,Hydroxyproline,1431
