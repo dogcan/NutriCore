@@ -21,7 +21,7 @@ def records(root):
 
 @pytest.mark.parametrize("q,n",[("TAVUK GÖĞSÜ",33),("tavuk gogsu",33),("göğüs tavuk",33),
     ("tavuk ızgara",2),("tavuk cig",3),("hiyar",1),("ıspanak",1),("ISPANAK",1),
-    ("YOGURT",1),("yumurta beyazi",1),("nohut",5),("171534",1),("bulgur",2),
+    ("YOGURT",4),("yumurta beyazi",1),("nohut",5),("171534",1),("bulgur",2),
     ("zeytin yagi",1),("yokxyz",0)])
 def test_queries(records,q,n):
     assert len(find(records,q))==n
@@ -43,7 +43,7 @@ def test_grams(records,root):
 
 def test_repeat(records,root):
     with catalog(root) as db:
-        assert len(records)==92
+        assert len(records)==171
         n=db.execute("SELECT count(*) FROM aliases").fetchone()
         db.execute("UPDATE aliases SET verified=1 WHERE alias=?",(records[0]["label"],))
         assert install(db)[0]["verified"]

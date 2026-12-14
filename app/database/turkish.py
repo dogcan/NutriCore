@@ -39,7 +39,7 @@ def install(db):
         for name in (r["label"],r["synonyms"]):
             if name:
                 pending.append((food[0],name))
-    if len(records)!=92:
+    if len(records)!=171:
         raise ValueError("Türkçe dosya eksik.")
     db.executemany("""INSERT INTO aliases(food_id,language,alias,verified) VALUES(?,'tr',?,0)
                       ON CONFLICT(food_id,language,alias) DO NOTHING""",pending)
