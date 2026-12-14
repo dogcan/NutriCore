@@ -12,7 +12,7 @@ P = Patient(age=45, gender="male", height_cm=175, weight_kg=95)
 def test_menu(number, expected, monkeypatch, capsys):
     choices = iter([number, "0"])
     monkeypatch.setattr("builtins.input", lambda _: next(choices))
-    show_menu()
+    show_menu(P)
     assert expected in capsys.readouterr().out
 
 
@@ -36,4 +36,4 @@ def test_demo(monkeypatch, capsys):
     main()
     report = capsys.readouterr().out
     assert "0,963" in report and "0,589" in report
-    assert "5 kaynak, 6 kural" in report
+    assert "6 kaynak, 7 kural" in report

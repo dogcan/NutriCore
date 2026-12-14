@@ -70,6 +70,14 @@ RULES = build_rules([
         limitations="NutriCore 20 yaş altını ve 0,40 altındaki oranları bu tabloda sınıflandırmaz.",
         status="reviewed",
     ),
+    dict(
+        id="glim_loss", name="GLIM • İstemsiz ağırlık kaybı",
+        source_id="glim_2025", section="Weight loss • 2025 konsensüs güncellemesi",
+        population="Yetişkinler. NutriCore eğitim profili 20+.",
+        description="Son 6 ayda >%5 veya 6 aydan uzun sürede >%10 istemsiz kayıp.",
+        limitations="Yalnızca fenotipik bir bulgu. Tarama, etiyolojik değerlendirme ve klinik doğrulama gerekir.",
+        status="draft",
+    ),
 ])
 
 

@@ -9,7 +9,9 @@ from app.clinical.waist import compare_waist
 from app.clinical.rules import RULES, get_rule_source, print_rule
 from app.services.sources import SOURCES
 
-VERSION = "0.0.6"
+from app.services.history_demo import demo
+
+VERSION = "0.0.7"
 LABELS = {
     "below": "Eşiğin altında",
     "at_or_above": "Eşiğe eşit veya üzerinde",
@@ -54,7 +56,7 @@ def circumference_report(patient, measurements, *, applicable=False):
     return "\n".join(lines)
 
 
-def show_menu():
+def show_menu(patient):
     # 4 numaralı eski kaynak listesini koru.
     options = dict(zip("123567", [
         "adult_bmi_classification", "adult_reference_weight", "icu_adjusted_weight",
@@ -65,10 +67,13 @@ def show_menu():
         for number in "1234567":
             name = "Tüm kaynaklar" if number == "4" else RULES[options[number]].name
             print(f"[{number}] {name}")
+        print("[8] Ağırlık geçmişi ve GLIM kaynağı")
         choice = input("[0] Çıkış\nSeçiminiz: ").strip()
         if choice == "0":
             return
-        if choice == "4":
+        if choice == "8":
+            demo(patient)
+        elif choice == "4":
             for source in SOURCES.values():
                 print(source.author, source.year, source.title, source.url)
         elif choice in options:
@@ -97,7 +102,7 @@ def main():
         else:
             print("Fazla ağırlık düzeltmesi uygulanmadı.")
         print("Klinik yöntem seçilmedi.")
-    show_menu()
+    show_menu(patient)
 
 
 if __name__ == "__main__":

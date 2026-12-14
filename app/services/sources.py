@@ -11,7 +11,7 @@ class Source(BaseModel):
     title: str = Field(min_length=1)
     author: str = Field(min_length=1)
     year: int = Field(ge=1900)
-    kind: Literal["web", "guideline", "study"]
+    kind: Literal["web", "guideline", "study", "consensus"]
     url: HttpUrl
     doi: str | None = None
     pmid: int | None = Field(default=None, gt=0)
@@ -65,6 +65,13 @@ SOURCES = build_registry([
         id="who_whr", title="Waist circumference and waist-hip ratio: report of a WHO expert consultation",
         author="WHO", year=2011, kind="web",
         url="https://www.who.int/publications/i/item/9789241501491",
+        checked="2026-12-14",
+    ),
+    dict(
+        id="glim_2025", title="GLIM consensus approach to diagnosis of malnutrition: A 5-year update",
+        doi="10.1002/jpen.2756", pmid=40223699,
+        author="Jensen GL et al.", year=2025, kind="consensus",
+        url="https://pmc.ncbi.nlm.nih.gov/articles/PMC12053077/",
         checked="2026-12-14",
     ),
 ])
