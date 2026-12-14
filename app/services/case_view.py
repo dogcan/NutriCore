@@ -193,9 +193,10 @@ def run():
     from app.services.activity_view import show_activity
     from app.services.goal_view import show_goal
     from app.services.stress_view import stress_menu
+    from app.services.macro_view import show_macros
     stress = {}
     session = Session()
-    print("NutriCore v0.1.4 | Yalnızca kurgusal eğitim vakaları. Çıkınca veriler silinir.")
+    print("NutriCore v0.1.5 | Yalnızca kurgusal eğitim vakaları. Çıkınca veriler silinir.")
     print("! işlemi iptal eder. Bilinmeyen bilgi, yok anlamına gelmez.")
     while True:
         c = session.current
@@ -204,7 +205,7 @@ def run():
             print("Klinik stres kaydı etkin • Menü 16")
         print("1 Yeni vaka   2 Özet   3 Bilgileri düzelt   4 Antropometri   5 Ağırlık geçmişi")
         print("6 Kompozisyon   7 Beslenme   8 Klinik ve yaşam tarzı   9 Kaynaklar")
-        print("10 Örnek vaka aç   11 Vaka değiştir   12 Enerji karşılaştırması   13 Yöntem seçimi   14 Aktivite ve TEE   15 Ağırlık yönetimi   16 Klinik stres   0 Çıkış")
+        print("10 Örnek vaka aç   11 Vaka değiştir   12 Enerji karşılaştırması   13 Yöntem seçimi   14 Aktivite ve TEE   15 Ağırlık yönetimi   16 Klinik stres   17 Makrolar   0 Çıkış")
         try:
             op=ask("Seçim")
             if op=="0":
@@ -223,8 +224,10 @@ def run():
                 print("Önce 1 veya 10 ile vaka aç.")
             elif op=="16":
                 stress_menu(c, ask, stress)
-            elif op in ("12","13","14","15") and session.active in stress:
+            elif op in ("12","13","14","15","17") and session.active in stress:
                 print("Aktif klinik stres kaydı var. Önce 16. menüde yeniden değerlendir.")
+            elif op=="17":
+                show_macros(c,ask)
             elif op=="15":
                 show_goal(c,ask)
             elif op=="14":

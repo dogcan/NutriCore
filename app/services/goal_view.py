@@ -35,3 +35,4 @@ def show_goal(case, ask):
     if goal.weight is not None:
         print(f"Bağımsız ağırlık hedefi • {case.patient.weight_kg} kg → {goal.weight:.2f} kg")
     print("Eğitim hesabı. İzlemde ağırlık eğilimini ve besin yeterliliğini yeniden değerlendir.")
+    return goal

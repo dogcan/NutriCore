@@ -33,7 +33,7 @@ def stress_menu(case, ask, records):
             print(f"1500 × {f} = {total:.2f} kcal/gün")
         return
     if mode == "3":
-        if key in records and ask("Durum yeniden değerlendirildi mi? Kaydı kaldır ve 12–15'i aç (e/h)").lower()=="e":
+        if key in records and ask("Durum yeniden değerlendirildi mi? Kaydı kaldır ve 12–15 ve 17'i aç (e/h)").lower()=="e":
             del records[key]
             print("Oturum kaydı kaldırıldı.")
         return
@@ -41,11 +41,11 @@ def stress_menu(case, ask, records):
         raise ValueError("Geçersiz işlem.")
     for i,(name,_) in FLAGS.items():
         print(i,name)
-    flags = ask("Durumlar (ör. 1,2,7) • Kayıt bu vaka için 12–15'i durdurur")
+    flags = ask("Durumlar (ör. 1,2,7) • Kayıt bu vaka için 12–15 ve 17'i durdurur")
     temp = ask("Vücut sıcaklığı °C (Enter bilinmiyor)")
     measured = ask("İndirekt kalorimetri ölçümü kcal/gün (Enter yok)")
     result = review(flags,temp,measured)
     display(result)
     if ask("Bu vaka için kaydet? Önceki stres kaydı değişir (e/h)").lower()=="e":
         records[key] = result
-        print("Kaydedildi. Bu vakada 12–15 durduruldu.")
+        print("Kaydedildi. Bu vakada 12–15 ve 17 durduruldu.")
