@@ -13,7 +13,7 @@ from app.services.history_demo import demo
 
 from app.services.composition_view import menu as composition_menu
 
-VERSION = "0.2.5"
+VERSION = "0.2.6"
 LABELS = {
     "below": "Eşiğin altında",
     "at_or_above": "Eşiğe eşit veya üzerinde",
