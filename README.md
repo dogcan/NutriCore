@@ -2,7 +2,7 @@
 
 ### Clinical Nutrition Decision Support & Diet Planning Engine
 
-![Version](https://img.shields.io/badge/version-0.0.5-blue)
+![Version](https://img.shields.io/badge/version-0.1.0-red)
 ![Python](https://img.shields.io/badge/Python-3.13-yellow)
 ![Status](https://img.shields.io/badge/status-in_development-orange)
 
@@ -82,10 +82,10 @@ python -m pytest -v
 - [x] Adjusted weight simulation
 - [x] Scientific source registry
 - [x] Clinical rule registry
-- [ ] Advanced anthropometric assessment
-- [ ] Weight loss assessment
-- [ ] Body composition analysis
-- [ ] Energy requirement calculations
+- [x] Advanced anthropometric assessment
+- [x] Weight loss assessment
+- [x] Body composition analysis
+- [x] Energy requirement calculations
 - [ ] Macronutrient optimization
 - [ ] Micronutrient assessment
 - [ ] Laboratory result interpretation
