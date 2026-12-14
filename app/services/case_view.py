@@ -197,9 +197,11 @@ def run():
     from app.services.protein_view import show_protein
     from app.services.fluid_view import show_fluid
     from app.services.mineral_view import show_minerals
+    from app.services.assessment import assessment_menu
+    preferences = {}
     stress = {}
     session = Session()
-    print("NutriCore v0.1.8 | Yalnızca kurgusal eğitim vakaları. Çıkınca veriler silinir.")
+    print("NutriCore v0.1.9 | Yalnızca kurgusal eğitim vakaları. Çıkınca veriler silinir.")
     print("! işlemi iptal eder. Bilinmeyen bilgi, yok anlamına gelmez.")
     while True:
         c = session.current
@@ -208,7 +210,8 @@ def run():
             print("Klinik stres kaydı etkin • Menü 16")
         print("1 Yeni vaka   2 Özet   3 Bilgileri düzelt   4 Antropometri   5 Ağırlık geçmişi")
         print("6 Kompozisyon   7 Beslenme   8 Klinik ve yaşam tarzı   9 Kaynaklar")
-        print("10 Örnek vaka aç   11 Vaka değiştir   12 Enerji karşılaştırması   13 Yöntem seçimi   14 Aktivite ve TEE   15 Ağırlık yönetimi   16 Klinik stres   17 Makrolar   18 Protein   19 Sıvı   20 Mineraller   0 Çıkış")
+        print("10 Örnek vaka aç   11 Vaka değiştir   12 Enerji karşılaştırması   13 Yöntem seçimi   14 Aktivite ve TEE   15 Ağırlık yönetimi   16 Klinik stres   17 Makrolar   18 Protein   19 Sıvı   20 Mineraller")
+        print("21 Merkezi vaka raporu   0 Çıkış")
         try:
             op=ask("Seçim")
             if op=="0":
@@ -225,8 +228,12 @@ def run():
                 session.select(ask("Vaka etiketi"))
             elif not c:
                 print("Önce 1 veya 10 ile vaka aç.")
+            elif op=="21":
+                assessment_menu(c,ask,preferences,stress.get(session.active))
             elif op=="16":
                 stress_menu(c, ask, stress)
+                if session.active in stress:
+                    preferences.pop(session.active,None)
             elif op in ("12","13","14","15","17","18") and session.active in stress:
                 print("Aktif klinik stres kaydı var. Önce 16. menüde yeniden değerlendir.")
             elif op=="20":
@@ -250,6 +257,9 @@ def run():
             else:
                 updated=edit(c,op)
                 session.save(updated)
+                if updated != c and (op in ("5","8") or updated.patient.age != c.patient.age or updated.patient.gender != c.patient.gender or updated.patient.height_cm != c.patient.height_cm):
+                    if preferences.pop(session.active,None) is not None:
+                        print("Vaka değişti. Menü 21 için uygunluğu yeniden doğrula.")
                 if updated != c:
                     print("Oturum güncellendi.")
         except Cancel:
