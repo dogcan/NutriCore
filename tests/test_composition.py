@@ -2,7 +2,7 @@ from decimal import Decimal as D
 import pytest
 from app.engine.composition import Composition as C, calculate, compare_ewgsop
 from app.models.patient import Patient
-from main import main
+from app.services.examples import main
 
 
 def patient(gender="female", age=72):

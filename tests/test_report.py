@@ -1,5 +1,5 @@
 import pytest
-from main import circumference_report, show_menu, main
+from app.services.examples import circumference_report, show_menu, main
 from app.models.patient import Patient
 from app.engine.circumferences import Circumferences
 

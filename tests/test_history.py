@@ -2,7 +2,7 @@ from datetime import date
 import pytest
 from pydantic import ValidationError
 from app.engine.weight_history import Weight, Interval, History, review, report, months_before
-from main import main
+from app.services.examples import main
 
 
 def case(kg=95, day="2026-06-14", intent="unplanned", fluid="clear", age=45):

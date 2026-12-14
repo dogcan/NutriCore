@@ -1,0 +1,229 @@
+from datetime import date
+from decimal import Decimal
+from pydantic import ValidationError
+from app.models.case import Case, Clinical, Nutrition, Session
+from app.models.patient import Patient
+from app.engine.circumferences import Circumferences
+from app.engine.weight_history import Weight, Interval, report as history_report
+from app.engine.composition import Composition
+from app.engine.anthropometry import calculate_bmi, classify_bmi
+from app.engine.weight_reference import reference_text
+from app.engine.adjusted_weight import calculate_reference_weight, calculate_adjusted_weight
+from app.services.composition_view import report as composition_report
+from app.services.examples import circumference_report
+from app.services.sources import SOURCES
+from app.clinical.rules import RULES, print_rule
+
+FOOD = dict(meals="Öğünler ve saatleri", skipped="Atlanan öğünler", likes="Sevdikleri",
+            dislikes="Sevmedikleri", excluded="Kesinlikle tüketmedikleri",
+            allergies="Alerjiler", intolerance="İntoleranslar", budget="Bütçe",
+            kitchen="Yurt, ev, mutfak imkânı", water="Sıvı tüketimi", goal="Hedef")
+HEALTH = dict(diagnoses="Bilinen tanılar", operations="Ameliyatlar",
+              drugs="İlaçlar ve sıklık", symptoms="Sindirim şikâyetleri",
+              appetite="İştah", swallowing="Çiğneme ve yutma", activity="Aktivite",
+              sleep="Uyku", occupation="Meslek ve çalışma saatleri",
+              fluid="Sıvı etkisi (clear/edema/ascites/unknown)")
+TAPE = dict(waist_cm="Bel", hip_cm="Kalça", neck_cm="Boyun", arm_cm="Üst orta kol", calf_cm="Baldır")
+
+
+class Cancel(Exception):
+    pass
+
+
+def ask(label, default=""):
+    suffix = f" [{default}]" if default != "" and default is not None else ""
+    value = input(label + suffix + ": ").strip()
+    if value == "!":
+        raise Cancel
+    return value or default
+
+
+def number(label, default=None):
+    text = ask(label, default)
+    if text in (None, "", "-"):
+        return None
+    return str(text).replace(",", ".")
+
+
+def patient_data(p=None):
+    return dict(age=int(ask("Yaş", p.age if p else "")),
+                gender=ask("Referans (male/female/unknown)", p.gender if p else "unknown").lower(),
+                height_cm=number("Boy cm", p.height_cm if p else None),
+                weight_kg=number("Ağırlık kg", p.weight_kg if p else None))
+
+
+def new_case():
+    name = ask("Kurgusal vaka etiketi")
+    day = date.fromisoformat(ask("Görüşme YYYY-AA-GG", date.today().isoformat()))
+    return Case(name=name, day=day, patient=Patient(**patient_data()))
+
+
+def notes(model, labels):
+    print("Enter korur, - temizler, ! iptal eder.")
+    data = model.model_dump()
+    for key, label in labels.items():
+        value = ask(label, data[key])
+        if value == "-":
+            value = "unknown" if key == "fluid" else ""
+        data[key] = value
+    return type(model)(**data)
+
+
+def overview(c):
+    p = c.patient
+    print(f"\n{c.name} | {c.day} | {p.age} yaş | {p.gender} | {p.height_cm} cm | {p.weight_kg} kg")
+    print(f"BKİ {calculate_bmi(p):.2f} | {classify_bmi(p)} | {len(c.previous)} geçmiş ölçüm")
+    for model, labels in [(c.nutrition, FOOD), (c.clinical, HEALTH)]:
+        for key, label in labels.items():
+            print(f"{label}: {getattr(model, key) or 'Girilmedi'}")
+    print("Çevre ölçümleri (cm):", c.measures.model_dump(exclude_none=True) or "Girilmedi")
+    print("Kompozisyon:", c.composition.method if c.composition else "Girilmedi")
+
+
+def anthropometry(c):
+    p = c.patient
+    print(f"BKİ {calculate_bmi(p):.2f} | {classify_bmi(p)}")
+    print(reference_text(p))
+    print(circumference_report(p, c.measures, applicable=c.suitable and c.clinical.fluid == "clear"))
+    ref = calculate_reference_weight(patient=p, reference_bmi=25)
+    if Decimal(str(p.weight_kg)) >= ref:
+        print("BKİ 25 üzerinden matematiksel simülasyon • klinik hedef seçilmedi")
+        for k in (0.20, 0.25, 0.33, 0.40):
+            print(f"%{k*100:.0f}: {calculate_adjusted_weight(p.weight_kg,ref,k):.2f} kg")
+    if ask("Çevre ölçümlerini düzenle? e/h", "h") != "e":
+        return c
+    print("cm gir. Enter korur, - siler.")
+    m = Circumferences(**{k:number(label, getattr(c.measures,k)) for k,label in TAPE.items()})
+    ok = ask("Ölçüm tekniği ve klinik uygunluk doğrulandı mı? e/h", "h") == "e"
+    updated = c.revise(measures=m, suitable=ok)
+    print(circumference_report(p,m,applicable=ok and c.clinical.fluid=="clear"))
+    if c.clinical.fluid != "clear":
+        print("Sıvı durumu için 8. menüyü kontrol et.")
+    return updated
+
+
+def history(c):
+    print(history_report(c.history()))
+    op = ask("1 Ekle | 2 Sil | Enter geri")
+    if op not in ("1", "2"):
+        return c
+    day = date.fromisoformat(ask("Önceki tarih YYYY-AA-GG"))
+    if op == "2":
+        rows = tuple(x for x in c.previous if x.previous.day != day)
+        if len(rows)==len(c.previous):
+            raise ValueError("Bu tarihte kayıt yok.")
+        if ask("Silinsin mi? e/h","h")!="e":
+            return c
+    else:
+        w = Weight(day=day, kg=number("kg"), fluid=ask(HEALTH["fluid"],"unknown"))
+        i = Interval(previous=w,intent=ask("Kayıp (planned/unplanned/unknown)","unknown"))
+        rows = c.previous + (i,)
+    updated = c.revise(previous=rows)
+    print(history_report(updated.history()))
+    return updated
+
+
+def composition(c):
+    if c.composition:
+        print(composition_report(c.patient,c.composition))
+    if ask("Kompozisyon ölçümü gir / mevcut oturumu değiştir? e/h","h")!="e":
+        return c
+    method = ask("DXA / BIA / boş").upper() or "other"
+    data = dict(method=method, device=ask("Cihaz modeli") or None, fluid=c.composition_fluid())
+    print("Yağ %, FM, FFM üçlüsünden en çok birini gir. Bilinmeyen alanları boş geç.")
+    for key,label in [("fat_pct","Yağ %"),("fm_kg","FM kg"),("ffm_kg","FFM kg"),
+                      ("smm_kg","SMM kg"),("asm_kg","ASM kg"),("grip_kg","Kavrama kg")]:
+        data[key] = number(label)
+    if method=="BIA":
+        data.update(water_l=number("TBW L"),phase_deg=number("Faz açısı °"),frequency_khz=number("Frekans kHz"))
+    data["compare"] = ask("65+ EWGSOP2 karşılaştırması? e/h","h")=="e"
+    updated = c.revise(composition=Composition(**data))
+    print(composition_report(updated.patient,updated.composition))
+    return updated
+
+
+def example():
+    return Case(name="Örnek 01", day=date.today(),
+                patient=Patient(age=45,gender="male",height_cm=175,weight_kg=95),
+                clinical=Clinical(fluid="clear"), nutrition=Nutrition(dislikes="Brokoli",kitchen="Ev"),
+                measures=Circumferences(waist_cm=103,hip_cm=107),suitable=True,
+                composition=Composition(method="BIA",fat_pct=28,fluid="clear"))
+
+
+def edit(c, option):
+    if option=="3":
+        print("Aynı görüşmede temel bilgileri düzelt. Enter mevcut değeri korur.")
+        updated = c.correct(**patient_data(c.patient))
+        if updated != c:
+            print("Ölçüm uygunluğu sıfırlanır. Geçmiş kg ve kayıp niyeti kayıtları korunur.")
+    elif option=="4":
+        updated = anthropometry(c)
+    elif option=="5":
+        updated = history(c)
+    elif option=="6":
+        updated = composition(c)
+    elif option=="7":
+        updated = c.revise(nutrition=notes(c.nutrition, FOOD))
+    elif option=="8":
+        updated = c.clinical_update(notes(c.clinical, HEALTH))
+    else:
+        raise ValueError("Geçersiz seçim.")
+    if c.composition and c.composition != updated.composition:
+        if ask("Eski kompozisyon kaydı kaldırılacak. Değişikliği uygula? e/h","h")!="e":
+            raise Cancel
+    return updated
+
+
+def sources():
+    for i,rule in enumerate(RULES.values(),1):
+        print(i,rule.name)
+    selected = ask("Kural numarası | t Tüm yayınlar | Enter geri")
+    if selected=="t":
+        for s in SOURCES.values():
+            print(s.author,s.year,s.title,s.url)
+    elif selected:
+        if not 1<=int(selected)<=len(RULES):
+            raise ValueError("Kural numarası geçersiz.")
+        print_rule(list(RULES)[int(selected)-1])
+
+
+def run():
+    session = Session()
+    print("NutriCore v0.0.9 | Yalnızca kurgusal eğitim vakaları. Çıkınca veriler silinir.")
+    print("! işlemi iptal eder. Bilinmeyen bilgi, yok anlamına gelmez.")
+    while True:
+        c = session.current
+        print("\nAktif vaka:", c.name if c else "Yok", "| Oturum:",len(session.cases))
+        print("1 Yeni vaka   2 Özet   3 Bilgileri düzelt   4 Antropometri   5 Ağırlık geçmişi")
+        print("6 Kompozisyon   7 Beslenme   8 Klinik ve yaşam tarzı   9 Kaynaklar")
+        print("10 Örnek vaka aç   11 Vaka değiştir   0 Çıkış")
+        try:
+            op=ask("Seçim")
+            if op=="0":
+                if not session.cases or ask("Oturum verileri silinecek. Çık? e/h","h")=="e":
+                    return
+            elif op=="1":
+                session.add(new_case())
+            elif op=="9":
+                sources()
+            elif op=="10":
+                session.add(example())
+            elif op=="11":
+                print("Etiketler:",", ".join(x.name for x in session.cases.values()))
+                session.select(ask("Vaka etiketi"))
+            elif not c:
+                print("Önce 1 veya 10 ile vaka aç.")
+            elif op=="2":
+                overview(c)
+            else:
+                updated=edit(c,op)
+                session.save(updated)
+                if updated != c:
+                    print("Oturum güncellendi.")
+        except Cancel:
+            print("İptal edildi.")
+        except ValidationError as exc:
+            for error in exc.errors(include_input=False):
+                print("Girdi hatası",error["loc"],error["msg"])
+        except (ValueError, ArithmeticError) as exc:
+            print("Değişiklik uygulanmadı:", exc)
