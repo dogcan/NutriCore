@@ -208,7 +208,7 @@ def run():
     preferences = {}
     stress = {}
     session = Session()
-    print("NutriCore v0.3.0 | Yalnızca kurgusal eğitim vakaları. Çıkınca veriler silinir.")
+    print("NutriCore v0.3.1 | Yalnızca kurgusal eğitim vakaları. Çıkınca veriler silinir.")
     print("! işlemi iptal eder. Bilinmeyen bilgi, yok anlamına gelmez.")
     while True:
         c = session.current
