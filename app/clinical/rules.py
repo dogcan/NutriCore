@@ -87,6 +87,12 @@ RULES = build_rules([
     dict(id="asm_index", name="ASMI", source_id="ewgsop_fix", section="EWGSOP2 Tablo 3 düzeltmesi",
          population="Yaşlı yetişkinler", description="ASM/boy². Erkek <7,0 ve kadın <5,5 kg/m².",
          limitations="NutriCore yalnızca seçilmiş 65+ DXA örneklerini karşılaştırır. Sarkopenik obezite tanısı vermez."),
+    dict(id="msj_rest",name="Mifflin–St Jeor",source_id="msj90",section="Özet",
+         population="Eğitim modülü 20–78 yaş",description="Sadeleştirilmiş REE denklemi, kg ve cm.",
+         limitations="Özgün çalışma 19–78 yaş sağlıklı erişkinleri içerir. Kişisel ölçüm değildir."),
+    dict(id="pal_schofield",name="Schofield ve PAL",source_id="fao04",section="Bölüm 5",
+         population="Genel yetişkin eğitim profili",description="TEE = BMR × PAL.",
+         limitations="REE ile otomatik çarpılmaz. Ateş, stres ve egzersiz katsayısı eklenmez."),
 ])
 
 
