@@ -17,7 +17,7 @@ def values(case, lbm=None):
 @pytest.mark.parametrize("key,expected",[
     ("msj90","1823.75"), ("fao04","1962.94"), ("henry05","1892.75"),
     ("who85","1981"), ("cunn80","1996"), ("cunn91","1847.44"),
-    ("hb_table","1944.463"), ("hb84","1945.437")
+    ("hb84","1945.437")
 ])
 def test_demo_equations(key,expected):
     assert values(example(),68)[key]==D(expected)
@@ -47,7 +47,7 @@ def test_female():
     r=values(example().correct(gender="female",age=30,height_cm=160,weight_kg=60))
     assert r["msj90"]==1289
     assert r["hb84"]==D("1368.193")
-    assert r["hb_table"]==D("1384.596")
+    assert "hb_table" not in r
 
 
 @pytest.mark.parametrize("bad",["NaN","Infinity",0,-1,1.2,2.41])
@@ -103,3 +103,9 @@ def test_active_menu(monkeypatch,capsys):
     monkeypatch.setattr("builtins.input",lambda _:next(inputs))
     main()
     assert "1823.75" in capsys.readouterr().out
+
+
+def test_single_harris():
+    rows,_ = compare(example(),68)
+    assert "hb_table" not in values(example(),68)
+    assert [r.source for r in rows if "Harris" in r.name] == ["hb84"]

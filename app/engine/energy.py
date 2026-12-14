@@ -60,13 +60,10 @@ def compare(case, lbm=None):
                 f"10×{w} + 6.25×{cm} − 5×{a} {k:+d}", "msj90")
         else:
             notes.append("Mifflin: özgün örneklemin üst yaş sınırı 78.")
-        for name,kind,coeff,key in [
-            ("Harris–Benedict", "BMR", (13.752,5.003,6.755,66.473) if male else
-             (9.563,1.850,4.676,655.096), "hb_table"),
-            ("Roza–Shizgal", "REE", (13.397,4.799,5.677,88.362) if male else
-             (9.247,3.098,4.330,447.593), "hb84")]:
-            x,y,z,b = [D(str(v)) for v in coeff]
-            add(name,kind,x*w+y*cm-z*a+b,f"{x}×{w} + {y}×{cm} − {z}×{a} + {b}",key)
+        coeff = (13.397,4.799,5.677,88.362) if male else (9.247,3.098,4.330,447.593)
+        x,y,z,b = [D(str(v)) for v in coeff]
+        add("Harris–Benedict (Roza–Shizgal, 1984)", "REE", x*w+y*cm-z*a+b,
+            f"{x}×{w} + {y}×{cm} − {z}×{a} + {b}", "hb84")
         band = 0 if a < 30 else 1 if a < 60 else 2
         for name,(key,table) in TABLES.items():
             x,y,b = [D(str(v)) for v in table[sex][band]]
