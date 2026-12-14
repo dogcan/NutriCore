@@ -82,10 +82,10 @@ python -m pytest -v
 - [x] Adjusted weight simulation
 - [x] Scientific source registry
 - [x] Clinical rule registry
-- [ ] Advanced anthropometric assessment
-- [ ] Weight loss assessment
-- [ ] Body composition analysis
-- [ ] Energy requirement calculations
+- [x] Advanced anthropometric assessment
+- [x] Weight loss assessment
+- [x] Body composition analysis
+- [x] Energy requirement calculations
 - [ ] Macronutrient optimization
 - [ ] Micronutrient assessment
 - [ ] Laboratory result interpretation
