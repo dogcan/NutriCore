@@ -38,3 +38,4 @@ def show_activity(case, ask):
     for warning in r.warnings:
         print("•", warning)
     print("Bu sonuç beslenme hedefi değildir. Ek çarpan uygulanmadı.")
+    return r
