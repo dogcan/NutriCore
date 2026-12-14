@@ -11,7 +11,9 @@ from app.services.sources import SOURCES
 
 from app.services.history_demo import demo
 
-VERSION = "0.0.7"
+from app.services.composition_view import menu as composition_menu
+
+VERSION = "0.0.8"
 LABELS = {
     "below": "Eşiğin altında",
     "at_or_above": "Eşiğe eşit veya üzerinde",
@@ -68,10 +70,13 @@ def show_menu(patient):
             name = "Tüm kaynaklar" if number == "4" else RULES[options[number]].name
             print(f"[{number}] {name}")
         print("[8] Ağırlık geçmişi ve GLIM kaynağı")
+        print("[9] Vücut kompozisyonu ve kas gücü")
         choice = input("[0] Çıkış\nSeçiminiz: ").strip()
         if choice == "0":
             return
-        if choice == "8":
+        if choice == "9":
+            composition_menu()
+        elif choice == "8":
             demo(patient)
         elif choice == "4":
             for source in SOURCES.values():

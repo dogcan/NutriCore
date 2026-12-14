@@ -78,6 +78,15 @@ RULES = build_rules([
         limitations="Yalnızca fenotipik bir bulgu. Tarama, etiyolojik değerlendirme ve klinik doğrulama gerekir.",
         status="draft",
     ),
+    dict(id="fm_index", name="FMI ve FFMI", source_id="fm1990", section="İndeks tanımları",
+         population="Yetişkin eğitim vakaları", description="FM ve FFM ayrı ayrı boyun metre cinsinden karesine bölünür.",
+         limitations="FFM kas kütlesine eşit değildir.", status="reviewed"),
+    dict(id="muscle_strength", name="Kavrama gücü", source_id="ewgsop2", section="Tablo 3",
+         population="Yaşlı yetişkinler", description="Erkek <27 kg, kadın <16 kg.",
+         limitations="Standart dinamometre ölçümü gerekir. GLIM kas kütlesi yerine kullanılmaz. Türkiye çalışmaları ana menü 4 altında."),
+    dict(id="asm_index", name="ASMI", source_id="ewgsop_fix", section="EWGSOP2 Tablo 3 düzeltmesi",
+         population="Yaşlı yetişkinler", description="ASM/boy². Erkek <7,0 ve kadın <5,5 kg/m².",
+         limitations="NutriCore yalnızca seçilmiş 65+ DXA örneklerini karşılaştırır. Sarkopenik obezite tanısı vermez."),
 ])
 
 
