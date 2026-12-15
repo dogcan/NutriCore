@@ -21,7 +21,7 @@ Geliştirici Mehmet Doğcan Gündeş. Amaç bilimsel kaynakları izlenebilen, ki
 ## v0.6.0 klinik modül sırası
 
 1. Kronik böbrek hastalığı
-2. [Diabetes mellitus · Tip 1 ve Tip 2](docs/diabetes.md)
+2. [Diabetes mellitus · Tip 1, Tip 2 ve KH sayımı](docs/diabetes.md)
 3. Hipertansiyon
 4. Kardiyovasküler hastalıklar
 5. Karaciğer hastalıkları

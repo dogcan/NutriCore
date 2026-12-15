@@ -91,7 +91,7 @@ function App() {
       <button aria-current={view === 'Vaka değerlendirmesi'} disabled={busy} onClick={() => setView('Vaka değerlendirmesi')}><ClipboardList/>Değerlendirme</button>
       <button aria-current={view === 'Kayıtlar'} disabled={busy} onClick={list}><FolderOpen/>Kayıtlar</button>
       <button aria-current={view === 'Menü editörü'} disabled={busy} onClick={() => setView('Menü editörü')}><Utensils/>Menü editörü</button>
-      <div className="mt-auto px-3 py-5 flex items-center gap-2 text-xs"><Database size={15}/> Yerel çalışma · v0.6.0-dev.2</div>
+      <div className="mt-auto px-3 py-5 flex items-center gap-2 text-xs"><Database size={15}/> Yerel çalışma · v0.6.0-dev.3</div>
     </aside>
     <main>
       <header>

@@ -84,3 +84,51 @@ def test_console(profile, capsys):
     output = capsys.readouterr().out
     assert f"Tip {profile}" in output and "ADA 2027" in output
     assert "Referansa eşit" in output
+
+
+def test_count_unrounded_and_scaled():
+    food = entry("10").lines[0].item
+    plan = [Entry("Ara", "", (Line(food, D("50")),)) for _ in range(3)]
+    result = diabetes_result(plan, analyze_day(plan), scenario())["counting"]
+    assert result["tables"][0]["rows"][0][2:] == ["50", "5", "0,33"]
+    assert result["daily"].endswith("1,00")
+
+
+def test_count_incomplete_and_zero():
+    nutrient = Nutrient("carb_total", "carb_total", "g", total([D(10), None]))
+    mixed = Entry("Ara", "", (Line(Item("Tarif", D(100), (nutrient,)), D(100)),))
+    plan = [entry("0"), mixed, entry(None)]
+    result = diabetes_result(plan, analyze_day(plan), scenario(observations=[{}, {"estimate":"5"}, {}]))["counting"]
+    foods, estimates, _ = result["tables"]
+    assert foods["rows"][0][-1] == "0,00"
+    assert foods["rows"][2][-2:] == ["≥10", "—"]
+    assert foods["rows"][4][-2:] == ["—", "—"]
+    assert estimates["rows"][1][3] == "—"
+    assert result["daily"].endswith("—")
+
+
+@pytest.mark.parametrize("profile", ["T1", "T2"])
+def test_advanced_record(profile):
+    data = dict(estimate="45,5", ratio="10", sensitivity="35", before="130", after="118", minutes="90")
+    plan = [entry()]
+    result = diabetes_result(plan, analyze_day(plan), scenario(profile=profile, observations=[data]))
+    _, estimates, readings = result["counting"]["tables"]
+    assert estimates["rows"][0][1:] == ["45,5", "50", "4,5", "10", "35"]
+    assert readings["rows"][0][1:] == ["130", "118", "90", "-12"]
+
+
+@pytest.mark.parametrize("data", [[], [None], [{"ratio":"0"}], [{"sensitivity":"NaN"}],
+                                  [{"before":"-5"}], [{"minutes":"60"}], [{"after":"130"}],
+                                  [{"after":"130", "minutes":"1.5"}], [{"estimate":"-1"}]])
+def test_advanced_validation(data):
+    plan = [entry()]
+    with pytest.raises(ValueError):
+        diabetes_result(plan, analyze_day(plan), scenario(observations=data))
+
+
+def test_console_counting(capsys):
+    values = iter(["2+", "40", "e", "e", "", "", "40", "", "", "110", "", ""])
+    diabetes_menu(lambda *_: next(values), [entry("45")])
+    output = capsys.readouterr().out
+    assert "Günlük KH değişimi • 3,00" in output
+    assert "110 | — | — | —" in output

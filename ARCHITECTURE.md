@@ -99,3 +99,7 @@ Menü 38 ve masaüstü editörü app/services/kidney_view.py üzerinden app/clin
 ## v0.6.0 geliştirme · Diyabet
 
 Menü 39 ve desktop/src/Diabetes.tsx aynı app/services/diabetes_view.py raporunu kullanır. app/clinical/diabetes.py günlük ve öğün düzeyinde yalnız tam, birimi doğrulanmış ögeleri karşılaştırır. Masaüstü kataloğu salt okunur açar ve öğünleri yeniden hesaplar. Plan veya form değişiminde önceki rapor ve bekleyen isteğin sonucu geçersiz olur.
+
+### Karbonhidrat sayımı
+
+app/clinical/carb_counting.py, Line.scaled ile satır katkısını ve aynı günlük rapordaki tam toplamları kullanır. app/services/diabetes_view.py iki arayüz için aynı tabloları üretir. İleri gözlemler öğün sırasına göre doğrulanır. Masaüstü düzenlenen öğüne ait girişleri sıfırlar. Kalıcı vaka modeli ve SQLite şeması değişmez.

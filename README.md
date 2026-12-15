@@ -2,7 +2,7 @@
 
 ### Clinical Nutrition Decision Support & Diet Planning Engine
 
-![Version](https://img.shields.io/badge/version-0.6.0--dev.2-red)
+![Version](https://img.shields.io/badge/version-0.6.0--dev.3-red)
 ![Python](https://img.shields.io/badge/Python-3.13-yellow)
 ![Status](https://img.shields.io/badge/status-in_development-orange)
 
@@ -61,7 +61,9 @@ The command-line interface and linked project guides are in Turkish.
 
 ## Clinical modules in development
 
-The second preview adds separate adult type 1 and type 2 diabetes profiles in the menu editor and console Menu 39. Compare planned total carbohydrates with optional meal targets for type 1, or review meal shares and optional daily carbohydrate and energy targets for type 2. Both profiles show a fiber comparison. The software does not calculate insulin doses or predict glucose responses. See the [diabetes guide in Turkish](docs/diabetes.md).
+The third preview includes [carbohydrate counting](docs/diabetes.md) by food, meal and day. The optional advanced exercise compares a learner's carbohydrate estimate with planned grams. It displays manually entered insulin-to-carbohydrate ratios, insulin sensitivity factors and fictional pre- and post-meal glucose values. Entries stay in memory. No insulin dose is recommended.
+
+The desktop and console support separate adult type 1 and type 2 diabetes profiles in the menu editor and console Menu 39. Compare planned total carbohydrates with optional meal targets for type 1, or review meal shares and optional daily carbohydrate and energy targets for type 2. Both profiles show a fiber comparison. The software does not calculate insulin doses or predict glucose responses. See the [diabetes guide in Turkish](docs/diabetes.md).
 
 Menu 38 compares a fictional adult chronic kidney disease scenario with a daily plan. Use the desktop menu editor or console Menu 38. The scenario is separate from the active case. Enter a verified stage and calculation weight, then confirm the scope. The comparison shows guideline references and optional user targets separately. See the [CKD guide in Turkish](docs/kidney.md).
 
@@ -172,7 +174,7 @@ You can build a meal without opening a case. **The meal draft stays active when 
 | 36 | Food alternatives and exchanges |
 | 37 | Save, open, back up, recover and delete fictional cases |
 | 38 | Adult CKD scenarios and daily plan comparisons |
-| 39 | Adult type 1 and type 2 diabetes meal planning |
+| 39 | Adult diabetes meal planning and carbohydrate counting (1 or 2 for basic, 1+ or 2+ for advanced) |
 
 NutriCore covers selected components of GLIM and EWGSOP2. It compares unintentional weight loss against GLIM criteria and grip strength and appendicular skeletal muscle mass index against EWGSOP2 thresholds. These comparisons do not constitute a full assessment.
 

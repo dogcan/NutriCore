@@ -55,3 +55,9 @@ Denetim kodun tablolara ve denklemlere aktarımını kapsar. Klinik geçerlilik,
 ## Diyabet · 15 Aralık 2026
 
 [ADA 2027 bölüm 5, tablo 5.2, öneri 5.24 (B)](https://doi.org/10.2337/dc27-S005) ile [ADA 2026 öneri 5.24](https://pmc.ncbi.nlm.nih.gov/articles/PMC12690188/) lif ölçütü karşılaştırıldı. Denetim sırasında bu ölçütü değiştiren bir düzeltme saptanmadı. [Kapsam ve hesap](docs/diabetes.md) yalnız kurgusal yetişkin eğitim örnekleri içindir. Klinik doğrulama yapılmadı.
+
+### KH sayımı · 15 Aralık 2026
+
+[CDC Carb Counting](https://www.cdc.gov/diabetes/healthy-eating/carb-counting-manage-blood-sugar.html) öğün planlamasında yaklaşık 15 g KH/değişim kullanır. [ADA etiket okuma rehberi](https://diabetes.org/food-nutrition/reading-food-labels/making-sense-food-labels) toplam KH alanını açıklar. USDA toplam KH değerinden lif tekrar çıkarılmaz. Planlanan gram / 15 ile bulunan sonuç eğitim amaçlıdır. Yetişkin diyabet modülünün kapsam ve dışlamaları geçerlidir.
+
+[UCSF Diabetes Teaching Center](https://diabetesteachingcenter.ucsf.edu/content/programming-your-pump) İ/K ve İDF alanlarının birimleri, [CDC glukoz izlemi](https://www.cdc.gov/diabetes/diabetes-testing/monitoring-blood-sugar.html) öğün çevresindeki ölçüm bağlamı için kullanıldı. İnsülin doz algoritması, glukoz hedefi ve tedavi yorumu eklenmedi. Klinik doğrulama yapılmadı.

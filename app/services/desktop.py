@@ -19,8 +19,8 @@ def dispatch(payload):
         from app.clinical.kidney import PROFILES, CHECKS, WEIGHTS
         return {"profiles": PROFILES, "checks": CHECKS, "weights": WEIGHTS}
     if action == "diabetes_options":
-        from app.services.diabetes_view import SCOPE, MATCHED
-        return {"scope": SCOPE, "matched": MATCHED}
+        from app.services.diabetes_view import SCOPE, MATCHED, FIELDS
+        return {"scope": SCOPE, "matched": MATCHED, "fields": FIELDS}
     if action in ("search", "plan", "kidney", "diabetes"):
         from app.services.desktop_plan import plan_request
         return plan_request(payload)

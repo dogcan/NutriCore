@@ -2,6 +2,10 @@
 
 Yerel Git etiketlerinden derlenen özet. İlk dönemler sürüm aralıklarıyla gösterilmiştir.
 
+## v0.6.0-dev.3 · 15 Aralık 2026 · Karbonhidrat sayımı
+
+- [Menü 39 ve masaüstü](docs/diabetes.md) besin, öğün ve gün için KH değişimlerini gösterir. İleri alıştırmada tahmin, İ/K, İDF ve öğün öncesi ve sonrası glukoz değerleri elle girilir. Doz hesabı yoktur.
+
 ## v0.6.0-dev.2 · 15 Aralık 2026 · Diyabet
 
 - [Tip 1 ve Tip 2 diyabet](docs/diabetes.md) için masaüstü editörü ve Menü 39’da öğün dağılımı, elle girilen hedefler ve lif karşılaştırması eklendi. Vaka kaydı ve şema değişmedi.

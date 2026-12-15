@@ -2,7 +2,13 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Meal } from './Editor'
 import { request, message } from './api'
 
+type Options = {scope:string, matched:string, fields:Record<string,string>}
+type Counting = {
+  tables:{title:string,headers:string[],rows:string[][]}[]
+  daily:string, explanation:string, sources:string[]
+}
 type Result = {
+  counting:Counting
   title:string, headers:string[], rows:string[][], totals:string[][],
   fiber:string, source:string, url:string, note:string
 }
@@ -17,12 +23,13 @@ function Table({headers,rows}:{headers:string[],rows:string[][]}) {
 }
 
 export function Diabetes({meals,ready}:{meals:Meal[],ready:boolean}) {
-  const [labels,setLabels] = useState<{scope:string,matched:string}>()
+  const [labels,setLabels] = useState<Options>()
   const [profile,setProfile] = useState('')
   const [error,setError] = useState('')
   const [result,setResult] = useState<Result>()
   const [busy,setBusy] = useState(false)
   const [matched,setMatched] = useState(false)
+  const [advanced,setAdvanced] = useState(false)
   const serial = useRef(0)
   const filled = meals.filter(m=>m.lines.length)
 
@@ -44,6 +51,9 @@ export function Diabetes({meals,ready}:{meals:Meal[],ready:boolean}) {
     const data = new FormData(event.currentTarget)
     const scenario = {
       profile, matched, scope:data.has('scope'), age:data.get('age'),
+      ...(advanced && labels ? {observations:filled.map(m=>Object.fromEntries(
+        Object.keys(labels.fields).map(key=>[key,data.get(key+'-'+m.id)])
+      ))} : {}),
       ...(profile==='T1' ? {goals:data.getAll('goal')} :
         {energy:data.get('energy'),carbs:data.get('carbs')})
     }
@@ -63,9 +73,9 @@ export function Diabetes({meals,ready}:{meals:Meal[],ready:boolean}) {
   return <section className="diabetes mb-5">
     <details onToggle={e=>{
       if (e.currentTarget.open && !labels)
-        request<{scope:string,matched:string}>('diabetes_options').then(setLabels).catch(e=>setError(message(e)))
+        request<Options>('diabetes_options').then(setLabels).catch(e=>setError(message(e)))
     }}>
-      <summary>Diyabet · Öğün ve günlük plan karşılaştırması</summary>
+      <summary>Diyabet · Karbonhidrat sayımı ve günlük plan</summary>
       <p className="muted my-3">Aktif vakadan bağımsız eğitim örneği. Toplam karbonhidrat (KH) hedefleri isteğe bağlıdır. İnsülin dozu hesaplanmaz.</p>
       {labels && <form onSubmit={submit} onChange={invalidate}>
         <div className="grid grid-cols-2 gap-4">
@@ -83,6 +93,22 @@ export function Diabetes({meals,ready}:{meals:Meal[],ready:boolean}) {
               <label>Günlük enerji hedefi (kcal)<input name="energy" inputMode="decimal"/></label>
             </>}
           </div>
+          <label className="flex items-center gap-3 my-3">
+            <input type="checkbox" checked={advanced} onChange={e=>setAdvanced(e.target.checked)}/>
+            İleri KH sayımı ve glukoz takibi
+          </label>
+          {advanced && <div className="mb-5">
+            <p className="muted text-sm">İsteğe bağlı kurgusal gözlemler. İ/K ve İDF önceden belirlenmiş değerlerdir. Alanları boş bırakabilirsin. Öğün değişirse ilgili girişler sıfırlanır.</p>
+            {filled.map((m,i)=><fieldset className="my-4" key={JSON.stringify(m)}>
+              <legend className="font-semibold mb-2">{i+1}. {m.at} {m.name}</legend>
+              <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+                {Object.entries(labels.fields).map(([key,label])=>
+                  <label key={key}>{label}
+                    <input name={key+'-'+m.id} inputMode={key==='minutes'?'numeric':'decimal'} autoComplete="off"/>
+                  </label>)}
+              </div>
+            </fieldset>)}
+          </div>}
           <label className="flex items-center gap-3 my-3"><input type="checkbox" name="scope"/>{labels.scope}</label>
           <label className="flex items-center gap-3 my-3"><input type="checkbox" checked={matched} onChange={e=>setMatched(e.target.checked)}/>{labels.matched}</label>
           {ready ? <button className="primary" disabled={busy}>Diyabet karşılaştırması yap</button> :
@@ -95,6 +121,18 @@ export function Diabetes({meals,ready}:{meals:Meal[],ready:boolean}) {
         <Table headers={result.headers} rows={result.rows}/>
         <Table headers={['Gün toplamı','Plan','Hedef','Fark']} rows={result.totals}/>
         <p>{result.fiber}</p>
+        <div className="mt-5">
+          <h3>{result.counting.daily}</h3>
+          <p className="muted text-sm my-2">{result.counting.explanation}</p>
+          {result.counting.tables.map(table=><div key={table.title} className="mt-4">
+            <h4 className="font-semibold">{table.title}</h4>
+            <Table headers={table.headers} rows={table.rows}/>
+          </div>)}
+          <details className="text-xs muted">
+            <summary>Sayım ve ölçüm kaynakları</summary>
+            {result.counting.sources.map(url=><p key={url}>{url}</p>)}
+          </details>
+        </div>
         <p className="text-sm my-3">{result.note}</p>
         <p className="muted text-xs">{result.source} · {result.url}</p>
       </div>}
