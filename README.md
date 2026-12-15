@@ -1,131 +1,78 @@
 # NutriCore
 
-### Clinical Nutrition Decision Support & Diet Planning Engine
+![Sürüm](https://img.shields.io/badge/sürüm-v0.3.2-087F5B)
+![Python](https://img.shields.io/badge/Python-3.13-3776AB)
+![Arayüz](https://img.shields.io/badge/arayüz-Türkçe%20konsol-475569)
 
-![Version](https://img.shields.io/badge/version-0.3.2-red)
-![Python](https://img.shields.io/badge/Python-3.13-yellow)
-![Status](https://img.shields.io/badge/status-in_development-orange)
+NutriCore, beslenme ve diyetetik eğitimi için geliştirilen yerel bir Python uygulamasıdır. Kurgusal vakalarda beslenme değerlendirmesi yapabilir, USDA verileriyle tarifleri ve tek bir öğünü analiz edebilirsin.
 
-NutriCore is a modular clinical nutrition software project
-designed to support evidence-based nutritional assessment,
-anthropometric calculations and personalized diet planning.
+[Öğün kılavuzu](docs/meal.md) · [Bilimsel standartlar](SCIENTIFIC_STANDARDS.md) · [Mimari](ARCHITECTURE.md) · [Sürüm geçmişi](CHANGELOG.md) · [Yol haritası](ROADMAP.md)
 
-[Architecture](ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Scientific standards](SCIENTIFIC_STANDARDS.md)
+> **Kullanım sınırı**
+>
+> NutriCore bağımsız klinik doğrulamadan geçmedi. Yalnızca kurgusal veriler kullan. Sonuçları tanı veya tedavi kararlarında kullanma.
 
-## Current Features
+## v0.3.2 ile öğün analizi
 
-- [Single-meal analysis](docs/meal.md) with foods, saved recipes and cooked servings
+**Menü 33** üzerinden besinleri, kayıtlı tarifleri ve pişirme sonrası hesaplanan porsiyonları aynı öğüne ekleyebilirsin. Miktarı değiştirdiğinde toplamlar ve 100 g karşılıkları yeniden hesaplanır.
 
-- Session-based case histories, body composition and central reports
-- Energy, activity, macronutrient, water and mineral calculations
-- SQLite catalog with optional USDA SR Legacy imports, Turkish search and portions
-- Recipes, production cards, ingredient matching and conditional cooking estimates
-- Nutrient coverage reporting for single-serving recipes
-- Patient data validation
-- Body Mass Index (BMI) calculation
-- Adult BMI classification
-- Reference body weight assessment
-- Adjusted body weight simulation
-- Scientific source registry
-- Clinical rule management
-- Interactive reference viewer
-- Automated testing
+Aşağıdaki örnek, 50 g haşlanmış yumurta, 150 g kabuklu elma ve 275 g mercimek çorbasıyla otomatik testlerde doğrulandı. Çorba için Menü 28'deki ders tarifi kullanıldı.
 
-## Technology Stack
+| Besin ögesi | Öğün toplamı (475 g) | 100 g | Tam verili satır |
+|---|---:|---:|---:|
+| Enerji | 314,43 kcal | 66,20 kcal | 3/3 |
+| Protein | 15,20 g | 3,20 g | 3/3 |
+| Su | ≥165,65 g | ≥34,87 g | 2/3 |
+| Kullanılabilir karbonhidrat | — | — | 0/3 |
 
-| Technology | Purpose |
-|---|---|
-| Python | Core calculation engine |
-| Pydantic | Data validation |
-| Pytest | Automated testing |
-| Decimal | Numerical precision |
-| Git | Version control |
+Çorbanın son su miktarı bilinmediği için **≥** yalnızca bilinen katkıyı gösterir. **—** hiçbir katkının hesaplanamadığı anlamına gelir. Kapsam, tam veri bulunan öğün satırlarının oranıdır. Eksik veriler sıfır sayılmaz.
 
-## Project Structure
+## Windows'ta kurulum
 
-- app/models — Data models
-- app/engine — Calculation engine
-- app/clinical — Clinical rules
-- app/services — Application services
-- app/database — Database components
-- app/utils — Shared utilities
-- tests — Automated tests
+Git ve Python 3.13 kurulu bir bilgisayarda PowerShell'i aç.
 
-## Installation
-
-```bash
+```powershell
 git clone https://github.com/dogcan/NutriCore.git
 cd NutriCore
-python -m venv .venv
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe main.py
 ```
 
-Activate the environment in Windows CMD.
+Sonraki açılışlarda proje dizininde yalnızca son komutu çalıştırman yeterli.
 
-```cmd
-.venv\Scripts\activate.bat
-```
+## İlk öğününü oluştur
 
-Install dependencies.
+1. **23 → 1** ile depodaki USDA SR Legacy arşivini yerel kataloğa aktar.
+2. İstersen **26 → 1** ile ek besin ögelerini, **27 → 1** ile ev ölçülerini yükle.
+3. **33 → 1** ile besin ekle. Haşlanmış yumurta için `173424` yaz, ölçü olarak `0` seç ve `50` gram gir.
+4. Aynı işlemi kabuklu elma için `171688` ve `150` gramla tekrarla. **33 → 6** tüm ögeleri ve satır katkılarını gösterir.
 
-```bash
-python -m pip install -r requirements.txt
-```
+Öğün için vaka açman gerekmez. **Taslak vaka değiştirince de korunur.** Başka bir vaka için kullanmadan önce **33 → 7** ile temizle. Program kapandığında vaka ve öğün taslağı silinir. Katalog, yerel ölçüler ve kaydedilmiş tarifler SQLite dosyasında kalır.
 
-## Run
+## Uygulamada neler var?
 
-```bash
-python main.py
-```
+| Menü | İşlev |
+|---|---|
+| 1–11 | Vaka yönetimi, anamnez, BKİ, çevre ölçümleri, ağırlık geçmişi, vücut kompozisyonu ve kaynaklar |
+| 12–21 | Enerji denklemleri, aktivite, hedef senaryoları, klinik stres kontrolleri, makrolar, protein, sıvı, mineraller ve vaka raporu |
+| 22–27 | Besin kataloğu, Türkçe arama, karşılaştırma, aminoasit özeti ve porsiyonlar |
+| 28–32 | Tarifler, ev ve toplu beslenme kartları, USDA eşleştirmeleri, [pişirme](docs/cooking.md) ve [su-yağ dengesi](docs/balance.md) |
+| 33 | Tek öğün analizi, miktar düzenleme ve eksik veri kapsamı |
 
-## Testing
+GLIM kapsamında istemsiz ağırlık kaybı, EWGSOP2 kapsamında kavrama kuvveti ve kas kütlesi indeksi karşılaştırılır. Bunlar ilgili değerlendirmelerin yalnızca belirli bileşenleridir.
 
-Use the [isolated PowerShell test command](AGENTS.md#güvenli-test) with temporary SQLite databases.
+## Veri ve geliştirme
 
-## Development Roadmap
+- **Katalog** · USDA FoodData Central SR Legacy, Nisan 2018. Tam aktarımda 7.793 besin, 81 öge tanımı ve 14.431 porsiyon kaydı bulunur. Her besinde her öge mevcut değildir. Türkçe arama 171 kayıt için öneri içerir.
+- **Yerel depolama** · Windows'ta `%LOCALAPPDATA%\NutriCore\foods.sqlite3`. Menü 33 kataloğu salt okunur açar. Mevcut katalogla bu sürüme geçmek için veritabanını sıfırlama.
+- **Kod** · Pydantic modelleri, Decimal hesaplamaları, SQLite ve pytest. [Mimari belgesi](ARCHITECTURE.md) paketlerin görevlerini ve şema geçişini açıklar.
+- **Testler** · v0.3.2 sürüm kontrolünde 868 test geçti. [Yalıtılmış PowerShell komutu](AGENTS.md#güvenli-test) geçici veritabanları kullanır. Yazılım testleri klinik doğrulamadan ayrı değerlendirilir.
 
-See [ROADMAP.md](ROADMAP.md) for the current release plan.
+## Sıradaki sürüm
 
-- [x] Patient validation
-- [x] BMI calculation and classification
-- [x] Reference weight assessment
-- [x] Adjusted weight simulation
-- [x] Scientific source registry
-- [x] Clinical rule registry
-- [x] Advanced anthropometric assessment
-- [x] Weight loss assessment
-- [x] Body composition analysis
-- [x] Energy requirement calculations
-- [ ] Macronutrient optimization
-- [ ] Micronutrient assessment
-- [ ] Laboratory result interpretation
-- [ ] Disease-specific nutrition modules
-- [x] Food composition database
-- [ ] Personalized meal planning
-- [ ] Clinical conflict detection
-- [ ] Scientific literature monitoring
-- [ ] Desktop application
-- [ ] Local AI integration
+**v0.3.3** için birden fazla öğünü tek bir günlük planda birleştirmek ve gün toplamlarını eksik veri kapsamıyla göstermek planlanıyor. Hedeflerle karşılaştırma v0.3.4, kalıcı danışan kayıtları v0.3.6 ve ilk grafik arayüz v0.4.0 kapsamındadır.
 
-## Scientific Principles
+## Geliştirici
 
-- Traceable scientific references
-- Transparent calculations
-- Individualized nutritional assessment
-- Validated input data
-- Reproducible calculation methods
-- Explicit clinical limitations
-
-## Disclaimer
-
-NutriCore is an experimental educational software project.
-It has not undergone independent clinical validation and
-must not be used for medical diagnosis or treatment decisions.
-
-## Developer
-
-**Mehmet Doğcan Gündeş**
-
-Nutrition and Dietetics Student  
-Istanbul Gelisim University
-
-GitHub: [@dogcan](https://github.com/dogcan)
+[Mehmet Doğcan Gündeş](https://github.com/dogcan) · İstanbul Gelişim Üniversitesi, Beslenme ve Diyetetik
