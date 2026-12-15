@@ -1,6 +1,6 @@
 # NutriCore mimarisi ve devralma raporu
 
-15 Aralık 2026 · v0.3.1.1 bakım sürümü · başlangıç 44d13ca · Windows · Python 3.13.16 · Pydantic 2.14.4 · pytest 9.2.0
+15 Aralık 2026 · v0.3.2 · Öğün analizi · Windows · Python 3.13.16 · Pydantic 2.14.4 · pytest 9.2.0
 
 Yerel main, origin/main izleme kaydı ve v0.3.1 etiketi inceleme başında aynı commit üzerindeydi. Çalışma ağacı temizdi. Uzak sunucu yeniden sorgulanmadı. README sürüm rozeti inceleme sonrasında güncellendi.
 
@@ -55,3 +55,7 @@ Yeni ve mevcut kataloglarda varsayılan user_version 1 korunur. V1 tarif ve kart
 5. Başarıda bile otomatik dosya değişimi yapılmaz. Ayrı dizinde foods.sqlite3 adlı çıktıyı kontrol et. Geçiş onaylanana kadar özgün dosyayı koru. Geri dönüşte v1 yedeğini ayrı klasörde doğrula. V2 üzerinde sonradan oluşturulmuş kayıtları korumadan sürüm düşürme.
 
 Bu sürümde yalnız geçici, sentetik kataloglar kullanıldı.
+
+## v0.3.2 öğün akışı
+
+Menü 33 → app/services/meal_view.py → app/database/meal.py → app/engine/meal.py. Katalog salt okunur açılır. Türkçe arama için takma ad eklenmez. Menü 32 ile aynı senaryo seçimi kullanılır. Item taban gramı, porsiyon sayısını ve öge sonuçlarını saklar. Line tüketim miktarını belirtir. analyze satırları öge kodu ve birim uyumunu denetleyerek toplar. Bir satır eksikse complete_amount boş kalır. Ayrıntılar [öğün kılavuzunda](docs/meal.md).

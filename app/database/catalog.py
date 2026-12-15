@@ -76,3 +76,19 @@ def totals(db,items,code):
         contributions.append(contribution(row[0], g))
     result = total(contributions)
     return result.complete_amount, [foods[pos - 1] for pos in result.gaps]
+
+
+@contextmanager
+def read_catalog():
+    """Open an existing food catalog without initializing or upgrading it."""
+    path = ROOT / "foods.sqlite3"
+    if not path.is_file():
+        raise ValueError("Önce Menü 23 ile USDA verilerini aktar.")
+    with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+        if (db.execute("PRAGMA application_id").fetchone() != (IDS[False],)
+                or db.execute("PRAGMA user_version").fetchone()[0] not in (1, 2)):
+            raise ValueError("Katalog türü veya sürümü desteklenmiyor.")
+        if db.execute("PRAGMA user_version").fetchone() == (2,):
+            from app.database.migrations import verify_schema
+            verify_schema(db)
+        yield db

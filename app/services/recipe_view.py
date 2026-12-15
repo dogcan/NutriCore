@@ -5,15 +5,17 @@ from app.database.recipes import Recipe,setup,save,load,soup,analysis
 from app.database.filters import number
 from app.database.portions import food,multiply,measures
 from app.database.catalog import catalog
-from app.database.turkish import install,find
+from app.database.turkish import install, find, records_for_search
 from app.database.usda import search
 
 
-def ingredient(db,ask,records):
+def ingredient(db,ask,records=None):
     term=ask("FDC kimliği, Türkçe veya İngilizce ad")
     if not term:
         raise ValueError("Malzeme gir.")
     if not term.isdigit():
+        if records is None:
+            records = records_for_search(db)
         hits=find(records,term)
         choices=[(r["fdc"],r["label"]) for r in hits[:20]] or [(x[0],x[1]) for x in search(db,term)]
         if not choices:

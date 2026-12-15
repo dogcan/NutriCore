@@ -21,14 +21,13 @@ def words(text):
     return {stems.get(x,x) for x in fold(text).split()}
 
 
-def install(db):
+def records_for_search(db):
     src=db.execute("SELECT id FROM sources WHERE provider=? AND release=?",SOURCE).fetchone()
     if not src:
         raise ValueError("Önce 23 → 1 ile USDA verilerini aktar.")
     with FILE.open(encoding="utf-8-sig",newline="") as f:
         records=list(csv.DictReader(f))
     seen=set()
-    pending=[]
     for r in records:
         key=r["fdc"]
         food=db.execute("SELECT id,name FROM foods WHERE source_id=? AND external_id=?",(src[0],key)).fetchone()
@@ -36,16 +35,19 @@ def install(db):
             raise ValueError(f"USDA eşleşmesi doğrulanamadı • {key}")
         seen.add(key)
         r["id"]=food[0]
-        for name in (r["label"],r["synonyms"]):
-            if name:
-                pending.append((food[0],name))
     if len(records)!=171:
         raise ValueError("Türkçe dosya eksik.")
-    db.executemany("""INSERT INTO aliases(food_id,language,alias,verified) VALUES(?,'tr',?,0)
-                      ON CONFLICT(food_id,language,alias) DO NOTHING""",pending)
     flags=set(db.execute("SELECT food_id,alias FROM aliases WHERE language='tr' AND verified=1"))
     for r in records:
         r["verified"]=(r["id"],r["label"]) in flags
+    return records
+
+
+def install(db):
+    records = records_for_search(db)
+    pending = [(r["id"], name) for r in records for name in (r["label"], r["synonyms"]) if name]
+    db.executemany("""INSERT INTO aliases(food_id,language,alias,verified) VALUES(?,'tr',?,0)
+                      ON CONFLICT(food_id,language,alias) DO NOTHING""",pending)
     return records
 
 

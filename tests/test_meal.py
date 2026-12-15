@@ -1,0 +1,189 @@
+from decimal import Decimal as D
+import sqlite3
+
+import pytest
+
+from app.database import recipes
+from app.database.batch_cards import save
+from app.database.card_matches import Match, save_profile, setup
+from app.database.catalog import catalog, read_catalog
+from app.database.extended import extend
+from app.database.meal import food_item, recipe_item
+from app.database.portions import food, ingest, measures
+from app.database.usda import import_usda
+from app.engine.batch import standard
+from app.engine.meal import Item, Line, Nutrient, analyze
+from app.engine.nutrient_totals import total
+from app.services.case_view import run
+from app.services.meal_view import add_line, display, meal_menu
+
+
+def answers(*values):
+    it = iter(values)
+    return lambda *_: next(it)
+
+
+def item(*values, unit="g"):
+    data = total(None if v is None else D(v) for v in values)
+    return Item("Test", D(100), (Nutrient("protein", "Protein", unit, data),))
+
+
+def amounts(*lines):
+    return {n.code: n.value for n in analyze(lines).nutrients}
+
+
+def test_empty():
+    with pytest.raises(ValueError):
+        analyze([])
+
+
+@pytest.mark.parametrize("quantity", ["0", "-1", "NaN", "Infinity", "100001"])
+def test_invalid_quantity(quantity):
+    with pytest.raises(ValueError):
+        Line(item(0), D(quantity))
+
+
+def test_incompatible_units():
+    with pytest.raises(ValueError, match="birimi"):
+        analyze([Line(item(1), D(50)), Line(item(1, unit="mg"), D(50))])
+
+
+def test_repeat_and_fraction():
+    line = Line(item(10), D("12.5"))
+    meal = analyze([line, line])
+    assert meal.grams == 25
+    value = meal.nutrients[0].value
+    assert value.complete_amount == D("2.5")
+    assert value.per100(meal.grams).amount == 10
+
+
+def test_partial_recipe_is_not_complete(capsys):
+    line = Line(item(5, None, 0), D(50))
+    v = amounts(line)["protein"]
+    assert v.amount == D("2.5") and v.complete_amount is None and v.gaps == (1,)
+    other = Line(item(0), D(50))
+    v = amounts(line, other)["protein"]
+    assert v.coverage == 50 and v.amount == D("2.5")
+    display([line, other], full=True)
+    out = capsys.readouterr().out
+    assert "≥2.5000" in out and "eksik malzeme (2,)" in out
+
+
+def test_absent_and_unknown():
+    missing = Line(item(None), D(10))
+    assert amounts(missing)["protein"].amount is None
+    fat = Item("Yağ", D(100), (Nutrient("fat", "Yağ", "g", total([D(0)])),))
+    values = amounts(missing, Line(fat, D(100)))
+    assert values["fat"].amount == 0 and values["fat"].gaps == (1,)
+    assert values["protein"].gaps == (1, 2)
+
+
+@pytest.fixture(scope="module")
+def root(tmp_path_factory):
+    path = tmp_path_factory.mktemp("meal")
+    import_usda(path)
+    extend(path)
+    ingest(path)
+    with catalog(path) as db:
+        recipes.setup(db)
+        recipes.save(db, recipes.soup(db))
+        setup(db)
+        matches = [Match(f, "yaklaşık", D(60) if i == 4 else None)
+                   for i, f in enumerate(["172420", "169761", "171413", "170459", "167746", "173468"])]
+        save_profile(db, save(db, standard(1)), "Örnek", matches)
+    return path
+
+
+@pytest.fixture
+def ready(root, monkeypatch):
+    monkeypatch.setattr("app.database.catalog.ROOT", root)
+    return root
+
+
+def test_read_only(ready):
+    with read_catalog() as db, pytest.raises(sqlite3.OperationalError):
+        db.execute("CREATE TABLE forbidden(x)")
+
+
+def test_no_implicit_setup(tmp_path, monkeypatch):
+    monkeypatch.setattr("app.database.catalog.ROOT", tmp_path)
+    with pytest.raises(ValueError):
+        add_line("1", answers())
+    assert not (tmp_path / "foods.sqlite3").exists()
+    with catalog(tmp_path):
+        pass
+    for op in ("2", "3"):
+        with pytest.raises(ValueError):
+            add_line(op, answers())
+
+
+def test_saved_recipe_and_egg(ready):
+    with read_catalog() as db:
+        egg = Line(food_item(db, "171287"), D(50))
+        soup = recipe_item(db, recipes.load(db, 1))
+    portion = Line(soup, D(1), "porsiyon")
+    assert portion.grams == 275
+    assert amounts(portion) == amounts(Line(soup, D(275)))
+    rows = amounts(egg, portion)
+    assert len(rows) == 81
+    assert rows["energy"].amount == D("71.5") + D("953.6") / 6
+    assert rows["water"].gaps == (2,)
+    assert rows["carb_available"].amount is None
+
+
+def test_household_measure(ready):
+    with read_catalog() as db:
+        options = measures(db, food(db, "171287")[0])
+        idx = next(i for i, (label, _) in enumerate(options, 1) if "88374" in label)
+    egg = add_line("1", answers("171287", str(idx), "1/2"))
+    assert egg.grams == 25 and amounts(egg)["energy"].amount == D("35.75")
+
+
+def test_mass_balance_applied_once(ready):
+    line = add_line("3", answers("1", "250", "275", "3", "e", "0502", "3", "2", "1/2"))
+    assert line.grams == D("137.5")
+    values = amounts(line)
+    assert values["energy"].amount == D("61.785")
+    assert values["folate"].amount == D("32.91")
+    assert values["leu"].amount is None
+
+
+def test_edit_and_remove(ready, capsys):
+    lines = []
+    meal_menu(answers("2", "1", "2", "1", "4", "1", "0", "5", "0", "0"), lines)
+    assert lines[0].grams == 275
+    assert "Öğün değiştirilmedi" in capsys.readouterr().out
+    meal_menu(answers("4", "1", "137,5", "7", "h", "0"), lines)
+    assert lines[0].grams == D("137.5")
+    meal_menu(answers("5", "1", "0"), lines)
+    assert lines == []
+
+
+def test_run_session(ready, monkeypatch, capsys):
+    monkeypatch.setattr("builtins.input", answers("33", "1", "171287", "0", "50",
+                        "0", "33", "2", "1", "2", "1", "6", "7", "e", "0", "0"))
+    run()
+    out = capsys.readouterr().out
+    assert "Öğün toplamı 325 g" in out and "230.4333" in out and "Satır katkıları" in out
+
+
+def test_turkish_search_does_not_install_aliases(ready):
+    with read_catalog() as db:
+        count = db.execute("SELECT count(*) FROM aliases").fetchone()
+    line = add_line("1", answers("somon", "171998", "0", "150"))
+    assert line.grams == 150
+    with read_catalog() as db:
+        assert db.execute("SELECT count(*) FROM aliases").fetchone() == count
+
+
+def test_demo(ready, capsys):
+    lines = [add_line("1", answers(code, "0", grams))
+             for code, grams in [("173424", "50"), ("171688", "150")]]
+    lines.append(add_line("2", answers("1", "2", "1")))
+    assert analyze(lines).grams == 475
+    display(lines)
+    output = capsys.readouterr().out
+    assert "Öğün toplamı 475 g" in output
+    assert "314.4333" in output and "15.1973" in output
+    assert "≥165.6500" in output and amounts(*lines)["water"].gaps == (3,)
+    assert amounts(*lines)["carb_available"].amount is None

@@ -45,70 +45,78 @@ def display(recipe, rows, full, result=None):
             print("  Eksik son değer satırları", *c.gaps)
 
 
+def select_analysis(db, ask):
+    profiles = db.execute("""SELECT p.id,p.card_id,p.label,b.name,b.revision
+        FROM card_profiles p JOIN batch_cards b ON b.id=p.card_id ORDER BY p.id""").fetchall()
+    if not profiles:
+        print("Önce Menü 31 ile profil kaydet.")
+        return
+    for pid,key,label,name,rev in profiles:
+        print(pid,label,"•",name,"• Kart",key,"sürüm",rev)
+    raw = ask("Profil ID • Enter geri")
+    if not raw:
+        return
+    pid = int(raw)
+    key = next((k for p,k,*_ in profiles if p==pid),None)
+    if key is None:
+        raise ValueError("Profil bulunamadı.")
+    card = load(db,key)
+    matches = read_profile(db,key,pid)
+    base = build(db,card,matches)
+    print(card.source)
+    for line,m,(_,g) in zip(card.lines,matches,base.items):
+        if m.each is not None:
+            print(f"{line.name} • {line.net:f} adet × {m.each:f} g = {g:f} g")
+    print(f"Kişi başı profil {base.raw:f} g. Karttaki suyu tekrar ekleme.")
+    water = ask("Ek su g/kişi • USDA şişe suyu 174158", "0")
+    final = ask("Servise hazır tek porsiyon g",str(card.portion) if card.portion else "")
+    recipe = prepare(db,base,water,final)
+    print("1 Girdilerin korunduğu senaryo • 2 Malzeme bazında pişirme • 3 Su ve yağ dengesi")
+    mode = ask("Senaryo")
+    if mode not in ("1","2","3"):
+        raise ValueError("1–3 arasında seç.")
+    result = None
+    retained = {}
+    if mode=="3":
+        print("Yalnız süzülmeyen yemekler. Zeytin, ayçiçeği ve kanola yağının desteklenen kayıtları ayrı sorulur.")
+        print("Diğer yağlar dahil tüm kalan girdiler tüketilir. Yağ dışında yalnız su buharlaşır.")
+        if ask("Bu varsayımlar geçerli mi? e/h","h").lower()!="e":
+            return
+    methods = []
+    for i,(fdc,name,g) in enumerate(ingredients(db,recipe),1):
+        print(i,fdc,name,f"{g:f} g")
+        method = "0"
+        if mode=="3":
+            if fdc in OILS:
+                retained[i] = ask("Yemeğe geçen yağ g/kişi • tamamı kaldıysa listedeki gramı yaz")
+            choices = [k for k in options(fdc) if k in WET]
+            if choices:
+                for k in choices:
+                    print(k,METHODS[k])
+                method = ask("Kod veya 0 korunuyor varsayımı")
+            else:
+                print("Bu satırda ek pişirme kaybı uygulanmıyor.")
+        elif mode=="2":
+            for k in options(fdc):
+                print(k,METHODS[k])
+            method = ask("Kod • 0 değişmedi varsay • ? işlem belirsiz","?")
+        methods.append(method)
+    if mode=="3":
+        result = balance(db,recipe,methods,retained)
+        rows = result.rows
+    else:
+        rows = list(integrated(db,recipe,methods))
+    return recipe, rows, result, methods, f"Profil {pid} • Kart {key} • Senaryo {mode}"
+
+
 def integrated_menu(ask):
     try:
         with catalog() as db:
             setup(db)
-            profiles = db.execute("""SELECT p.id,p.card_id,p.label,b.name,b.revision
-                FROM card_profiles p JOIN batch_cards b ON b.id=p.card_id ORDER BY p.id""").fetchall()
-            if not profiles:
-                print("Önce Menü 31 ile profil kaydet.")
+            selection = select_analysis(db, ask)
+            if selection is None:
                 return
-            for pid,key,label,name,rev in profiles:
-                print(pid,label,"•",name,"• Kart",key,"sürüm",rev)
-            raw = ask("32 Profil ID • Enter geri")
-            if not raw:
-                return
-            pid = int(raw)
-            key = next((k for p,k,*_ in profiles if p==pid),None)
-            if key is None:
-                raise ValueError("Profil bulunamadı.")
-            card = load(db,key)
-            matches = read_profile(db,key,pid)
-            base = build(db,card,matches)
-            print(card.source)
-            for line,m,(_,g) in zip(card.lines,matches,base.items):
-                if m.each is not None:
-                    print(f"{line.name} • {line.net:f} adet × {m.each:f} g = {g:f} g")
-            print(f"Kişi başı profil {base.raw:f} g. Karttaki suyu tekrar ekleme.")
-            water = ask("Ek su g/kişi • USDA şişe suyu 174158", "0")
-            final = ask("Servise hazır tek porsiyon g",str(card.portion) if card.portion else "")
-            recipe = prepare(db,base,water,final)
-            print("1 Girdilerin korunduğu senaryo • 2 Malzeme bazında pişirme • 3 Su ve yağ dengesi")
-            mode = ask("Senaryo")
-            if mode not in ("1","2","3"):
-                raise ValueError("1–3 arasında seç.")
-            result = None
-            retained = {}
-            if mode=="3":
-                print("Yalnız süzülmeyen yemekler. Zeytin, ayçiçeği ve kanola yağının desteklenen kayıtları ayrı sorulur.")
-                print("Diğer yağlar dahil tüm kalan girdiler tüketilir. Yağ dışında yalnız su buharlaşır.")
-                if ask("Bu varsayımlar geçerli mi? e/h","h").lower()!="e":
-                    return
-            methods = []
-            for i,(fdc,name,g) in enumerate(ingredients(db,recipe),1):
-                print(i,fdc,name,f"{g:f} g")
-                method = "0"
-                if mode=="3":
-                    if fdc in OILS:
-                        retained[i] = ask("Yemeğe geçen yağ g/kişi • tamamı kaldıysa listedeki gramı yaz")
-                    choices = [k for k in options(fdc) if k in WET]
-                    if choices:
-                        for k in choices:
-                            print(k,METHODS[k])
-                        method = ask("Kod veya 0 korunuyor varsayımı")
-                    else:
-                        print("Bu satırda ek pişirme kaybı uygulanmıyor.")
-                elif mode=="2":
-                    for k in options(fdc):
-                        print(k,METHODS[k])
-                    method = ask("Kod • 0 değişmedi varsay • ? işlem belirsiz","?")
-                methods.append(method)
-            if mode=="3":
-                result = balance(db,recipe,methods,retained)
-                rows = result.rows
-            else:
-                rows = list(integrated(db,recipe,methods))
+            recipe, rows, result, methods, _ = selection
             print("İşlemler",*methods,"• 0 korunuyor varsayımı • ? bilinmiyor")
             display(recipe,rows,False,result)
             if ask("Tüm ögeler için 1 • Enter geri")=="1":

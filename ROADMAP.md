@@ -1,10 +1,10 @@
 # NutriCore yol haritası
 
-Geliştirici Mehmet Doğcan Gündeş. Amaç bilimsel kaynakları izlenebilen, kişiselleştirilebilir profesyonel diyetisyen karar desteği ve beslenme analizi. Bakım sürümü [v0.3.1.1](CHANGELOG.md). Aşağıdaki sürümler plan aşamasında.
+Geliştirici Mehmet Doğcan Gündeş. Amaç bilimsel kaynakları izlenebilen, kişiselleştirilebilir profesyonel diyetisyen karar desteği ve beslenme analizi. Güncel sürüm [v0.3.2](CHANGELOG.md). Sonraki sürümler plan aşamasında.
 
 | Sürüm | Kapsam |
 |---|---|
-| v0.3.2 | Öğün analiz motoru |
+| v0.3.2 | Öğün analiz motoru · tamamlandı |
 | v0.3.3 | Günlük beslenme planı |
 | v0.3.4 | Hedeflerle besin alımını karşılaştırma |
 | v0.3.5 | Besin alternatifleri ve değişim sistemi |
@@ -20,7 +20,7 @@ Geliştirici Mehmet Doğcan Gündeş. Amaç bilimsel kaynakları izlenebilen, ki
 
 ## Önerilen öncelikler
 
-1. Ortak besin toplamları hazır. Öğün geliştirmesi sırasında porsiyon, 100 g ve pişirme katsayılarının iki kez uygulanmasını sınayan örnekler ekle.
+1. [Öğün analizi](docs/meal.md) hazır. Günlük plan geliştirilirken öğünlerin kısmi verilerini ve kaynaklarını koru.
 2. Hasta modeli ve merkezi hesap uygunluğu güçlendirildi. Kalan klinik kaynakların bağımsız doğrulamasını sürdür.
 3. Katalog geçişi hazır. Kalıcı danışan kayıtlarından önce danışan şemasını, yedekten dönüşü, erişim yetkilerini ve veri saklama politikasını test et.
 4. Konsoldan ayrılan servisleri ileride ortak arayüzlerde kullan. SQLite bağımlı reçete işlemlerini ayrıca değerlendir.

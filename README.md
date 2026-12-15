@@ -2,7 +2,7 @@
 
 ### Clinical Nutrition Decision Support & Diet Planning Engine
 
-![Version](https://img.shields.io/badge/version-0.3.1.1-red)
+![Version](https://img.shields.io/badge/version-0.3.2-red)
 ![Python](https://img.shields.io/badge/Python-3.13-yellow)
 ![Status](https://img.shields.io/badge/status-in_development-orange)
 
@@ -13,6 +13,8 @@ anthropometric calculations and personalized diet planning.
 [Architecture](ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Scientific standards](SCIENTIFIC_STANDARDS.md)
 
 ## Current Features
+
+- [Single-meal analysis](docs/meal.md) with foods, saved recipes and cooked servings
 
 - Session-based case histories, body composition and central reports
 - Energy, activity, macronutrient, water and mineral calculations

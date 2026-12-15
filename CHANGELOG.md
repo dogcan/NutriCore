@@ -2,6 +2,12 @@
 
 Yerel Git etiketlerinden derlenen özet. İlk dönemler sürüm aralıklarıyla gösterilmiştir.
 
+## v0.3.2 · 15 Aralık 2026 · Öğün analizi
+
+- [Menü 33](docs/meal.md) ile besinler, kayıtlı tarifler ve bütünleşik pişirme sonuçları tek öğünde birleştirilebilir.
+- Gram, ev ölçüsü ve kesirli porsiyon girişleri, satır düzenleme, öğün toplamı, 100 g karşılığı ve eksik veri kapsamı eklendi.
+- Menü 33 kataloğu salt okunur açar. Taslak oturum belleğinde tutulur. Şema geçişi gerekmez.
+
 ## v0.3.1.1 · 15 Aralık 2026 · Bakım
 
 - Devralma incelemesi için çalışma kuralları, yol haritası, sürüm geçmişi, mimari ve bilimsel standartlar belgelendi.
