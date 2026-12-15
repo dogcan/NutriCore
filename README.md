@@ -1,18 +1,59 @@
 # NutriCore
 
-![Version](https://img.shields.io/badge/version-v0.3.2-087F5B)
-![Python](https://img.shields.io/badge/Python-3.13-3776AB)
-![Interface](https://img.shields.io/badge/interface-Turkish%20CLI-475569)
+### Clinical Nutrition Decision Support & Diet Planning Engine
 
-NutriCore is a Python application for nutrition and dietetics education. It runs locally and lets you assess fictional cases, analyze recipes, and calculate the nutrient content of a meal using USDA data.
+![Version](https://img.shields.io/badge/version-0.3.2-red)
+![Python](https://img.shields.io/badge/Python-3.13-yellow)
+![Status](https://img.shields.io/badge/status-in_development-orange)
+
+NutriCore is a modular clinical nutrition software project
+designed to support evidence-based nutritional assessment,
+anthropometric calculations and personalized diet planning.
+
+The long-term goal is a professional desktop application for dietitians, with flexible nutrition targets, sports nutrition tools, and practical meal plans that reflect individual needs, allergies, food preferences, budgets, and living conditions.
 
 [Meal guide](docs/meal.md) · [Scientific standards](SCIENTIFIC_STANDARDS.md) · [Architecture](ARCHITECTURE.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md)
 
 The command-line interface and linked project guides are in Turkish.
 
-> **Educational use only**
->
-> NutriCore has not undergone independent clinical validation. Use fictional data only. Do not use the results to make diagnostic or treatment decisions.
+> **Educational use only.** Use fictional data only. See the [disclaimer](#disclaimer).
+
+## Current Features
+
+- Patient data validation
+- Body Mass Index (BMI) calculation
+- Adult BMI classification
+- Reference body weight assessment
+- Adjusted body weight simulation
+- Scientific source registry
+- Clinical rule management
+- Interactive reference viewer
+- Case histories, weight tracking, and body composition analysis
+- Energy, macronutrient, protein, fluid, and mineral calculations
+- USDA food composition data, Turkish food search, and household measures
+- Home and food service recipes, cooking estimates, and single-meal analysis
+- Automated testing
+
+## Technology Stack
+
+| Technology | Purpose |
+|---|---|
+| Python | Core calculation engine |
+| Pydantic | Data validation |
+| Pytest | Automated testing |
+| Decimal | Numerical precision |
+| SQLite | Local food and recipe storage |
+| Git | Version control |
+
+## Project Structure
+
+- app/models — Data models
+- app/engine — Calculation engine
+- app/clinical — Clinical rules
+- app/services — Application services
+- app/database — Database components
+- app/utils — Shared utilities
+- tests — Automated tests
 
 ## Meal analysis in v0.3.2
 
@@ -29,7 +70,7 @@ The example below combines 50 g of hard-boiled egg, 150 g of apple with skin, an
 
 The soup's final water content is unknown, so **≥** marks the known contribution from the egg and apple. **—** means no contribution could be calculated. Missing values never count as zero.
 
-## Install on Windows
+## Installation
 
 With Git and Python 3.13 installed, open PowerShell and run the following commands.
 
@@ -41,7 +82,13 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe main.py
 ```
 
-To start NutriCore again, run only the last command from the project directory.
+## Run
+
+From the project directory, run the following command to start NutriCore again.
+
+```powershell
+.\.venv\Scripts\python.exe main.py
+```
 
 ## Build your first meal
 
@@ -69,12 +116,84 @@ NutriCore covers selected components of GLIM and EWGSOP2. It compares unintentio
 - **Food catalog.** A full import of USDA FoodData Central SR Legacy (April 2018) provides 7,793 foods, 81 nutrient definitions, and 14,431 portion records. Nutrient availability varies by food. Turkish search suggestions cover 171 foods.
 - **Local storage.** On Windows, NutriCore stores the catalog at `%LOCALAPPDATA%\NutriCore\foods.sqlite3`. Menu 33 opens it in read-only mode. Keep your existing database when upgrading to this version.
 - **Implementation.** NutriCore uses Pydantic for data validation, Decimal for calculations, SQLite for storage, and pytest for testing. The [architecture guide](ARCHITECTURE.md) explains the packages and schema migration process.
-- **Testing.** All 868 automated tests passed for v0.3.2. The [isolated PowerShell test command](AGENTS.md#güvenli-test) uses temporary databases. Software testing and clinical validation are separate processes.
 
-## Roadmap
+## Testing
 
-**v0.3.3** will focus on combining meals into a daily plan and reporting daily nutrient totals with data coverage. Planned milestones include comparisons against individual targets in v0.3.4, persistent client records in v0.3.6, and the first graphical interface in v0.4.0.
+All 868 automated tests passed for v0.3.2. The [isolated PowerShell test command](AGENTS.md#güvenli-test) uses temporary databases. Software testing and clinical validation are separate processes.
+
+## Development Roadmap
+
+Checked items represent implemented software features. Clinical validation is tracked separately.
+
+### Completed milestones
+
+- [x] Patient validation
+- [x] BMI calculation and classification
+- [x] Reference weight assessment
+- [x] Adjusted weight simulation
+- [x] Scientific source registry
+- [x] Clinical rule registry
+- [x] Advanced anthropometric assessment
+- [x] Weight loss assessment
+- [x] Body composition analysis
+- [x] Energy requirement calculations
+- [x] Macronutrient distribution and protein range checks
+- [x] Fluid and mineral reference calculations
+- [x] Food composition database
+- [x] Food comparison, portion sizes, and amino acid summaries
+- [x] Recipe management and ingredient matching
+- [x] v0.3.0 — Integrated recipe analysis and nutrient data coverage
+- [x] v0.3.1 — Cooking mass balance and macronutrient estimates
+- [x] v0.3.1.1 — Calculation safeguards and offline catalog migration
+- [x] v0.3.2 — Single-meal analysis
+
+### Planned releases
+
+- [ ] **v0.3.3 — Daily meal planning**
+- [ ] v0.3.4 — Compare nutrient intake with individual targets
+- [ ] v0.3.5 — Food alternatives and exchanges
+- [ ] v0.3.6 — Persistent client records
+- [ ] v0.3.7 — Shared calculation services
+- [ ] v0.4.0 — Desktop application with an initial graphical interface
+- [ ] v0.5.0 — Visual diet and menu editor
+- [ ] v0.6.0 — Disease-specific nutrition modules
+- [ ] v0.7.0 — Biochemical assessment and laboratory result interpretation
+- [ ] v0.8.0 — Advanced sports nutrition
+- [ ] v0.9.0 — Intelligent menu optimization
+- [ ] v1.0.0 — Comprehensive stable release
+
+### Additional goals from the original roadmap
+
+These goals remain open. Their full scope has no separate release date.
+
+- [ ] Macronutrient optimization
+- [ ] Micronutrient assessment
+- [ ] Personalized meal planning
+- [ ] Clinical conflict detection
+- [ ] Scientific literature monitoring
+- [ ] Local AI integration
+
+## Scientific Principles
+
+- Traceable scientific references
+- Transparent calculations
+- Individualized nutritional assessment
+- Validated input data
+- Reproducible calculation methods
+- Explicit clinical limitations
+
+## Disclaimer
+
+NutriCore is an experimental educational software project.
+It has not undergone independent clinical validation and
+must not be used for medical diagnosis or treatment decisions.
 
 ## Developer
 
-[Mehmet Doğcan Gündeş](https://github.com/dogcan) · Nutrition and Dietetics, Istanbul Gelisim University
+**Mehmet Doğcan Gündeş**
+
+Nutrition and Dietetics Student
+
+Istanbul Gelisim University
+
+GitHub: [@dogcan](https://github.com/dogcan)
