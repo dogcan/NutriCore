@@ -2,6 +2,10 @@
 
 Yerel Git etiketlerinden derlenen özet. İlk dönemler sürüm aralıklarıyla gösterilmiştir.
 
+## v0.6.0-dev.2 · 15 Aralık 2026 · Diyabet
+
+- [Tip 1 ve Tip 2 diyabet](docs/diabetes.md) için masaüstü editörü ve Menü 39’da öğün dağılımı, elle girilen hedefler ve lif karşılaştırması eklendi. Vaka kaydı ve şema değişmedi.
+
 ## v0.6.0-dev.1 · 15 Aralık 2026 · Klinik modüller
 
 - [KBH eğitim karşılaştırması](docs/kidney.md) masaüstü editöründe ve Menü 38’de kullanılabilir. Evre, hesap ağırlığı ve klinik kapsam ayrıca doğrulanır. Bu önizleme v0.6.0 kapsamının ilk bölümüdür.

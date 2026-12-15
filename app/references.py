@@ -135,6 +135,7 @@ WHO = "https://www.who.int/news-room/fact-sheets/detail/sodium-reduction"
 
 # Each supplemental URL has a stable key. Only SOURCES entries have review metadata.
 LINKS = {
+    "ada27_nutrition": "https://doi.org/10.2337/dc27-S005",
     "kdoqi_erratum": "https://doi.org/10.1053/j.ajkd.2020.11.004",
     "ksu_exchange": "https://www.ksu.edu.tr/depo/belgeler/D%C4%B0Y.PL.001%20%C3%96RNEK%20BESLENME%20PLANI%202.SAYFA_1711081444538736.pdf",
     "usda_retention": "https://www.ars.usda.gov/ARSUserFiles/80400525/Data/retn/retn06.pdf",

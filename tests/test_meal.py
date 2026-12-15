@@ -318,3 +318,15 @@ def test_desktop_kidney(ready):
     assert rows[2]["reference"] == "< 2000"
     scenario["stable"] = False
     assert "error" in respond(request)
+
+
+def test_desktop_diabetes(ready):
+    from app.services.desktop import respond
+    data = dict(profile="T1", age="45", matched=True, scope=True, goals=["20"])
+    meal = {"name": "Ara", "at": "", "lines": [{"fdc": "171688", "grams": "150"}]}
+    payload = {"action": "diabetes", "meals": [meal], "scenario": data}
+    assert respond(payload)["rows"][0][1:4] == ["20,715", "20", "0,715"]
+    data.update(profile="T2", energy="2000")
+    assert respond(payload)["totals"][1][-1] == "-1922"
+    data["matched"] = False
+    assert "error" in respond(payload)

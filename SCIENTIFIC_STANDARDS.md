@@ -51,3 +51,7 @@ Denetim kodun tablolara ve denklemlere aktarımını kapsar. Klinik geçerlilik,
 ## KBH modülü · 15 Aralık 2026
 
 [Kaynak ve kapsam tablosu](docs/kidney.md) enerji, protein ve sodyum karşılaştırmalarını belgeler. Hesap ağırlığı elle doğrulanır. KDOQI düzeltme kaydı incelendi, tam metni bağımsız doğrulanamadı. Tablo 5 ile ağırlık türetilmez. Klinik doğrulama yapılmadı.
+
+## Diyabet · 15 Aralık 2026
+
+[ADA 2027 bölüm 5, tablo 5.2, öneri 5.24 (B)](https://doi.org/10.2337/dc27-S005) ile [ADA 2026 öneri 5.24](https://pmc.ncbi.nlm.nih.gov/articles/PMC12690188/) lif ölçütü karşılaştırıldı. Denetim sırasında bu ölçütü değiştiren bir düzeltme saptanmadı. [Kapsam ve hesap](docs/diabetes.md) yalnız kurgusal yetişkin eğitim örnekleri içindir. Klinik doğrulama yapılmadı.

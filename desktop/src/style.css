@@ -69,6 +69,10 @@ summary { cursor:pointer; font-weight:600 }
 .over { background:var(--hover) }
 .handle:active { cursor:grabbing }
 
-.kidney input[type=checkbox] { flex:none; width:18px; height:18px; margin:0; accent-color:var(--accent) }
-.kidney th,.kidney td { padding:10px 6px; border-bottom:1px solid var(--border) }
-.kidney th:first-child { width:34% }
+:is(.kidney,.diabetes) input[type=checkbox] { flex:none; width:18px; height:18px; margin:0; accent-color:var(--accent) }
+:is(.kidney,.diabetes) th,:is(.kidney,.diabetes) td { padding:10px 6px; border-bottom:1px solid var(--border) }
+:is(.kidney,.diabetes) th:first-child { width:34% }
+
+.diabetes th:first-child { width:25% }
+.diabetes table { width:100%; text-align:left; font-size:14px; margin:14px 0 }
+.diabetes td { font-variant-numeric:tabular-nums }

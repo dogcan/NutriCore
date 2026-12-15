@@ -41,6 +41,11 @@ test('build, adjust, drag and clear a plan', async ({page}) => {
   await page.addInitScript(() => {
     Object.assign(window, {__TAURI_INTERNALS__: {
       invoke: async (_:string, {payload}:any) => {
+        if (payload.action === 'diabetes_options') return {scope:'Tip doğrulandı',matched:'Diyabet planı'}
+        if (payload.action === 'diabetes') return {
+          title:payload.scenario.profile,headers:['KH'],rows:[[payload.scenario.goals?.[0] ?? payload.scenario.carbs]],
+          totals:[],fiber:'Lif',source:'ADA',url:'',note:''
+        }
         if (payload.action === 'kidney_options') return {
           profiles:{G4:'G4'},weights:{dry:'Kuru'},checks:{matched:'Plan eşleşiyor'}
         }
@@ -71,6 +76,23 @@ test('build, adjust, drag and clear a plan', async ({page}) => {
   await page.screenshot({path:'test-results/editor.png',fullPage:true})
   await page.setViewportSize({width:900,height:680})
   await expect.poll(() => page.evaluate(() => document.body.scrollWidth)).toBe(900)
+  const dm = page.locator('.diabetes')
+  await dm.locator('summary').click()
+  await dm.getByLabel('Diyabet tipi').selectOption('T1')
+  await dm.getByLabel('Örnek yaşı').fill('45')
+  await dm.getByLabel(/KH hedefi/).fill('41')
+  await dm.getByLabel('Tip doğrulandı').check()
+  await dm.getByLabel('Diyabet planı').check()
+  await dm.getByRole('button').click()
+  await expect(dm.getByRole('cell',{name:'41'})).toBeVisible()
+  await dm.getByLabel('Diyabet tipi').selectOption('T2')
+  await expect(dm.getByRole('table')).toHaveCount(0)
+  await expect(dm.getByLabel('Diyabet planı')).not.toBeChecked()
+  await dm.getByLabel('Günlük KH hedefi').fill('150')
+  await dm.getByLabel('Tip doğrulandı').check()
+  await dm.getByLabel('Diyabet planı').check()
+  await dm.getByRole('button').click()
+  await expect(dm.getByRole('cell',{name:'150'})).toBeVisible()
   await page.getByText(/Kronik böbrek/).click()
   await page.getByLabel('Evre ve diyaliz').selectOption('G4')
   await page.getByText('KBH karşılaştırması yap').click()
@@ -79,6 +101,8 @@ test('build, adjust, drag and clear a plan', async ({page}) => {
   await page.getByText('KBH karşılaştırması yap').click()
   await expect(page.getByText('G4 değerlendirmesi')).toBeVisible()
   await page.getByLabel('Net gram').fill('0')
+  await expect(dm.getByRole('table')).toHaveCount(0)
+  await expect(dm.getByLabel('Diyabet planı')).not.toBeChecked()
   await expect(page.getByText('G4 değerlendirmesi')).toHaveCount(0)
   await expect(page.getByLabel('Plan eşleşiyor')).not.toBeChecked()
   await expect(page.getByRole('alert')).toContainText('Pozitif gram')

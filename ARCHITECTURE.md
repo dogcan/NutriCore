@@ -95,3 +95,7 @@ desktop/src/Editor.tsx oturum taslağını tutar. app/services/desktop_plan.py s
 ## v0.6.0 geliştirme · KBH
 
 Menü 38 ve masaüstü editörü app/services/kidney_view.py üzerinden app/clinical/kidney.py kurallarını kullanır. Günlük besin değerleri yeniden hesaplanır. Masaüstünden gelen toplamlar kullanılmaz. Bağımsız eğitim örneği, aktif vaka ve veritabanı şemasından ayrıdır. Plan değişimi eşleştirme onayını ve önceki sonucu geçersiz kılar.
+
+## v0.6.0 geliştirme · Diyabet
+
+Menü 39 ve desktop/src/Diabetes.tsx aynı app/services/diabetes_view.py raporunu kullanır. app/clinical/diabetes.py günlük ve öğün düzeyinde yalnız tam, birimi doğrulanmış ögeleri karşılaştırır. Masaüstü kataloğu salt okunur açar ve öğünleri yeniden hesaplar. Plan veya form değişiminde önceki rapor ve bekleyen isteğin sonucu geçersiz olur.
