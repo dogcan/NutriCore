@@ -1,4 +1,5 @@
 """Kurgusal yetişkin senaryoları. Eşikler uygulamanın kapsam sınırlarıdır."""
+from app.engine.anthropometry import bmi_decimal
 from decimal import Decimal as D
 from dataclasses import dataclass
 import re
@@ -20,7 +21,7 @@ def eligibility(case):
            for i in case.previous):
         raise ValueError("İstemsiz kaybı önce değerlendir.")
     kg = D(str(case.patient.weight_kg))
-    bmi = kg / (D(str(case.patient.height_cm)) / 100) ** 2
+    bmi = bmi_decimal(case.patient)
     if bmi < D("18.5"):
         raise ValueError("Düşük BKİ için bireysel değerlendirme gerekli.")
     return kg, bmi

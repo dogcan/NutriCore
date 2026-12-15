@@ -4,7 +4,8 @@ from decimal import Decimal as D
 from app.database.filters import number
 from app.database.recipes import Recipe
 from app.engine.cooking import ingredients
-from app.engine.integrated import integrated, Value
+from app.engine.integrated import integrated
+from app.engine.nutrient_totals import Value
 
 OILS = {"171413","171025","172336"}
 MACROS = {"energy","protein","fat","carb_total","carb_available","fiber"}
@@ -20,6 +21,10 @@ class Balance:
     evaporation: D
     grams: tuple
     kept: tuple
+
+    def missing_mass(self, gaps):
+        missing = sum(self.grams[i - 1] for i in gaps)
+        return missing, 100 * (sum(self.grams) - missing) / sum(self.grams)
 
 
 def balance(db, recipe, methods, retained):

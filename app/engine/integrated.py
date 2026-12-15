@@ -1,25 +1,12 @@
 """One serving per recipe. Summary coverage counts rows, not grams."""
-from dataclasses import dataclass
 from decimal import Decimal as D
+
+from app.database.composition import ingredient_rows
+from app.engine.nutrient_totals import contribution, Value, total
 from app.database.filters import number
 from app.database.portions import food
 from app.database.recipes import Recipe
-from app.engine.cooking import FACTORS, ingredients, options
-
-
-@dataclass(frozen=True)
-class Value:
-    amount: D | None
-    gaps: tuple
-    size: int
-
-    @property
-    def coverage(self):
-        return D(100) * (self.size - len(self.gaps)) / self.size
-
-    def per100(self, grams):
-        return Value(None if self.amount is None else self.amount * 100 / grams,
-                     self.gaps, self.size)
+from app.engine.cooking import FACTORS, options
 
 
 def prepare(db, base, extra_water, final):
@@ -38,28 +25,19 @@ def prepare(db, base, extra_water, final):
     return recipe
 
 
-def total(values):
-    gaps = tuple(i for i,v in enumerate(values,1) if v is None)
-    known = [v for v in values if v is not None]
-    return Value(sum(known,D(0)) if known else None, gaps, len(values))
-
-
 def integrated(db, recipe, methods):
     if recipe.servings != 1 or len(methods) != len(recipe.items):
         raise ValueError("Tek porsiyon ve her satır için işlem gerekli.")
     data = []
-    for (fdc,_,g), (fid,_), method in zip(ingredients(db,recipe),recipe.items,methods,strict=True):
+    for (fdc, _, g, row), method in zip(ingredient_rows(db, recipe), methods, strict=True):
         if method not in ("?", "0", *options(fdc)):
             raise ValueError("Geçersiz pişirme işlemi.")
-        row = dict(db.execute("SELECT nutrient_code,amount FROM food_nutrients WHERE food_id=?", (fid,)))
         data.append((g,method,row))
     for code,name,unit in db.execute("SELECT code,name,unit FROM nutrients ORDER BY rowid"):
         before, after = [], []
         for grams,method,row in data:
             x = row.get(code)
-            amount = None if x is None else D(str(x))*grams/100
-            if amount is not None and (not amount.is_finite() or amount < 0):
-                raise ValueError("Geçersiz besin verisi.")
+            amount = contribution(x, grams)
             before.append(amount)
             pct = 100 if method == "0" else FACTORS.get(method,{}).get(code)
             after.append(None if amount is None or pct is None else amount*pct/100)

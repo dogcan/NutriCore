@@ -1,8 +1,6 @@
+from app.references import LINKS
 from app.engine.fluid import intake, reference, classroom, sweat, recorded_balance, restricted
-
-EFSA = "https://doi.org/10.2903/j.efsa.2010.1459"
-ESPEN = "https://www.espen.org/files/ESPEN-Guidelines/ESPEN_guideline_on_clincal_nutrition_and_hydration_in_geriatrics.pdf"
-NATA = "https://pmc.ncbi.nlm.nih.gov/articles/PMC5634236/"
+from app.services.sources import EFSA, ESPEN, NATA
 
 
 def show_fluid(case, ask, stress=False):
@@ -27,11 +25,11 @@ def show_fluid(case, ask, stress=False):
         print("Ölçülmeyen kayıplar hariç. Bu farktan sıvı açığı veya replasman dozu çıkarılmaz.")
     elif op=="6":
         print("Ateş, diyare veya kusma • Kayıpları ve elektrolitleri değerlendir. Sabit ek çarpan yok.")
-        print("https://www.who.int/news-room/fact-sheets/detail/diarrhoeal-disease")
+        print(LINKS["who_diarrhea"])
         print("Böbrek hastalığı veya diyaliz • İdrar miktarı tek başına sıvı hedefi belirlemez.")
-        print("https://kdigo.org/wp-content/uploads/2017/05/KDIGO-BP-Volume-in-Dialysis-FINAL.pdf")
+        print(LINKS["kdigo_dialysis"])
         print("Kalp yetmezliği veya ödem • Otomatik sıvı kısıtlaması yok. Klinik planı incele.")
-        print("https://www.nice.org.uk/guidance/ng106/chapter/Recommendations")
+        print(LINKS["nice_hf"])
     elif op in ("2","3","4"):
         if limited:
             print("Bu vaka için otomatik değerlendirme yapılmadı.")
@@ -46,7 +44,7 @@ def show_fluid(case, ask, stress=False):
                 print("İçecekler toplam suya dahildir. İki değeri toplama.")
         elif op=="3":
             print("Bağımsız örnek • NICE CG32 beslenme desteği, ağır hastalık ve yeniden beslenme riski hariç.")
-            print("https://www.nice.org.uk/guidance/cg32/chapter/Recommendations")
+            print(LINKS["nice_nutrition"])
             kind = ask("Önceden seçilen hesap ağırlığı • 1 Güncel  2 Referans  3 Düzeltilmiş")
             labels = {"1":"Güncel", "2":"Referans", "3":"Düzeltilmiş"}
             if kind not in labels:
@@ -54,7 +52,7 @@ def show_fluid(case, ask, stress=False):
             lo,hi,kcal = classroom(ask("Örnek hesap ağırlığı kg"),ask("Örnek enerji harcaması kcal/gün"))
             print(f"{labels[kind]} ağırlıkla 30–35 mL/kg • {lo:.2f}–{hi:.2f} mL/gün")
             print(f"Tarihsel ders yaklaşımı 1 mL/kcal • {kcal:.2f} mL/gün")
-            print("https://www.ncbi.nlm.nih.gov/books/NBK234935/")
+            print(LINKS["nrc_water"])
             print("Yöntemleri toplama. Ağırlık seçimi doğrulanmadı. Kişisel içme suyu veya IV hedefi değildir.")
         else:
             print("Aynı tartı ve benzer kuru kıyafetle, tek antrenman için gir.")

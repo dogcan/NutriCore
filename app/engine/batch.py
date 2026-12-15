@@ -1,9 +1,10 @@
 """Per-serving net quantities from Turkish Ministry of Health, 2020, Annex 6."""
+from app.references import LINKS
 from dataclasses import dataclass
 from decimal import Decimal as D
 from app.database.filters import number
 
-URL = "https://hsgm.saglik.gov.tr/depo/Yayinlarimiz/Rehberler/Toplu_Beslenme_Sistemleri_Rehberi.pdf"
+URL = LINKS["tbs20"]
 # Name, printed page, Turkish ingredient and net quantity. Unit defaults to grams.
 BASE = (
     ("Mercimek çorbası", 384, "Mercimek=20;Un=5;Yağ=5;Salça=5;Limon=0.25 adet;Tuz=0.5"),

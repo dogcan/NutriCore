@@ -1,4 +1,5 @@
 from decimal import Decimal as D
+from app.engine.protein import grams_per_kg
 from app.engine.macros import PROFILES, NAMES, distribute, feasible, number
 from app.services.goal_view import show_goal
 
@@ -61,7 +62,7 @@ def show_macros(case, ask):
             for name,v,(k,g,lo,hi) in zip(NAMES,shares,rows):
                 print(f"{name:<14} %{v} | {k:.2f} kcal | {g:.2f} g | aralık {lo:.2f}–{hi:.2f} g")
             if mode == "2":
-                print(f"Protein / güncel ağırlık {rows[1][1]/D(str(case.patient.weight_kg)):.2f} g/kg/gün (hesaplanan oran)")
+                print(f"Protein / güncel ağırlık {grams_per_kg(rows[1][1], case.patient.weight_kg):.2f} g/kg/gün (hesaplanan oran)")
             else:
                 print("Bağımsız ders örneği")
             print("Yüzde uyumu kişisel besin yeterliliğini göstermez.")

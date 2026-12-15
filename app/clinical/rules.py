@@ -1,6 +1,6 @@
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
-from app.services.sources import SOURCES
+from app.references import SOURCES
 
 
 class ClinicalRule(BaseModel):
@@ -104,20 +104,3 @@ def get_rule(rule_id):
 
 def get_rule_source(rule_id):
     return SOURCES[get_rule(rule_id).source_id]
-
-
-def print_rule(rule_id):
-    rule = get_rule(rule_id)
-    source = get_rule_source(rule_id)
-    print(f"\n{rule.name} | {source.author} ({source.year})")
-    print(source.title, rule.section, sep="\n")
-    print("Grup:", rule.population)
-    print(rule.description)
-    print("Sınırlılıklar:", rule.limitations)
-    print("Kanıt düzeyi:", rule.evidence_grade or "Kaydedilmedi")
-    print("Kayıt durumu:", rule.status, "| Kaynak kontrolü:", source.checked)
-    if source.doi:
-        print("DOI:", source.doi)
-    if source.pmid:
-        print("PMID:", source.pmid)
-    print(source.url)

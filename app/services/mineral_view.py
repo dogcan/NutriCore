@@ -1,8 +1,7 @@
+from app.references import LINKS
 from app.engine.fluid import restricted
 from app.engine.minerals import references, assess, salt_equivalent, sodium_equivalent, target_status
-
-DRI = "https://www.canada.ca/en/health-canada/services/food-nutrition/healthy-eating/dietary-reference-intakes/tables/reference-values-elements.html"
-WHO = "https://www.who.int/news-room/fact-sheets/detail/sodium-reduction"
+from app.services.sources import DRI, WHO
 
 
 def show_minerals(case,ask,stress=False):
@@ -23,10 +22,10 @@ def show_minerals(case,ask,stress=False):
         return
     if op=="5":
         print("KBH ve diyalizde potasyum ve fosfor için otomatik kısıtlama yok. Klinik ekip, laboratuvar seyri ve tedaviyi birlikte değerlendirir.")
-        print("KDOQI https://doi.org/10.1053/j.ajkd.2020.05.006")
-        print("KDIGO https://kdigo.org/wp-content/uploads/2024/03/KDIGO-2024-CKD-Guideline.pdf")
+        print("KDOQI " + LINKS["kdoqi"])
+        print("KDIGO " + LINKS["kdigo"])
         print("DRI",DRI, "WHO",WHO)
-        print("https://ods.od.nih.gov/factsheets/Magnesium-HealthProfessional/")
+        print(LINKS["nih_mg"])
         return
     p = case.patient
     if op=="4":

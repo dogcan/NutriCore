@@ -1,6 +1,6 @@
 from app.engine.composition import Composition, calculate, compare_ewgsop
 from app.models.patient import Patient
-from app.clinical.rules import print_rule
+from app.services.rule_view import print_rule
 
 
 def report(patient, m):

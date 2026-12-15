@@ -1,0 +1,28 @@
+# NutriCore yol haritası
+
+Geliştirici Mehmet Doğcan Gündeş. Amaç bilimsel kaynakları izlenebilen, kişiselleştirilebilir profesyonel diyetisyen karar desteği ve beslenme analizi. Bakım sürümü [v0.3.1.1](CHANGELOG.md). Aşağıdaki sürümler plan aşamasında.
+
+| Sürüm | Kapsam |
+|---|---|
+| v0.3.2 | Öğün analiz motoru |
+| v0.3.3 | Günlük beslenme planı |
+| v0.3.4 | Hedeflerle besin alımını karşılaştırma |
+| v0.3.5 | Besin alternatifleri ve değişim sistemi |
+| v0.3.6 | Kalıcı danışan kayıtları |
+| v0.3.7 | Ortak hesaplama servisleri |
+| v0.4.0 | İlk grafik kullanıcı arayüzü |
+| v0.5.0 | Görsel diyet ve menü editörü |
+| v0.6.0 | Hastalıklara özgü klinik modüller |
+| v0.7.0 | Biyokimyasal değerlendirme |
+| v0.8.0 | Gelişmiş sporcu beslenmesi |
+| v0.9.0 | Akıllı menü optimizasyonu |
+| v1.0.0 | Kapsamlı kararlı sürüm |
+
+## Önerilen öncelikler
+
+1. Ortak besin toplamları hazır. Öğün geliştirmesi sırasında porsiyon, 100 g ve pişirme katsayılarının iki kez uygulanmasını sınayan örnekler ekle.
+2. Hasta modeli ve merkezi hesap uygunluğu güçlendirildi. Kalan klinik kaynakların bağımsız doğrulamasını sürdür.
+3. Katalog geçişi hazır. Kalıcı danışan kayıtlarından önce danışan şemasını, yedekten dönüşü, erişim yetkilerini ve veri saklama politikasını test et.
+4. Konsoldan ayrılan servisleri ileride ortak arayüzlerde kullan. SQLite bağımlı reçete işlemlerini ayrıca değerlendir.
+
+Türkçe masaüstü arayüzünde açık ve koyu tema, sürükle bırak, canlı hesaplar, grafikler ve PDF raporları hedefleniyor. FastAPI, React, TypeScript, Tailwind CSS, Recharts ve Tauri değerlendirme adaylarıdır. Teknoloji seçimi yapılmadı.

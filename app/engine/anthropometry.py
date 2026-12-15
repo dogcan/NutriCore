@@ -1,23 +1,30 @@
+from decimal import Decimal
+
 from app.models.patient import Patient
 
 
-def calculate_bmi(patient: Patient) -> float:
-    height_m = patient.height_cm / 100
-    bmi = patient.weight_kg / (height_m ** 2)
+def bmi_decimal(patient: Patient) -> Decimal:
+    """Use decimal measurements for comparisons before display rounding."""
+    height_m = Decimal(str(patient.height_cm)) / 100
+    return Decimal(str(patient.weight_kg)) / height_m ** 2
 
-    return bmi
+
+def calculate_bmi(patient: Patient) -> float:
+    return float(bmi_decimal(patient))
+
+
 def classify_bmi(patient: Patient) -> str:
     """
     CDC yetişkin BKİ sınıflandırması (20 yaş ve üzeri).
-    https://www.cdc.gov/bmi/adult-calculator/bmi-categories.html
+    Kaynak: cdc_bmi
     """
 
     if patient.age < 20:
         return "Yaşa ve cinsiyete özgü değerlendirme gerekli"
 
-    bmi = calculate_bmi(patient)
+    bmi = bmi_decimal(patient)
 
-    if bmi < 18.5:
+    if bmi < Decimal("18.5"):
         return "Zayıf"
 
     elif bmi < 25:

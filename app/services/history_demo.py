@@ -1,7 +1,7 @@
 """Kurgusal örnek. Tanımlayıcı hasta bilgisi kullanmayın."""
 from datetime import date
 from app.engine.weight_history import History, Interval, Weight, report
-from app.clinical.rules import print_rule
+from app.services.rule_view import print_rule
 
 
 def demo(patient):

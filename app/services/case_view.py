@@ -1,3 +1,4 @@
+from app import __version__
 from datetime import date
 from decimal import Decimal
 from pydantic import ValidationError
@@ -12,7 +13,8 @@ from app.engine.adjusted_weight import calculate_reference_weight, calculate_adj
 from app.services.composition_view import report as composition_report
 from app.services.examples import circumference_report
 from app.services.sources import SOURCES
-from app.clinical.rules import RULES, print_rule
+from app.clinical.rules import RULES
+from app.services.rule_view import print_rule
 
 FOOD = dict(meals="Öğünler ve saatleri", skipped="Atlanan öğünler", likes="Sevdikleri",
             dislikes="Sevmedikleri", excluded="Kesinlikle tüketmedikleri",
@@ -208,7 +210,7 @@ def run():
     preferences = {}
     stress = {}
     session = Session()
-    print("NutriCore v0.3.1 | Yalnızca kurgusal eğitim vakaları. Çıkınca veriler silinir.")
+    print(f"NutriCore v{__version__} | Yalnızca kurgusal eğitim vakaları. Çıkınca veriler silinir.")
     print("! işlemi iptal eder. Bilinmeyen bilgi, yok anlamına gelmez.")
     while True:
         c = session.current
@@ -292,7 +294,7 @@ def run():
             else:
                 updated=edit(c,op)
                 session.save(updated)
-                if updated != c and (op in ("5","8") or updated.patient.age != c.patient.age or updated.patient.gender != c.patient.gender or updated.patient.height_cm != c.patient.height_cm):
+                if updated != c and (op in ("5","7","8") or updated.patient.age != c.patient.age or updated.patient.gender != c.patient.gender or updated.patient.height_cm != c.patient.height_cm):
                     if preferences.pop(session.active,None) is not None:
                         print("Vaka değişti. Menü 21 için uygunluğu yeniden doğrula.")
                 if updated != c:

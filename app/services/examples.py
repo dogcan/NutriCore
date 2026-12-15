@@ -6,7 +6,8 @@ from app.engine.adjusted_weight import calculate_reference_weight, calculate_adj
 from app.engine.circumferences import Circumferences, ratios
 from app.clinical.whtr import classify_whtr
 from app.clinical.waist import compare_waist
-from app.clinical.rules import RULES, get_rule_source, print_rule
+from app.clinical.rules import RULES, get_rule_source
+from app.services.rule_view import print_rule
 from app.services.sources import SOURCES
 
 from app.services.history_demo import demo

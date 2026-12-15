@@ -2,7 +2,7 @@
 
 ### Clinical Nutrition Decision Support & Diet Planning Engine
 
-![Version](https://img.shields.io/badge/version-0.1.0-red)
+![Version](https://img.shields.io/badge/version-0.3.1.1-red)
 ![Python](https://img.shields.io/badge/Python-3.13-yellow)
 ![Status](https://img.shields.io/badge/status-in_development-orange)
 
@@ -10,8 +10,15 @@ NutriCore is a modular clinical nutrition software project
 designed to support evidence-based nutritional assessment,
 anthropometric calculations and personalized diet planning.
 
+[Architecture](ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Scientific standards](SCIENTIFIC_STANDARDS.md)
+
 ## Current Features
 
+- Session-based case histories, body composition and central reports
+- Energy, activity, macronutrient, water and mineral calculations
+- SQLite catalog with optional USDA SR Legacy imports, Turkish search and portions
+- Recipes, production cards, ingredient matching and conditional cooking estimates
+- Nutrient coverage reporting for single-serving recipes
 - Patient data validation
 - Body Mass Index (BMI) calculation
 - Adult BMI classification
@@ -70,11 +77,11 @@ python main.py
 
 ## Testing
 
-```bash
-python -m pytest -v
-```
+Use the [isolated PowerShell test command](AGENTS.md#güvenli-test) with temporary SQLite databases.
 
 ## Development Roadmap
+
+See [ROADMAP.md](ROADMAP.md) for the current release plan.
 
 - [x] Patient validation
 - [x] BMI calculation and classification
@@ -90,7 +97,7 @@ python -m pytest -v
 - [ ] Micronutrient assessment
 - [ ] Laboratory result interpretation
 - [ ] Disease-specific nutrition modules
-- [ ] Food composition database
+- [x] Food composition database
 - [ ] Personalized meal planning
 - [ ] Clinical conflict detection
 - [ ] Scientific literature monitoring

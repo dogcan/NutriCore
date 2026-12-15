@@ -33,8 +33,8 @@ def cooking_menu(ask):
                     choices.append(ask("Kod • 0 değişmeden kullan   ? bilinmiyor", "?"))
             else:
                 raise ValueError("1 veya 2 seç.")
-            print(f"{r.name} | {r.raw:f} → {r.final:f} g | Verim %{100*r.final/r.raw:.2f}")
-            print(f"Net fark {r.final-r.raw:+f} g | {r.servings} × {r.final/r.servings:.2f} g")
+            print(f"{r.name} | {r.raw:f} → {r.final:f} g | Verim %{r.yield_percent:.2f}")
+            print(f"Net fark {r.final-r.raw:+f} g | {r.servings} × {r.serving_grams:.2f} g")
             print("Net farktan su kaybı veya yağ emilimi hesaplanamaz.")
             print("USDA Release 6 • Yaklaşık grup eşlemesi • 05 baklagil, 34 kök, 37 diğer sebze")
             for i, ((_, name, _), key) in enumerate(zip(ingredients(db, r), choices), 1):

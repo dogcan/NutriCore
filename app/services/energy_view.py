@@ -1,5 +1,6 @@
 from decimal import Decimal, InvalidOperation
-from app.engine.energy import compare, pal_total, positive
+from app.engine.anthropometry import bmi_decimal
+from app.engine.energy import weight_scenario, compare, pal_total, positive
 from app.services.sources import SOURCES
 
 
@@ -35,7 +36,7 @@ def energy_menu(c):
             if measured is None and c.clinical.fluid=="clear":
                 rate = read("Ders senaryosu için katsayı (kcal/kg/gün, mevcut ağırlık)")
                 if rate is not None:
-                    print(f"Simülasyon: {rate} × {p.weight_kg} kg = {rate*Decimal(str(p.weight_kg)):.2f} kcal/gün")
+                    print(f"Simülasyon: {rate} × {p.weight_kg} kg = {weight_scenario(rate, p.weight_kg):.2f} kcal/gün")
                     print("Katsayının ve ağırlık türünün uygunluğu doğrulanmadı. Hedef atanmadı.")
             elif c.clinical.fluid!="clear":
                 print("Sıvı etkisi dışlanmadı. Ağırlık üzerinden hesap yapılmadı.")
@@ -44,7 +45,7 @@ def energy_menu(c):
         if c.clinical.fluid != "clear":
             print("Sıvı etkisi belirsiz veya mevcut. Otomatik tahmin yapılmadı.")
             return
-        if p.weight_kg >= 30*(p.height_cm/100)**2:
+        if bmi_decimal(p) >= 30:
             print("BKİ ≥30: Bireysel tahmin hatası yüksek olabilir. PAL sonucu yalnızca senaryodur.")
         lean = read("Ayrı LBM ölçümü, kg (SMM girme)")
         rows,notes = compare(c,lean)

@@ -1,53 +1,16 @@
 """Session choices only. Results are rebuilt from the current case on every view."""
-from dataclasses import dataclass
-from decimal import Decimal as D
-from app.clinical.activity import estimate
+from dataclasses import replace
+from app.clinical.assessment import Preferences, compute
 from app.clinical.energy_choice import Context
-from app.clinical.goals import calculate_goal, eligibility
+from app.clinical.goals import eligibility
 from app.engine.anthropometry import calculate_bmi, classify_bmi
 from app.engine.weight_history import report as history_report
 from app.engine.fluid import reference, restricted
 from app.engine.minerals import references
-from app.engine.macros import PROFILES, NAMES, distribute
-from app.engine.protein import compare_protein
+from app.engine.macros import PROFILES, NAMES
 from app.services.report_details import FLUID, measurements, comparison, missing, composition
-from app.services.sources import SOURCES
-from app.services.fluid_view import EFSA
-from app.services.mineral_view import DRI
+from app.services.sources import DRI, EFSA, SOURCES
 from app.services.stress_view import display
-
-
-@dataclass(frozen=True)
-class Preferences:
-    method: str = "1"
-    activity: str = "1"
-    pal: str | None = None
-    goal: str = "2"
-    amount: str | None = None
-    profile: str = "1"
-    shares: tuple = ("55","17","28")
-    protein: tuple = ()
-    weight_percent: str | None = None
-
-
-def compute(case, pref):
-    eligibility(case)
-    if pref.method not in ("1","2","3") or pref.profile not in PROFILES:
-        raise ValueError("Yöntem veya makro profili geçersiz.")
-    if pref.activity not in (("3",) if pref.method=="3" else ("1","2")):
-        raise ValueError("Aktivite ve denklem uyuşmuyor.")
-    ctx = Context(setting="general",nutrition_risk="no")
-    r = estimate(case,ctx,pref.activity,pref.pal,equation="hb84" if pref.method=="2" else "msj90")
-    goal = calculate_goal(case,r.total,pref.goal,pref.amount,pref.weight_percent)
-    kcal = goal.energy.quantize(D("0.01"))
-    bounds = PROFILES[pref.profile][1]
-    macros = distribute(kcal,bounds,pref.shares)
-    check = None
-    if pref.protein:
-        if len(pref.protein)!=2:
-            raise ValueError("Protein için iki sınır gir.")
-        check = compare_protein(case.patient.weight_kg,kcal,bounds,*pref.protein)
-    return r,goal,macros,check
 
 
 def report(case, pref=None, stress=None):
@@ -86,7 +49,7 @@ def _body(case, pref, stress):
         print("Henüz onaylanmış hesap tercihi yok.")
         return
     try:
-        r,g,rows,check = compute(case,pref)
+        r,g,rows,check = compute(case, pref, stress=stress)
     except ValueError as exc:
         print("Yeniden değerlendirme gerekli.",exc)
         return
@@ -185,7 +148,8 @@ def assessment_menu(case,ask,store,stress):
         print("Risk dışlanmadı. Hesap kapalı.")
         return
     candidate = configure(ask) if mode=="2" else Preferences(weight_percent="10" if mode=="4" else None)
-    compute(case,candidate)
+    candidate = replace(candidate, context=Context(setting="general", nutrition_risk="no"))
+    compute(case, candidate, stress=stress)
     store[key] = candidate
     print("Tercihler yalnızca bu vaka ve oturum için kaydedildi.")
     report(case,candidate)

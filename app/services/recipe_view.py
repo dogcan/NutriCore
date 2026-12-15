@@ -44,7 +44,7 @@ def listing(db,items,labels):
 
 
 def show(db,r,full):
-    print(f"\n{r.name} | Girdi {r.raw:f} g | Son {r.final:f} g | {r.servings} porsiyon × {r.final/r.servings:.2f} g")
+    print(f"\n{r.name} | Girdi {r.raw:f} g | Son {r.final:f} g | {r.servings} porsiyon × {r.serving_grams:.2f} g")
     print("Tahmini değerler • Son ağırlık yoğunluğu değiştirir. Pişirme kayıpları uygulanmadı.")
     print(f"{'Besin ögesi':<36}{'Toplam':>13}{'100 g':>13}{'1 porsiyon':>14}")
     rows=list(analysis(db,r))

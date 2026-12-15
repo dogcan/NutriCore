@@ -17,14 +17,14 @@ class Estimate:
 # Her üçlü: kg katsayısı, metre katsayısı, sabit
 TABLES = {
     "WHO 1985 (pratik)": ("who85", {
-        "male": [(15.3,0,679),(11.6,0,879),(13.5,0,487)],
-        "female": [(14.7,0,496),(8.7,0,829),(10.5,0,596)]}),
+        "male": [(D("15.3"),0,679),(D("11.6"),0,879),(D("13.5"),0,487)],
+        "female": [(D("14.7"),0,496),(D("8.7"),0,829),(D("10.5"),0,596)]}),
     "Schofield": ("fao04", {
-        "male": [(15.057,0,692.2),(11.472,0,873.1),(11.711,0,587.7)],
-        "female": [(14.818,0,486.6),(8.126,0,845.6),(9.082,0,658.5)]}),
+        "male": [(D("15.057"),0,D("692.2")),(D("11.472"),0,D("873.1")),(D("11.711"),0,D("587.7"))],
+        "female": [(D("14.818"),0,D("486.6")),(D("8.126"),0,D("845.6")),(D("9.082"),0,D("658.5"))]}),
     "Henry–Oxford": ("henry05", {
-        "male": [(14.4,313,113),(11.4,541,-137),(11.4,541,-256)],
-        "female": [(10.4,615,-282),(8.18,502,-11.6),(8.52,421,10.7)]}),
+        "male": [(D("14.4"),313,113),(D("11.4"),541,-137),(D("11.4"),541,-256)],
+        "female": [(D("10.4"),615,-282),(D("8.18"),502,-D("11.6")),(D("8.52"),421,D("10.7"))]}),
 }
 
 
@@ -60,13 +60,13 @@ def compare(case, lbm=None):
                 f"10×{w} + 6.25×{cm} − 5×{a} {k:+d}", "msj90")
         else:
             notes.append("Mifflin: özgün örneklemin üst yaş sınırı 78.")
-        coeff = (13.397,4.799,5.677,88.362) if male else (9.247,3.098,4.330,447.593)
-        x,y,z,b = [D(str(v)) for v in coeff]
+        coeff = (D("13.397"),D("4.799"),D("5.677"),D("88.362")) if male else (D("9.247"),D("3.098"),D("4.330"),D("447.593"))
+        x,y,z,b = coeff
         add("Harris–Benedict (Roza–Shizgal, 1984)", "REE", x*w+y*cm-z*a+b,
             f"{x}×{w} + {y}×{cm} − {z}×{a} + {b}", "hb84")
         band = 0 if a < 30 else 1 if a < 60 else 2
         for name,(key,table) in TABLES.items():
-            x,y,b = [D(str(v)) for v in table[sex][band]]
+            x,y,b = table[sex][band]
             formula = f"{x}×{w}" + (f" + {y}×{h}" if y else "") + f" {b:+}"
             add(name,"BMR",x*w+y*h+b,formula,key)
     else:
@@ -97,3 +97,7 @@ def pal_total(case, pal):
     if basal is None:
         raise ValueError("Bu vaka için Schofield BMR hesaplanamadı.")
     return basal.kcal * factor
+
+
+def weight_scenario(rate, weight):
+    return positive(rate) * positive(weight)

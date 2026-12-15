@@ -2,6 +2,8 @@
 from dataclasses import dataclass, replace
 from decimal import Decimal as D
 from app.database.filters import number
+from app.database.composition import ingredient_rows
+from app.engine.nutrient_totals import contribution, total
 from app.database.portions import food
 
 
@@ -17,6 +19,14 @@ class Recipe:
     @property
     def raw(self):
         return sum(g for _,g in self.items)
+
+    @property
+    def serving_grams(self):
+        return self.final / self.servings
+
+    @property
+    def yield_percent(self):
+        return 100 * self.final / self.raw
 
     def copy(self,name):
         return replace(self,name=name,id=None,revision=0)
@@ -81,23 +91,14 @@ def soup(db):
 
 
 def analysis(db,r):
-    r.validate()
-    keys=list(db.execute("SELECT code,name,unit FROM nutrients ORDER BY rowid"))
-    sums={k:D(0) for k,_,_ in keys}
-    gaps={k:[] for k,_,_ in keys}
-    for pos,(fid,g) in enumerate(r.items,1):
-        if not db.execute("SELECT 1 FROM foods WHERE id=?",(fid,)).fetchone():
-            raise ValueError("Kayıtlı malzeme bulunamadı.")
-        values=dict(db.execute("SELECT nutrient_code,amount FROM food_nutrients WHERE food_id=?",(fid,)))
-        for code in sums:
-            if values.get(code) is None:
-                gaps[code].append(pos)
-            else:
-                sums[code]+=D(str(values[code]))*g/100
-    for code,name,unit in keys:
-        total=sums[code]
-        if code=="water" and r.final!=r.raw:
-            yield code,name,unit,None,gaps[code]
-            continue
-        vals=None if gaps[code] else (total,total*100/r.final,total/r.servings)
-        yield code,name,unit,vals,gaps[code]
+    rows = list(ingredient_rows(db, r))
+    for code, name, unit in db.execute("SELECT code,name,unit FROM nutrients ORDER BY rowid"):
+        result = total(
+            contribution(values.get(code), grams)
+            for _, _, grams, values in rows
+        )
+        amount = result.complete_amount
+        vals = None
+        if amount is not None and (code != "water" or r.final == r.raw):
+            vals = (amount, amount * 100 / r.final, amount / r.servings)
+        yield code, name, unit, vals, list(result.gaps)

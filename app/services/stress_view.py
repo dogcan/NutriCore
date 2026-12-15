@@ -1,3 +1,4 @@
+from app.references import LINKS
 from app.clinical.stress import FLAGS, lesson, review
 from app.services.sources import SOURCES
 
@@ -13,9 +14,9 @@ def display(r):
         print("Ölçüm bildirilmedi.")
     print("Enerji hedefi oluşturulmadı. PAL, ateş ve hastalık çarpanları uygulanmadı.")
     print("ESPEN", SOURCES["espen_icu_2023"].url)
-    print("ASPEN https://pubmed.ncbi.nlm.nih.gov/34784064/")
-    print("Ateş https://pubmed.ncbi.nlm.nih.gov/3621073/")
-    print("Derleme https://pubmed.ncbi.nlm.nih.gov/38794690/")
+    print("ASPEN " + LINKS["aspen"])
+    print("Ateş " + LINKS["fever"])
+    print("Derleme " + LINKS["stress_review"])
 
 
 def stress_menu(case, ask, records):

@@ -1,4 +1,5 @@
 """Three energy sources only. Bounds are percentages of total energy."""
+from app.references import LINKS
 from decimal import Decimal as D
 import re
 
@@ -7,9 +8,9 @@ FACTORS = (4, 4, 9)
 PROFILES = {
     "1": ("Ders", ((45,60),(15,20),(25,30)), "Kullanıcı tanımlı ders aralıkları"),
     "2": ("TÜBER 2022", ((45,60),(10,20),(20,35)),
-          "https://hsgm.saglik.gov.tr/media/attachments/2025/05/12/turkiye-beslenme-rehberi-2022.pdf#page=10"),
+          LINKS["tuber22"]),
     "3": ("AMDR 19+", ((45,65),(10,35),(20,35)),
-          "https://www.canada.ca/en/health-canada/services/food-nutrition/healthy-eating/dietary-reference-intakes/tables/reference-values-macronutrients.html"),
+          LINKS["amdr"]),
 }
 
 

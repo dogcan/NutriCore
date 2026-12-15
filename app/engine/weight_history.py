@@ -48,6 +48,12 @@ def loss_percent(before: Weight, now: Weight) -> Decimal:
     return (before.kg - now.kg) * 100 / before.kg
 
 
+def loss_threshold(old: Weight, now: Weight):
+    """Return the GLIM percentage and strict comparison for screened intervals."""
+    limit = 5 if old.day >= months_before(now.day, 6) else 10
+    return limit, (old.kg - now.kg) * 100 > old.kg * limit
+
+
 def review(age: int, interval: Interval, now: Weight) -> str:
     """GLIM 2025 kilo kaybı bileşeni. Tanı, şiddet veya toplam risk skoru üretmez."""
     old = interval.previous
@@ -64,8 +70,7 @@ def review(age: int, interval: Interval, now: Weight) -> str:
     if interval.intent != "unplanned":
         return "Yorum yok • kaybın istemli olup olmadığı belirsiz"
     # Güncel tarihten altı takvim ayı geri git. Eşik kontrolünde yuvarlama yok.
-    limit = 5 if old.day >= months_before(now.day, 6) else 10
-    exceeds = (old.kg - now.kg) * 100 > old.kg * limit
+    limit, exceeds = loss_threshold(old, now)
     result = "aşıldı" if exceeds else "aşılmadı"
     return f"GLIM • istemsiz kayıp eşiği (%{limit}) {result}"
 

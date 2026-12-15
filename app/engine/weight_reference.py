@@ -21,7 +21,7 @@ class WeightRange:
 def adult_weight_range(patient: Patient) -> WeightRange | None:
     """
     CDC Adult BMI Categories, 20+
-    https://www.cdc.gov/bmi/adult-calculator/bmi-categories.html
+    Kaynak: cdc_bmi
     """
 
     if patient.age < 20:

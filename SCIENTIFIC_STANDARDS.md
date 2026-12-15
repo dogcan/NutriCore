@@ -1,0 +1,49 @@
+# Bilimsel geliştirme standartları
+
+NutriCore eğitim amaçlı karar desteğidir. Bağımsız klinik doğrulama yapılmadı. Tanı koyma, hastalığı dışlama veya kişiye otomatik tedavi önerme.
+
+## Kural kabulü
+
+- Her klinik eşik, risk uyarısı ve denklem için kaynak, sürüm, sayfa veya tablo, DOI/PMID ya da URL, kontrol tarihi, hedef nüfus, dışlamalar, birim ve karşılaştırma işaretini kaydet. Düzeltme yayınlarını kontrol et. Kaynaksız klinik eşik ekleme.
+- Konuya göre WHO, EFSA, ESPEN, ASPEN, ADA, KDIGO, NICE, TEMD, TÜBER, USDA, FAO/INFOODS, EuroFIR, ACSM, IOC ve ISSN yayınlarına öncelik ver. PubMed üzerinden özgün çalışmaya ve Cochrane derlemelerine başvur.
+- Ölçüm, kullanıcı beyanı, kaynakta bildirilen değer, hesap, tahmin ve varsayımı ayır. Kapsam dışı veya belirsiz girdilerde yorumun niçin durduğunu açıkla. Eşik kontrolünü yuvarlamadan yap.
+- Ders profilleri ve goals.py içindeki uygulama sınırları evrensel klinik kurallar değildir. Kişinin hedefleri ve makro aralıkları değiştirilebilir olmalı. Tercihler, alerji, intolerans, bütçe, mutfak imkânı, yaşam ve kültür menü tasarımında ayrıca değerlendirilmeli. Mevcut serbest metin anamnezi otomatik alerjen kontrolü sağlamaz.
+
+## Besin ve reçete hesabı
+
+- Kaynak sürümünü, besin kimliğini, çiğ veya pişmiş durumunu ve yenilebilir net gramı koru. 100 g değerini net gramla çarpıp 100'e böl. Toplam karbonhidratı kullanılabilir karbonhidrat yerine geçirme.
+- Sıfır, iz miktar ve bilinmeyen ayrı anlamlar taşır. Hiç veri yoksa sonucu bilinmiyor göster. Kısmi veride bilinen katkıyı ve eksik satırları belirt. Örneğin iki satırdan yalnız birinde veri varsa satır kapsamı %50 olur. Bu oran kütleyi veya doğruluğu ölçmez.
+- [Pişirme yönteminde](docs/cooking.md) katsayıyı bir kez uygula. Kod 0 tam korunma varsayımı, ? belirsiz işlem anlamına gelir. Üç FDC kaydının işlem grupları eğitim amaçlı eşleştirmelerdir.
+- [Kütle dengesi](docs/balance.md) süzme ve katı kaybı olmayan tek porsiyonla sınırlıdır. Üç desteklenen yağ kaydında kalan miktar girilir. Diğer yağların tümü tüketilmiş varsayılır. Son kütleyi ölç, buharlaşmayı tahmin olarak göster.
+
+## 15 Aralık 2026 tarihli örnek kaynak denetimi
+
+- [GLIM 2025 güncellemesi](https://pubmed.ncbi.nlm.nih.gov/40223699/) ile weight_history.review karşılaştırıldı. İstemsiz kayıpta altı ay içinde %5'i, daha uzun aralıkta %10'u aşma koşulu kullanılıyor. Kod tek bileşeni inceliyor. Tam değerlendirme ve tanı kapsam dışında.
+- [EWGSOP2 düzeltmesi](https://academic.oup.com/ageing/article/48/4/601/5488778) kadın ASMI sınırını 5,5 kg/m² olarak düzeltiyor. composition.compare_ewgsop bu değeri kullanıyor. 65 yaş ve üzeri kapsamı ve ASMI için DXA seçimi proje sınırlamalarıdır.
+- [USDA Release 6](https://www.ars.usda.gov/ARSUserFiles/80400525/Data/retn/retn06.pdf) içinde 3456 kodunun kök sebzelerde haşlama suyunun kullanıldığı işleme karşılık geldiği kontrol edildi. Bu kontrol tek tek besin eşleştirmelerini doğrulamaz.
+
+## Ayrı doğrulama kayıtları
+
+Yazılım testinde sınırın altı, eşitlik, üstü, eksik girdi, birim ve tekrar hesaplama davranışını denetle. Bilimsel incelemede bağımsız örnek hesapla ve kaynak tablosuyla karşılaştır. Uyuşmazlıkları, değerlendireni ve tarihi kaydet.
+
+## v0.3.1.1 kaynak karşılaştırması · 15 Aralık 2026
+
+Denetim kodun tablolara ve denklemlere aktarımını kapsar. Klinik geçerlilik, farklı toplumlarda bireysel hata ve hastaya uygunluk için ayrı değerlendirme gerekir.
+
+| Alan | Kontrol ve kapsam |
+|---|---|
+| Mifflin–St Jeor | [Özgün makale](https://pubmed.ncbi.nlm.nih.gov/2305711/) ile iki cinsiyet için sadeleştirilmiş form ve örneklem yaşları karşılaştırıldı. |
+| Harris–Benedict | [1984 revizyonu](https://pubmed.ncbi.nlm.nih.gov/6741850/) için katsayılar [karşılaştırma tablosundan](https://pmc.ncbi.nlm.nih.gov/articles/PMC9967803/) denetlendi. |
+| WHO ve Schofield | [1985 pratik tablo](https://www.fao.org/4/aa040e/aa040e06.htm) ve [FAO enerji raporu](https://www.fao.org/4/y5686e/y5686e07.htm) ayrı veri kümeleri olarak denetlendi. |
+| Henry–Oxford | [SACN tabloları](https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/339317/SACN_Dietary_Reference_Values_for_Energy.pdf#page=107) ile iki cinsiyet ve üç yetişkin yaş dilimi için kg ve metre katsayıları karşılaştırıldı. |
+| Cunningham | [1980](https://pubmed.ncbi.nlm.nih.gov/7435418/) LBM, [1991](https://pubmed.ncbi.nlm.nih.gov/1957828/) FFM kullanır. İkinci özetin işaret belirsizliği için [yayımlanmış denklem tablosu](https://pmc.ncbi.nlm.nih.gov/articles/PMC11176742/) kontrol edildi. |
+| Su ve sodyum | [EFSA](https://www.efsa.europa.eu/sites/default/files/2017_09_DRVs_summary_report.pdf#page=20) toplam su ve [ESPEN](https://www.espen.org/files/ESPEN-Guidelines/ESPEN_guideline_on_clincal_nutrition_and_hydration_in_geriatrics.pdf#page=26) ileri yaş içecek miktarı ayrı tutuldu. [WHO](https://www.who.int/news-room/fact-sheets/detail/sodium-reduction) sodyum sınırı ve tuz dönüşümü kontrol edildi. |
+| Mineraller | [Health Canada tabloları 1–3](https://www.canada.ca/en/health-canada/services/food-nutrition/healthy-eating/dietary-reference-intakes/tables/reference-values-elements.html) ile yedi öge karşılaştırıldı. Testlerde yetişkin, gebelik ve emzirme profilleri ayrı. Magnezyum UL hesabı gıda dışı alımla sınırlı. |
+| Makrolar | [AMDR 19+](https://www.canada.ca/en/health-canada/services/food-nutrition/healthy-eating/dietary-reference-intakes/tables/reference-values-macronutrients.html) ve [TÜBER 2022 tablo 8.2](https://hsgm.saglik.gov.tr/depo/birimler/saglikli-beslenme-ve-hareketli-hayat-db/Dokumanlar/Rehberler/Turkiye_Beslenme_Rehber_TUBER_2022_min.pdf#page=194) aralıkları karşılaştırıldı. TÜBER’de incelenen tablo işçilere yöneliktir. |
+| Protein | [EFSA](https://www.efsa.europa.eu/en/press/news/120209), [PROT-AGE](https://pubmed.ncbi.nlm.nih.gov/23867520/), [ISSN](https://pubmed.ncbi.nlm.nih.gov/28642676/), [KDIGO](https://kdigo.org/wp-content/uploads/2024/03/KDIGO-2024-CKD-Guideline.pdf), [KDOQI 3.0.3](https://doi.org/10.1053/j.ajkd.2020.05.006) ve [ESPEN/UEG](https://onlinelibrary.wiley.com/doi/full/10.1002/ueg2.12280) için profil aralıkları incelendi. Ağırlık türü ayrıca doğrulanmalı. |
+| Korunma | [USDA Release 6](https://www.ars.usda.gov/ARSUserFiles/80400525/Data/retn/retn06.pdf) tablosunda 17 işlem × 13 öge karşılaştırıldı. 221 katsayıda fark bulunmadı. Toplam folat için toplam sütunu kullanıldı. Malzeme gruplarının uygunluğu ayrıca kontrol edilmeli. |
+
+### Sınırlar
+
+- Yaşın tam yıl olarak girildiği projede 30 ve 60 yaş bir sonraki dilime alınır. 1985 tablosundaki >60 gösterimi ile bu uygulama seçimi farklıdır. Bu sürüm yaş sınırlarını değiştirmedi.
+- [Bakanlık rehberinin](https://hsgm.saglik.gov.tr/depo/Yayinlarimiz/Rehberler/Toplu_Beslenme_Sistemleri_Rehberi.pdf) erişilebilen metni 174. sayfada bitti. Ek 6 sayfa 365, 384, 386 ve 387’deki on kartın net miktarları bu denetimde bağımsız doğrulanamadı. Üretim öncesi özgün tabloyla karşılaştırılmalı.

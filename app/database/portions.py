@@ -2,6 +2,7 @@
 import hashlib
 import io
 from decimal import Decimal as D
+from app.engine.nutrient_totals import contribution
 from zipfile import ZipFile
 from app.database.usda import ARCHIVE, HASH, SOURCE, rows, verified
 from app.database.catalog import catalog, check
@@ -104,4 +105,4 @@ def nutrients(db,fid,grams):
     g=D(str(grams))
     for name,unit,n in db.execute("""SELECT n.name,n.unit,v.amount FROM nutrients n
         LEFT JOIN food_nutrients v ON n.code=v.nutrient_code AND v.food_id=? ORDER BY n.rowid""",(fid,)):
-        yield name,unit,None if n is None else D(str(n))*g/100
+        yield name,unit,contribution(n, g)

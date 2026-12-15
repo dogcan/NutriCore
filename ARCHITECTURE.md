@@ -1,0 +1,57 @@
+# NutriCore mimarisi ve devralma raporu
+
+15 Aralık 2026 · v0.3.1.1 bakım sürümü · başlangıç 44d13ca · Windows · Python 3.13.16 · Pydantic 2.14.4 · pytest 9.2.0
+
+Yerel main, origin/main izleme kaydı ve v0.3.1 etiketi inceleme başında aynı commit üzerindeydi. Çalışma ağacı temizdi. Uzak sunucu yeniden sorgulanmadı. README sürüm rozeti inceleme sonrasında güncellendi.
+
+## İşleyiş
+
+`main.py` → `app/services/case_view.py:run` → konsol menüleri. Vaka ve besin kataloğu iki ayrı akış izler. Vaka raporu henüz öğün tüketiminden günlük alım üretmez.
+
+| Alan | Kaynak | v0.3.1 kapsamı |
+|---|---|---|
+| Vaka | app/models/patient.py, case.py | Pydantic ile hasta, klinik ve beslenme anamnezi. Case 20–120 yaşla sınırlı. Session çoklu vakaları bellekte tutar. |
+| Antropometri | app/engine/anthropometry.py, circumferences.py, weight_reference.py, adjusted_weight.py ve app/clinical/waist.py, whtr.py | BKİ sınıflaması, çevreler, bel/boy, referans aralığı ve düzeltilmiş ağırlık senaryoları |
+| Geçmiş ve kompozisyon | app/engine/weight_history.py, composition.py | Tarihli ağırlık değişimi, GLIM istemsiz kayıp bileşeni, yağ ve yağsız kütle, EWGSOP2 kavrama ve ASMI karşılaştırmaları |
+| Kaynaklar | app/references.py, app/clinical/rules.py | Kod içi kayıtlar ve kaynak kimliği kontrolü. Yardımcı bağlantılar LINKS içinde. |
+| Enerji | app/engine/energy.py, app/clinical/energy_choice.py, activity.py, goals.py, stress.py | Denklem karşılaştırması, yöntem seçimi, aktivite ve PAL, hedef senaryoları ve stres kontrolleri |
+| Gereksinimler | app/engine/macros.py, protein.py, fluid.py, minerals.py | Ders, TÜBER ve AMDR profilleri, protein aralığı kesişimi, su ve ter kaybı, mineral referansları |
+| Rapor | app/clinical/assessment.py, app/services/assessment.py, report_details.py | Oturum tercihleriyle güncel vakadan hesaplar ve ekrana yazar. Genel hesaplar için uygunluk sınırlamaları var. |
+| Arama ve analiz | app/database/turkish.py, filters.py, portions.py ve app/services/extended_view.py | Türkçe öneriler, filtre, karşılaştırma, yoğunluk, ev ölçüleri, fire, BCAA, lösin/protein ve EPA+DHA özeti |
+| Reçete | app/database/recipes.py, batch_cards.py, card_matches.py ve app/engine/batch.py | Tarif, ev ve TBS kartı, ölçekleme, adet dönüşümü, kullanıcı seçimiyle USDA eşleştirme profilleri |
+| Pişirme | app/engine/cooking.py, integrated.py, balance.py | Seçili katsayılar, tek porsiyon analizi, eksik satırlar, koşullu su ve yağ dengesi |
+
+`app/utils` boş paket. `docs/sql_01.sql` ile `sql_10.sql` arasında SQL çalışmaları bulunur. `requirements.txt` bağımlılıkları sabitler. [Güvenli test komutu](AGENTS.md) ile ilk incelemede 35 test dosyasında 810 test geçti. Bu sonuç yalnız incelenen sürüme aittir.
+
+## Katalog ve kayıtlar
+
+`catalog.py` varsayılan olarak LOCALAPPDATA altında NutriCore klasörünü kullanır. foods.sqlite3 ve sentetik practice.sqlite3 farklı application_id değerleri taşır. Boş dosyada şema oluşturulabildiğinden uygulamayı açmak salt okunur bir kontrol sayılmaz.
+
+- `schema.sql` kaynak, besin, takma ad, öge, değer ve porsiyon tablolarını kurar. composition görünümü her besin ile öge çiftini oluşturur. Eksik miktar NULL kalır.
+- `usda.py` depodaki `data/sr2018.zip` için SHA-256 ve birim kontrolü yapar. Geçici test kataloğunda 7.793 besin, 14 tanım ve 99.136 değer var. 13 öge aktarılır. Kullanılabilir karbonhidrat alanı boş kalır.
+- `extended.py` ve `extended.csv` ile 67 tanım eklenince 81 tanım ve 428.539 değer oluşur. `tr_sr.csv` 171 Türkçe öneri içerir. Başlangıçta doğrulanmış sayılmazlar. Porsiyon aktarım testi 14.431 kayıt bekler. Bu sayılar yerel kullanıcının kurulumunu ölçmez.
+- Menü 28 aynı tarifin revizyonunu kontrol ederek satırları değiştirir. Önceki içeriği arşivlemez. Menü 30 kartları parent üzerinden önceki kayda bağlar. Menü 31 profili kart kimliğine bağlar. Menü 32 senaryoları kalıcı değildir.
+
+## İnceleme sonrası düzeltmeler ve kalan işler
+
+- Patient artık değiştirilemez. Güncellemeler Case.correct ile doğrulanır. Sonlu olmayan boy ve kilo reddedilir.
+- assessment.compute için Preferences.context içinde onaylanmış genel bağlam gerekir. Menü bu bilgiyi iki onaydan sonra oluşturur. Doğrudan çağıranlar aktif stres kaydını ayrıca iletmelidir. Beslenme anamnezi değiştiğinde menü eski tercihleri siler.
+- BKİ sınıflaması, hedef, enerji seçimi ve protein ekranı bmi_decimal kullanır. GLIM ağırlık kaybı karşılaştırması iki akışta aynı loss_threshold işlevinden gelir.
+- engine/nutrient_totals.py içinde amount bilinen katkıyı, complete_amount yalnız eksiksiz toplamı verir. gaps birden başlayan satır konumlarıdır. Katalog dışarıya eksik besin kimliklerini döndürür. Klasik tarif eksik toplamı kapatır. Bütünleşik analiz eksik katkıyı ≥ ile gösterir.
+- database/composition.py reçete satırlarını 500'lük gruplarda okur. Tekrarlanan malzemeler ve giriş sırası korunur. Veritabanı şeması değişmedi.
+- Uygulama URL’leri app/references.py içinde toplandı. SOURCES bibliyografik kayıtları, LINKS yardımcı bağlantıları tutar. reference_url iki grubu da çözer. app/services/sources.py eski içe aktarımları destekler.
+- Klinik hesap, protein karşılaştırması, sporcu özeti, verim ve porsiyon hesapları konsol dışında çağrılabilir. Klinik, motor ve veritabanı paketlerinin arayüz bağımlılıkları otomatik test edilir. Bazı reçete fonksiyonları SQLite bağlantısı alır.
+- Enerji katsayıları ondalık veya tam sayı sabitleridir. Besin miktarı contribution içinde metin üzerinden Decimal değerine çevrilir. Kaynak ve porsiyon sütunları SQLite REAL olarak kalır. Önceden depolanmış ikili sayıların kaybettiği hassasiyet geri kazanılamaz.
+- .gitignore yaygın yerel veritabanı ve yedek uzantılarını dışlar. Dışa aktarılan raporları ve klinik verileri proje dışında tut.
+
+## Şema geçişi
+
+Yeni ve mevcut kataloglarda varsayılan user_version 1 korunur. V1 tarif ve kart tablolarını gerekince oluşturur. V2 aynı tabloları baştan eksiksiz bulundurur. Sürüm 2 isteğe bağlıdır. Otomatik geçiş yapılmaz. Eski uygulama v2 dosyasını açamaz.
+
+1. Uygulamayı ve yazan süreçleri kapat. Yeterli alanı ve erişim izinlerini denetle. Depo dışında ayrı, boş bir hedef dizini ve korumalı bir yedek konumu seç.
+2. Python API’si `app.database.migrations.migrate_v1_to_v2(source, backup, output)` üç farklı dosya yolu alır. Kaynak salt okunur açılır. İşlev kimliği, sürümü ve bütünlüğü denetler, SQLite backup ile önce v1 yedeğini ardından bu yedekten çalışma kopyasını üretir. Var olan hedeflerin üzerine yazmaz.
+3. Tek işlem içinde eksik tablolar eklenir. Beklenen sütunlar, yabancı anahtarlar, görünüm, kayıt sayıları ve bütünlük denetlenir. Sürüm en son değiştirilir. Kopya yeniden açılarak kontrol edilir.
+4. Hata halinde üretilen dosyaları kullanma. İşlem içindeki değişiklikler geri alınır. Ayrı dosyalar inceleme için kalabilir. Özgün v1 dosyası yerinde kalır. Yeniden denemede yeni yollar seç.
+5. Başarıda bile otomatik dosya değişimi yapılmaz. Ayrı dizinde foods.sqlite3 adlı çıktıyı kontrol et. Geçiş onaylanana kadar özgün dosyayı koru. Geri dönüşte v1 yedeğini ayrı klasörde doğrula. V2 üzerinde sonradan oluşturulmuş kayıtları korumadan sürüm düşürme.
+
+Bu sürümde yalnız geçici, sentetik kataloglar kullanıldı.

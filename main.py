@@ -1,4 +1,4 @@
-"""NutriCore v0.3.1 • Yerel eğitim oturumu."""
+"""NutriCore Yerel eğitim oturumu."""
 from app.services.case_view import run
 
 

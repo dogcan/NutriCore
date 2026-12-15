@@ -1,22 +1,7 @@
 from app.engine.macros import PROFILES, number
-from app.engine.protein import compare_protein
+from app.engine.protein import GUIDES, compare_protein, energy_shares, current_weight, guide_for
 from app.services.sources import SOURCES
 
-# Each tuple describes a teaching population, not a diagnosis inferred from notes.
-GUIDES = {
-    "1": ("Sağlıklı yetişkin • EFSA PRI", "0.83", None,
-          "https://www.efsa.europa.eu/sites/default/files/2017_09_DRVs_summary_report.pdf#page=19"),
-    "2": ("Sağlıklı ileri yaş (>65) • PROT-AGE, üst sınır değildir", "1", "1.2",
-          "https://pubmed.ncbi.nlm.nih.gov/23867520/"),
-    "3": ("Sağlıklı egzersiz yapan yetişkin • ISSN", "1.4", "2",
-          "https://pubmed.ncbi.nlm.nih.gov/28642676/"),
-    "4": ("Stabil KBH G3–G5, diyaliz yok • KDIGO 2024, 2C", "0.8", None,
-          "https://kdigo.org/wp-content/uploads/2026/04/KDIGO-2024-CKD-Guideline.pdf#page=93"),
-    "5": ("Metabolik olarak stabil idame hemodiyalizi veya periton diyalizi • KDOQI 2020",
-          "1", "1.2","https://doi.org/10.1053/j.ajkd.2020.05.006"),
-    "6": ("Fazla kilo/obezite ve kompanse siroz, kilo kaybı programı • ESPEN/UEG",
-          "1.2","1.5","https://www.espen.org/files/ESPEN-Guidelines/European_guideline_on_obesity_care_in_patients_with_gastrointestinal_and_liver_diseases_Joint_ESPEN_UEG%20guideline.pdf#page=22"),
-}
 WEIGHTS = {"1":"güncel","2":"referans","3":"düzeltilmiş","4":"kuru"}
 
 
@@ -40,15 +25,9 @@ def show_protein(case, ask):
         raise ValueError("Geçersiz seçim.")
     active = mode=="2"
     if active:
-        c = case.clinical
-        p = case.patient
-        bmi = p.weight_kg/(p.height_cm/100)**2
-        if (c.fluid!="clear" or c.diagnoses or c.symptoms or c.drugs or c.operations
-                or c.swallowing or not 18.5<=bmi<30 or case.previous):
-            raise ValueError("Öykü, sıvı durumu veya BKİ nedeniyle otomatik kilo aktarımı kapalı. Bağımsız ders örneğini kullan.")
+        kg = current_weight(case)
         if ask("Sağlıklı yetişkin, gebelik/emzirme ve beslenme riski yok, güncel kilo uygun mu? e/h").lower()!="e":
             return
-        kg = p.weight_kg
         kind = "1"
     else:
         kind = ask("Hesap ağırlığı • 1 Güncel  2 Referans  3 Düzeltilmiş  4 Kuru")
@@ -79,14 +58,8 @@ def show_protein(case, ask):
             raise ValueError("İki değer gir.")
         low,high = values
     elif selected in options:
-        name,low,high,url = GUIDES[selected]
-        print(name,url)
-        if active and selected=="2" and p.age<=65:
-            raise ValueError("Bu profil 65 yaş üzeri içindir.")
-        if selected in ("1","2","3") and kind!="1":
-            raise ValueError("Bu örnek güncel vücut ağırlığı içindir.")
-        if selected=="6" and kind!="3":
-            raise ValueError("Bu özel örnek düzeltilmiş ağırlık gerektirir.")
+        name, low, high, url = guide_for(selected, kind, case.patient.age if active else None)
+        print(name, url)
         if ask("Kapsam ve hesap ağırlığı kaynakla doğrulandı mı? e/h").lower()!="e":
             return
     else:
@@ -100,9 +73,9 @@ def show_protein(case, ask):
     else:
         print("Ağırlığa göre",span(r.grams),"g/gün")
         if r.overlap:
-            a,b = r.overlap
+            a,b = energy_shares(r.overlap, energy)
             print("Ortak aralık",span(r.overlap),"g/gün")
-            print(f"Protein enerji payı yaklaşık %{400*a/energy:.2f}–{400*b/energy:.2f}")
+            print(f"Protein enerji payı yaklaşık %{a:.2f}–{b:.2f}")
         else:
             print("Ortak aralık yok. Enerjiyi, ağırlık türünü ve makro sınırlarını yeniden değerlendir.")
     print("Matematiksel karşılaştırma. Klinik uygunluk veya güvenli üst sınır göstermez.")

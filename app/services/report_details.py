@@ -1,8 +1,6 @@
 """Display helpers for menu 21. No new clinical targets."""
-from decimal import Decimal as D
 from app.engine.circumferences import ratios
-from app.engine.adjusted_weight import calculate_reference_weight, calculate_adjusted_weight
-from app.engine.composition import calculate
+from app.engine.protein import weight_comparisons
 from app.services.composition_view import report as composition_report
 
 FLUID = {"clear":"Ödem ve asit bildirilmedi", "edema":"Ödem bildirildi",
@@ -36,20 +34,9 @@ def composition(case):
 
 
 def comparison(case, grams):
-    p = case.patient
-    kg = D(str(p.weight_kg))
-    ref = D(str(calculate_reference_weight(patient=p,reference_bmi=25)))
-    rows = [("Güncel ağırlık",kg),("BKİ 25 referansı",ref)]
-    if kg>ref:
-        adj = calculate_adjusted_weight(p.weight_kg,ref,0.25)
-        rows.append(("Düzeltilmiş (%25)",D(str(adj))))
-    if case.composition and case.composition.fluid=="clear":
-        ffm = calculate(p,case.composition).get("FFM")
-        if ffm:
-            rows.append(("Yağsız kütle",D(str(ffm))))
     print("\nPROTEİN KARŞILAŞTIRMASI  •  Aynı protein miktarı, farklı hesap ağırlıkları")
-    for title,w in rows:
-        print(f"{title:<21} {w:>7.2f} kg  |  {grams/w:.2f} g/kg/gün")
+    for title,w,ratio in weight_comparisons(case, grams):
+        print(f"{title:<21} {w:>7.2f} kg  |  {ratio:.2f} g/kg/gün")
     print("Referans ve düzeltme eğitim varsayımlarıdır. Manuel aralık yalnız güncel kilo ile karşılaştırılır.")
 
 

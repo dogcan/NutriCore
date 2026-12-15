@@ -17,7 +17,7 @@ def fmt(value):
 
 
 def display(recipe, rows, full, result=None):
-    print(f"{recipe.name} • Girdi {recipe.raw:f} g → 1 porsiyon {recipe.final:f} g • Verim %{100*recipe.final/recipe.raw:.2f}")
+    print(f"{recipe.name} • Girdi {recipe.raw:f} g → 1 porsiyon {recipe.final:f} g • Verim %{recipe.yield_percent:.2f}")
     print("USDA Release 6 • Eğitim tahmini • ≥ bilinen katkı • — hesaplanamadı")
     print("Kapsam = değer bulunan malzeme satırı yüzdesi. Miktar veya doğruluk yüzdesi değildir.")
     print("Girdi ve son kapsamı ayrı gösterilir. Son değerde eksik veri veya katsayı olabilir.")
@@ -37,8 +37,8 @@ def display(recipe, rows, full, result=None):
         print(f"{name+' ('+unit+')':<32}{fmt(a):>12}{fmt(b):>13}{fmt(c):>13}{fmt(d):>13}   "
               f"{a.size-len(a.gaps)}/{a.size} %{a.coverage:.1f} → {c.size-len(c.gaps)}/{c.size} %{c.coverage:.1f}")
         if result and code in AMINO and a.gaps:
-            missing = sum(result.grams[i-1] for i in a.gaps)
-            print(f"  Verisi eksik malzeme {missing:f} g • Girdi kütle kapsamı %{100*(recipe.raw-missing)/recipe.raw:.1f} • satırlar", *a.gaps)
+            missing, coverage = result.missing_mass(a.gaps)
+            print(f"  Verisi eksik malzeme {missing:f} g • Girdi kütle kapsamı %{coverage:.1f} • satırlar", *a.gaps)
         if full and a.gaps:
             print("  Eksik girdi satırları", *a.gaps)
         if full and c.gaps and c.amount is not None:

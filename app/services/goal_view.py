@@ -1,10 +1,11 @@
+from app.references import LINKS
 from app.clinical.goals import eligibility, calculate_goal
 from app.services.activity_view import show_activity
 
 
 def show_goal(case, ask):
     print("Ağırlık yönetimi • Kurgusal vaka • Sonuç kaydedilmez.")
-    print("NICE NG246 • https://www.nice.org.uk/guidance/ng246")
+    print("NICE NG246 • " + LINKS["nice_weight"])
     print("Uygulama sınırları klinik eşik değildir. Hedefin yeterliliği ayrıca değerlendirilmelidir.")
     _, bmi = eligibility(case)
     if ask("Yeme bozukluğu riski ve istemsiz kayıp dışlandı mı? (e/h)").lower() != "e":
@@ -16,10 +17,10 @@ def show_goal(case, ask):
     print(f"BKİ {bmi:.2f} • 1 Koruma (tahmini TEE)")
     if bmi >= 25:
         print("2 Enerjiyi %10 azalt   3 Manuel enerji açığı")
-        print("NIDDK • https://www.niddk.nih.gov/health-information/weight-management/choosing-a-safe-successful-weight-loss-program")
+        print("NIDDK • " + LINKS["niddk"])
     else:
         print("4 Manuel enerji artışı")
-        print("NHS • https://www.nhs.uk/live-well/healthy-weight/managing-your-weight/healthy-ways-to-gain-weight/")
+        print("NHS • " + LINKS["nhs"])
     mode = ask("Senaryo (Enter geri)")
     if mode in ("","0"):
         return

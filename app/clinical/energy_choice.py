@@ -1,11 +1,12 @@
 """Kurgusal olguda yöntem seçimi. Hiçbir dal beslenme reçetesi üretmez."""
+from app.engine.anthropometry import bmi_decimal
 from dataclasses import dataclass
 from decimal import Decimal as D
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 from app.engine.energy import compare
-from app.engine.weight_history import months_before
+from app.engine.weight_history import loss_threshold
 from app.models.case import Case
 
 Answer = Literal["yes", "no", "unknown"]
@@ -37,8 +38,8 @@ def loss_signal(c):
         old = interval.previous
         if old.fluid != "clear" or h.current.fluid != "clear" or interval.intent != "unplanned":
             continue
-        percent = 5 if old.day >= months_before(h.current.day, 6) else 10
-        if (old.kg - h.current.kg) * 100 > old.kg * percent:
+        _, exceeds = loss_threshold(old, h.current)
+        if exceeds:
             return True
     return False
 
@@ -46,7 +47,7 @@ def loss_signal(c):
 def choose(c: Case, ctx: Context) -> Decision:
     p = c.patient
     kg = D(str(p.weight_kg))
-    bmi = kg / (D(str(p.height_cm)) / 100) ** 2
+    bmi = bmi_decimal(p)
     checks, refs = [], []
 
     def result(method, reason, kind="", kcal=None, formula=""):

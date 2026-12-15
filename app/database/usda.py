@@ -1,4 +1,5 @@
 """USDA FoodData Central, SR Legacy April 2018. Read the pinned CSV archive in place."""
+from app.references import LINKS
 import csv
 import hashlib
 import io
@@ -9,7 +10,7 @@ from app.database.catalog import catalog,check
 
 ARCHIVE = Path(__file__).resolve().parents[2]/"data"/"sr2018.zip"
 BASE = "FoodData_Central_sr_legacy_food_csv_2018-04"
-URL = f"https://fdc.nal.usda.gov/fdc-datasets/{BASE}.zip"
+URL = LINKS["usda_sr"]
 HASH = "b80817294b8850530aaedf2e515c02593b1824f763a0ff356e5c2081643e6fd0"
 SOURCE = ("USDA FoodData Central - SR Legacy","2018-04")
 COUNTS = (7793,99136)

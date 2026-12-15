@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 import sqlite3
+from app.engine.nutrient_totals import contribution, total
 from contextlib import closing, contextmanager
 
 ROOT = Path(os.environ.get("LOCALAPPDATA") or Path.home()/".local"/"share") / "NutriCore"
@@ -39,8 +40,11 @@ def catalog(root=None, demo=False):
                     seed(db)
                 db.execute(f"PRAGMA application_id={IDS[demo]}")
                 db.execute("PRAGMA user_version=1")
-        elif version!=1 or identity!=IDS[demo]:
+        elif version not in ((1,) if demo else (1, 2)) or identity!=IDS[demo]:
             raise ValueError("Dosya türü veya şema sürümü uyuşmuyor. Dosya değiştirilmedi.")
+        if version == 2:
+            from app.database.migrations import verify_schema
+            verify_schema(db)
         with db:
             yield db
 
@@ -54,7 +58,8 @@ def check(db):
 
 def totals(db,items,code):
     from decimal import Decimal, InvalidOperation
-    total,missing = Decimal(0),[]
+    contributions = []
+    foods = []
     if not items:
         raise ValueError("Besin seçilmedi.")
     for food, grams in items:
@@ -67,8 +72,7 @@ def totals(db,items,code):
         row=db.execute("SELECT per_100g FROM composition WHERE food_id=? AND code=?",(food,code)).fetchone()
         if not row:
             raise ValueError("Besin veya besin ögesi bulunamadı.")
-        if row[0] is None:
-            missing.append(food)
-        else:
-            total+=Decimal(str(row[0]))*g/100
-    return (None if missing else total),missing
+        foods.append(food)
+        contributions.append(contribution(row[0], g))
+    result = total(contributions)
+    return result.complete_amount, [foods[pos - 1] for pos in result.gaps]

@@ -1,5 +1,7 @@
 """USDA Release 6 subset. Percent retained applies to ingredient amounts once."""
 from decimal import Decimal as D
+from app.engine.nutrient_totals import contribution
+from app.database.composition import ingredient_rows
 
 CODES = "ca fe mg p k na zn vit_c b1 b2 b3 b6 folate".split()
 FACTORS = {}
@@ -40,12 +42,8 @@ def options(fdc):
 
 
 def ingredients(db, recipe):
-    recipe.validate()
-    for fid, grams in recipe.items:
-        row = db.execute("SELECT external_id,name FROM foods WHERE id=?", (fid,)).fetchone()
-        if not row:
-            raise ValueError("Malzeme bulunamadı.")
-        yield str(row[0]), row[1], grams
+    for key, name, grams, _ in ingredient_rows(db, recipe, nutrients=False):
+        yield key, name, grams
 
 
 def compare(db, recipe, choices):
@@ -53,16 +51,15 @@ def compare(db, recipe, choices):
     totals = {key: [D(0), D(0), [], []] for key in CODES}
     if len(choices) != len(recipe.items):
         raise ValueError("Her malzeme için bir işlem seç.")
-    for pos, ((fdc, _, grams), (fid, _), method) in enumerate(
-            zip(ingredients(db, recipe), recipe.items, choices, strict=True), 1):
+    for pos, ((fdc, _, grams, values), method) in enumerate(
+            zip(ingredient_rows(db, recipe), choices, strict=True), 1):
         if method not in ["0", "?", *options(fdc)]:
             raise ValueError("Bu besin için geçersiz işlem.")
-        values = dict(db.execute("SELECT nutrient_code,amount FROM food_nutrients WHERE food_id=?", (fid,)))
         for code, result in totals.items():
             if values.get(code) is None:
                 result[2].append(pos)
                 continue
-            amount = D(str(values[code])) * grams / 100
+            amount = contribution(values[code], grams)
             result[0] += amount
             if method == "?":
                 result[3].append(pos)

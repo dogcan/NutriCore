@@ -1,0 +1,50 @@
+# NutriCore değişiklik geçmişi
+
+Yerel Git etiketlerinden derlenen özet. İlk dönemler sürüm aralıklarıyla gösterilmiştir.
+
+## v0.3.1.1 · 15 Aralık 2026 · Bakım
+
+- Devralma incelemesi için çalışma kuralları, yol haritası, sürüm geçmişi, mimari ve bilimsel standartlar belgelendi.
+- Hasta modeli doğrudan değişikliğe ve sonlu olmayan ölçümlere kapatıldı. Merkezi rapor hesabında açık uygunluk bilgisi zorunlu oldu.
+- BKİ sınırındaki sayısal hata giderildi. GLIM ağırlık kaybı karşılaştırması ortaklaştırıldı.
+- Reçete okumaları gruplandı. Tam toplam ve bilinen katkı için ortak hesap eklendi.
+- Su ve mineral referans bağlantıları merkezileştirildi. README ve Git dışlama kuralları güncellendi.
+- Kaynak bağlantıları merkezi dizine taşındı. Klinik hesaplamalar konsoldan ayrıldı. Enerji katsayılarında ve besin miktarlarında ondalık hesap standartlaştırıldı.
+- V1 veritabanını koruyan, ayrı yedek ve v2 kopyası oluşturan isteğe bağlı geçiş eklendi.
+- [Bilimsel denetim](SCIENTIFIC_STANDARDS.md) ve geçiş testleri genişletildi.
+
+## v0.3.1 · 44d13ca
+
+- Tek porsiyonda su ve yağ dengesi, kalan girdilerden enerji ve makro tahmini. [Varsayımlar](docs/balance.md)
+
+## v0.3.0 · 00f5cb3
+
+- Bütünleşik reçete analizi, girdi ve son ürün için ayrı veri kapsamı.
+
+## v0.2.9 · 7673bd1
+
+- Kart malzemelerini USDA kayıtlarına bağlayan profiller ve besin analizi.
+
+## v0.2.8 · 292c0df
+
+- Standart kartlar, ev ve toplu beslenme üretim miktarları, kart revizyonları.
+
+## v0.2.7 · 6842e34
+
+- Pişirme verimi ve seçili USDA korunma katsayıları. [Yöntem](docs/cooking.md)
+
+## v0.2.6 · da3e6fd
+
+- SQLite üzerinde tarifler, net malzeme ve porsiyon hesapları.
+
+## v0.2.0 – v0.2.5
+
+- SQLite katalog, USDA SR Legacy, Türkçe arama, filtre ve karşılaştırma, genişletilmiş besin ögeleri, sporcu özeti ve ev ölçüleri.
+
+## v0.1.0 – v0.1.9.1
+
+- Enerji denklemleri ve seçimleri, aktivite, hedef ve stres kontrolleri, makro ve protein hesapları, su, mineraller ve merkezi vaka raporu.
+
+## v0.0.2 – v0.0.9
+
+- Hasta doğrulama, BKİ, referans ve düzeltilmiş ağırlık, kaynaklar, klinik kurallar, antropometri, ağırlık geçmişi, kompozisyon ve çoklu vaka oturumu.

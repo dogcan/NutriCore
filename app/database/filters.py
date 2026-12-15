@@ -101,3 +101,19 @@ def compare(foods,ids,grams,keys):
         raise ValueError("2–3 farklı geçerli FDC kodu ve pozitif gram gir.")
     return {k:[None if foods[i].get(k) is None else
                foods[i][k] if k in RATIOS else foods[i][k]*g/100 for i in ids] for k in keys}
+
+
+def sports_values(db, key, grams):
+    g=number(grams)
+    if not g:
+        raise ValueError("Gram sıfır olamaz.")
+    food=db.execute("""SELECT f.id,f.name FROM foods f JOIN sources s ON s.id=f.source_id
+        WHERE s.provider=? AND s.release=? AND f.external_id=?""",(*SOURCE,key)).fetchone()
+    if not food:
+        raise ValueError("USDA kimliği bulunamadı.")
+    row={k:D(str(n)) for k,n in db.execute("SELECT nutrient_code,amount FROM food_nutrients WHERE food_id=?",(food[0],)) if n is not None}
+    row.update(density(row))
+    for code, value in row.items():
+        if code not in RATIOS and value is not None:
+            row[code] = value * g / 100
+    return food[1], g, row
