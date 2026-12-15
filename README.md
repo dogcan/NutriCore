@@ -2,7 +2,7 @@
 
 ### Clinical Nutrition Decision Support & Diet Planning Engine
 
-![Version](https://img.shields.io/badge/version-0.3.7-red)
+![Version](https://img.shields.io/badge/version-0.4.0-red)
 ![Python](https://img.shields.io/badge/Python-3.13-yellow)
 ![Status](https://img.shields.io/badge/status-in_development-orange)
 
@@ -45,9 +45,12 @@ The command-line interface and linked project guides are in Turkish.
 | Decimal | Numerical precision |
 | SQLite | Local food and recipe storage |
 | Git | Version control |
+| Tauri 2 and Rust | Windows desktop shell |
+| React, TypeScript and Tailwind CSS | Desktop interface |
 
 ## Project Structure
 
+- desktop — Tauri application and browser tests
 - app/models — Data models
 - app/engine — Calculation engine
 - app/clinical — Clinical rules
@@ -55,6 +58,23 @@ The command-line interface and linked project guides are in Turkish.
 - app/database — Database components
 - app/utils — Shared utilities
 - tests — Automated tests
+
+## Windows desktop in v0.4.0
+
+The initial Turkish interface supports light and dark themes, fictional case snapshots, live BMI and the adult reference weight interval. The full console application remains available.
+
+With the project's Python environment ready, install Node 22.12+ and a Windows Rust toolchain with a linker and WebView2. Run these commands from the repository root.
+
+```powershell
+cd desktop
+npm ci
+npm run build
+cd src-tauri
+cargo build --locked --features custom-protocol
+.\target\debug\nutricore.exe
+```
+
+This is a local build tied to the checkout and its Python environment. Keep WebView2Loader.dll beside the executable when using GNU. See the [desktop guide in Turkish](docs/desktop.md).
 
 ## Fictional client records in v0.3.6
 
@@ -150,7 +170,7 @@ NutriCore covers selected components of GLIM and EWGSOP2. It compares unintentio
 
 ## Testing
 
-All 935 automated tests passed for v0.3.7. The [isolated PowerShell test command](AGENTS.md#güvenli-test) uses temporary databases. Software testing and clinical validation are separate processes.
+All 942 automated tests in the Python suite passed for v0.4.0. The [isolated PowerShell test command](AGENTS.md#güvenli-test) uses temporary databases. Software testing and clinical validation are separate processes.
 
 ## Development Roadmap
 
@@ -182,11 +202,11 @@ Checked items represent implemented software features. Clinical validation is tr
 - [x] v0.3.5 — Food alternatives and exchanges
 - [x] v0.3.6 — Persistent client records
 - [x] v0.3.7 — Shared calculation services
+- [x] v0.4.0 — Desktop application with an initial graphical interface
 
 ### Planned releases
 
-- [ ] **v0.4.0 — Desktop application with an initial graphical interface**
-- [ ] v0.5.0 — Visual diet and menu editor
+- [ ] **v0.5.0 — Visual diet and menu editor**
 - [ ] v0.6.0 — Disease-specific nutrition modules
 - [ ] v0.7.0 — Biochemical assessment and laboratory result interpretation
 - [ ] v0.8.0 — Advanced sports nutrition

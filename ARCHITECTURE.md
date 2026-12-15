@@ -1,6 +1,6 @@
 # NutriCore mimarisi ve devralma raporu
 
-15 Aralık 2026 · v0.3.7 · Ortak hesaplama servisleri · Windows · Python 3.13.16 · Pydantic 2.14.4 · pytest 9.2.0
+15 Aralık 2026 · v0.4.0 · İlk masaüstü arayüzü · Windows · Python 3.13.16 · Pydantic 2.14.4 · pytest 9.2.0
 
 Yerel main, origin/main izleme kaydı ve v0.3.1 etiketi inceleme başında aynı commit üzerindeydi. Çalışma ağacı temizdi. Uzak sunucu yeniden sorgulanmadı. README sürüm rozeti inceleme sonrasında güncellendi.
 
@@ -83,3 +83,7 @@ Kayıt ve yedek kullanıcı silene kadar ayrı tutulur. Silme oturuma ve diğer 
 ## v0.3.7 ortak hesaplama servisleri
 
 Menü 21 ve 33–36 → app/services/calculations.py → app/clinical ve app/engine. Hesaplama servisi konsol, dosya ve SQLite erişiminden bağımsız çalışır. Katalogdan Item üretimi ve kayıt yönetimi ayrı kalır. [Servis kılavuzu](docs/calculations.md)
+
+## v0.4.0 masaüstü
+
+React ve TypeScript → Tauri calculate → app/services/desktop.py → ortak servisler. Rust sabit proje yolundaki Python yorumlayıcısını başlatır. İstek ve yanıt standart akışlardan JSON olarak geçer. Form alanları kabuk komutuna eklenmez. Her istek ayrı süreçtir. Arayüz geç gelen sonuçları yok sayar. Yerel HTTP sunucusu yalnız arayüz geliştirme modunda kullanılır. [Kılavuz](docs/desktop.md)

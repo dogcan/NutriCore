@@ -2,6 +2,10 @@
 
 Yerel Git etiketlerinden derlenen özet. İlk dönemler sürüm aralıklarıyla gösterilmiştir.
 
+## v0.4.0 · 15 Aralık 2026 · İlk masaüstü arayüzü
+
+[Windows masaüstü](docs/desktop.md) kurgusal vaka açma, yeni kopya kaydetme, canlı BKİ ve referans ağırlık görünümü sunar. Konsol menüleri korunur.
+
 ## v0.3.7 · 15 Aralık 2026 · Ortak hesaplama servisleri
 
 [Ortak servisler](docs/calculations.md) vaka BKİ özeti, öğün, günlük plan, hedef karşılaştırması ve değişim önizlemesini konsoldan ayırır. Birim uyuşmazlığında değişim durur.

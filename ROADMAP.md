@@ -1,6 +1,6 @@
 # NutriCore yol haritası
 
-Geliştirici Mehmet Doğcan Gündeş. Amaç bilimsel kaynakları izlenebilen, kişiselleştirilebilir profesyonel diyetisyen karar desteği ve beslenme analizi. Güncel sürüm [v0.3.7](CHANGELOG.md).
+Geliştirici Mehmet Doğcan Gündeş. Amaç bilimsel kaynakları izlenebilen, kişiselleştirilebilir profesyonel diyetisyen karar desteği ve beslenme analizi. Güncel sürüm [v0.4.0](CHANGELOG.md).
 
 | Sürüm | Kapsam |
 |---|---|
@@ -10,7 +10,7 @@ Geliştirici Mehmet Doğcan Gündeş. Amaç bilimsel kaynakları izlenebilen, ki
 | v0.3.5 | [Besin alternatifleri ve değişim sistemi](docs/exchanges.md) · tamamlandı |
 | v0.3.6 | [Kalıcı danışan kayıtları](docs/clients.md) · tamamlandı |
 | v0.3.7 | [Ortak hesaplama servisleri](docs/calculations.md) · tamamlandı |
-| v0.4.0 | İlk grafik kullanıcı arayüzü |
+| v0.4.0 | [İlk grafik kullanıcı arayüzü](docs/desktop.md) · tamamlandı |
 | v0.5.0 | Görsel diyet ve menü editörü |
 | v0.6.0 | Hastalıklara özgü klinik modüller |
 | v0.7.0 | Biyokimyasal değerlendirme |
@@ -25,4 +25,4 @@ Geliştirici Mehmet Doğcan Gündeş. Amaç bilimsel kaynakları izlenebilen, ki
 3. Katalog geçişi hazır. Kalıcı danışan kayıtlarından önce danışan şemasını, yedekten dönüşü, erişim yetkilerini ve veri saklama politikasını test et.
 4. Konsoldan ayrılan servisleri ileride ortak arayüzlerde kullan. SQLite bağımlı reçete işlemlerini ayrıca değerlendir.
 
-Türkçe masaüstü arayüzünde açık ve koyu tema, sürükle bırak, canlı hesaplar, grafikler ve PDF raporları hedefleniyor. FastAPI, React, TypeScript, Tailwind CSS, Recharts ve Tauri değerlendirme adaylarıdır. Teknoloji seçimi yapılmadı.
+Türkçe masaüstü arayüzünde açık ve koyu tema, sürükle bırak, canlı hesaplar, grafikler ve PDF raporları hedefleniyor. Masaüstü teknolojileri Tauri, React, TypeScript ve Tailwind CSS olarak seçildi.
