@@ -198,3 +198,13 @@ def test_daily_session(ready, monkeypatch, capsys):
     output = capsys.readouterr().out
     assert "Gün toplamı • 325.00 g" in output
     assert "236.4333" in output and "Kahvaltı" in output and "Öğle" in output
+
+
+def test_case_daily_comparison(ready, monkeypatch, capsys):
+    monkeypatch.setattr("builtins.input", answers(
+        "10", "21", "3", "e", "e", "34", "1", "Kahvaltı", "08:00",
+        "1", "173424", "0", "50", "0", "0", "35", "1", "e", "0", "e"))
+    run()
+    report = capsys.readouterr().out.split("35 Günlük hedef karşılaştırması")[-1]
+    assert "1969.65" in report and "77.5000" in report and "-1892.15" in report
+    assert "altında" in report

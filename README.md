@@ -2,7 +2,7 @@
 
 ### Clinical Nutrition Decision Support & Diet Planning Engine
 
-![Version](https://img.shields.io/badge/version-0.3.3-red)
+![Version](https://img.shields.io/badge/version-0.3.4-red)
 ![Python](https://img.shields.io/badge/Python-3.13-yellow)
 ![Status](https://img.shields.io/badge/status-in_development-orange)
 
@@ -55,6 +55,12 @@ The command-line interface and linked project guides are in Turkish.
 - app/database — Database components
 - app/utils — Shared utilities
 - tests — Automated tests
+
+## Target comparison in v0.3.4
+
+**Menu 35** compares the daily plan with the active case's energy and macronutrient targets from Menu 21. Confirm the case before comparing it with the shared plan. You can also enter a single target or a range for any nutrient in the plan.
+
+The report identifies incomplete meals and withholds differences and percentages when data are missing. It describes planned amounts, not actual consumption or clinical adequacy. See the [target comparison guide](docs/targets.md).
 
 ## Daily meal planning in v0.3.3
 
@@ -118,6 +124,7 @@ You can build a meal without opening a case. **The meal draft stays active when 
 | 28–32 | Recipes, home and food service production cards, USDA ingredient matching, [cooking estimates](docs/cooking.md), and [water and oil balance](docs/balance.md) |
 | 33 | Single-meal analysis, quantity adjustments, and nutrient data coverage |
 | 34 | Daily meal planning, nutrient totals, and energy distribution |
+| 35 | Daily plan comparison against individual targets or manual ranges |
 
 NutriCore covers selected components of GLIM and EWGSOP2. It compares unintentional weight loss against GLIM criteria and grip strength and appendicular skeletal muscle mass index against EWGSOP2 thresholds. These comparisons do not constitute a full assessment.
 
@@ -129,7 +136,7 @@ NutriCore covers selected components of GLIM and EWGSOP2. It compares unintentio
 
 ## Testing
 
-All 883 automated tests passed for v0.3.3. The [isolated PowerShell test command](AGENTS.md#güvenli-test) uses temporary databases. Software testing and clinical validation are separate processes.
+All 912 automated tests passed for v0.3.4. The [isolated PowerShell test command](AGENTS.md#güvenli-test) uses temporary databases. Software testing and clinical validation are separate processes.
 
 ## Development Roadmap
 
@@ -157,11 +164,11 @@ Checked items represent implemented software features. Clinical validation is tr
 - [x] v0.3.1.1 — Calculation safeguards and offline catalog migration
 - [x] v0.3.2 — Single-meal analysis
 - [x] v0.3.3 — Daily meal planning
+- [x] v0.3.4 — Compare nutrient intake with individual targets
 
 ### Planned releases
 
-- [ ] **v0.3.4 — Compare nutrient intake with individual targets**
-- [ ] v0.3.5 — Food alternatives and exchanges
+- [ ] **v0.3.5 — Food alternatives and exchanges**
 - [ ] v0.3.6 — Persistent client records
 - [ ] v0.3.7 — Shared calculation services
 - [ ] v0.4.0 — Desktop application with an initial graphical interface

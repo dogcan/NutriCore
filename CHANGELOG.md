@@ -2,6 +2,11 @@
 
 Yerel Git etiketlerinden derlenen özet. İlk dönemler sürüm aralıklarıyla gösterilmiştir.
 
+## v0.3.4 · 15 Aralık 2026 · Hedef karşılaştırması
+
+- [Menü 35](docs/targets.md) günlük planı onaylanmış vaka hedefleriyle veya manuel değer ve aralıklarla karşılaştırır.
+- Eksik öğünleri gösterir. Eksik toplamdan kesin fark veya hedef yüzdesi üretmez.
+
 ## v0.3.3 · 15 Aralık 2026 · Günlük beslenme planı
 
 - [Menü 34](docs/daily.md) ile tek günlük plan, öğün düzenleme, kopyalama, sıralama ve besin taşıma eklendi.
