@@ -29,10 +29,13 @@ def dispatch(payload):
         from app.clinical.insulin_exercise import METHODS, TYPES, WARNING, CONFIRM
         return {"scope": SCOPE, "matched": MATCHED, "fields": FIELDS, "methods": METHODS,
                 "kinds": TYPES, "warning": WARNING, "confirm": CONFIRM}
+    if action == "sports_options":
+        from app.services.sports_view import options
+        return options()
     if action == "review_options":
         from app.services.profile_view import options
         return options()
-    if action in ("search", "plan", "kidney", "diabetes", "review"):
+    if action in ("search", "plan", "kidney", "diabetes", "review", "sports"):
         from app.services.desktop_plan import plan_request
         return plan_request(payload)
     if action == "list":

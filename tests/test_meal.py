@@ -342,3 +342,13 @@ def test_desktop_review(ready):
         assert report["tables"][1]["rows"][0][2] == "Ara"
         if key == "ht":
             assert report["tables"][0]["rows"][1][1] == "401,5"
+
+
+def test_desktop_sports(ready):
+    from app.services.desktop import respond
+    meal = {"name":"Ara", "at":"08:00", "lines":[{"fdc":"171688", "grams":"150"}]}
+    data = dict(profile="moderate", age=30, kg="70", start="09:00", end="10:00",
+                scope=True, matched=True, eligible=True)
+    report = respond({"action":"sports","meals":[meal],"scenario":data})
+    assert report["tables"][0]["rows"][0][1:5] == ["—", "—", "350–490", "Veri eksik"]
+    assert report["tables"][1]["rows"][0][2:6] == ["60 dk önce","20,715","—","0,39"]

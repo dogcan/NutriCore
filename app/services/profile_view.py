@@ -41,12 +41,18 @@ def result(entries, day, data):
             "sources":[LINKS[source] for source in sources]}
 
 
-def menu(ask, plan):
+def menu(ask, plan, *, sport=False):
     day = analyze_day(plan)
-    print("40 Klinik plan karşılaştırması • Aktif vakadan bağımsız")
+    if sport:
+        from app.services import sports_view
+        config, calculate = sports_view.options(), sports_view.result
+        print("42 Sporcu beslenmesi • Aktif vakadan bağımsız")
+    else:
+        config, calculate = options(), result
+        print("40 Klinik plan karşılaştırması • Aktif vakadan bağımsız")
     for entry in plan:
         print(entry.at, entry.name, "•", ", ".join(line.item.label for line in entry.lines))
-    items = list(options()["profiles"].items())
+    items = list(config["profiles"].items())
     for i, (_, profile) in enumerate(items, 1):
         print(i, profile["title"])
     index = int(ask("Profil numarası"))
@@ -54,14 +60,14 @@ def menu(ask, plan):
         raise ValueError("Listeden profil seç.")
     key, profile = items[index - 1]
     data = {"profile":key, "age":ask("Yaş")}
-    for flag, label in (("scope",clinical.SCOPE), ("eligible",profile["eligible"]), ("matched",clinical.MATCH)):
+    for flag, label in (("scope",config["scope"]), ("eligible",profile["eligible"]), ("matched",config["matched"])):
         if ask(label + " e/h", "h").lower() != "e":
             print("Kapsam doğrulanmadı.")
             return
         data[flag] = True
     for field, label in profile["fields"].items():
         data[field] = ask(label)
-    report = result(plan, day, data)
+    report = calculate(plan, day, data)
     print(report["title"])
     for table in report["tables"]:
         print(table["caption"])

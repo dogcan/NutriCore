@@ -69,9 +69,9 @@ summary { cursor:pointer; font-weight:600 }
 .over { background:var(--hover) }
 .handle:active { cursor:grabbing }
 
-:is(.kidney,.diabetes,.review) input[type=checkbox] { flex:none; width:18px; height:18px; margin:0; accent-color:var(--accent) }
-:is(.kidney,.diabetes,.review) th,:is(.kidney,.diabetes,.review) td { padding:10px 6px; border-bottom:1px solid var(--border) }
-:is(.kidney,.diabetes,.review) th:first-child { width:34% }
+:is(.kidney,.diabetes,.review,.sports) input[type=checkbox] { flex:none; width:18px; height:18px; margin:0; accent-color:var(--accent) }
+:is(.kidney,.diabetes,.review,.sports) th,:is(.kidney,.diabetes,.review,.sports) td { padding:10px 6px; border-bottom:1px solid var(--border) }
+:is(.kidney,.diabetes,.review,.sports) th:first-child { width:34% }
 
 .diabetes th:first-child { width:25% }
 .diabetes table { width:100%; text-align:left; font-size:14px; margin:14px 0 }
@@ -81,3 +81,7 @@ summary { cursor:pointer; font-weight:600 }
 .labs section { overflow-wrap:anywhere }
 .labs td,.labs th { padding:10px 6px; border-bottom:1px solid var(--border) }
 .labs summary { cursor:pointer; font-weight:600 }
+
+.sports table { min-width:620px }
+.sports [aria-live] { overflow-x:auto }
+.sports th:first-child { width:16% }

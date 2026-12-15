@@ -2,6 +2,10 @@
 
 Yerel Git etiketlerinden derlenen özet. İlk dönemler sürüm aralıklarıyla gösterilmiştir.
 
+## v0.8.0 · 15 Aralık 2026 · Gelişmiş sporcu beslenmesi
+
+Menü 42 ve masaüstü editöründe dört antrenman yükü, ağırlığa göre günlük referanslar, kişisel hedef farkları, zamanlama, lösin ve BCAA tablosu eklendi. app/clinical/sports.py tam kapsamlı değerleri kullanır. Kullanılabilir KH eksikse toplam KH üzerinden hedef yorumu yapılmaz. Tek günlük oturum hesabı SQLite şemasını değiştirmez.
+
 ## v0.7.0 · 15 Aralık 2026 · Biyokimyasal değerlendirme
 
 Menü 41 ve masaüstü Laboratuvar bölümünde raporun kendi sayısal sınırları ve isteğe bağlı iki tarih arasındaki fark değerlendirilir. Ortak Python modülü app/clinical/laboratory.py Decimal ile karşılaştırır. Aktif vakaya veya SQLite’a veri yazılmaz. Klinik eşik, tanı ve birim dönüşümü yoktur.

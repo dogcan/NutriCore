@@ -59,6 +59,9 @@ test('build, adjust, drag and clear a plan', async ({page}) => {
         if (payload.action === 'kidney') return payload.scenario.matched
           ? {profile:'G4 değerlendirmesi',rows:[],sources:[],note:'Kurgusal örnek'}
           : {error:'Kapsam eksik'}
+        if (payload.action === 'sports_options') return {scope:'Kapsam',matched:'Tam gün',
+          profiles:{high:{title:'Yüksek',eligible:'Uygun',fields:{kg:'Ölçülen kg',start:'Başlangıç'}}}}
+        if (payload.action === 'sports') return {title:'Sporcu '+payload.scenario.kg,tables:[],notes:[],sources:[]}
         if (payload.action === 'review_options') return {scope:'Uygun örnek', matched:'Eşleşen gün',
           profiles:{ht:{title:'Hipertansiyon',eligible:'Sodyum kapsamı',fields:{salt:'Ek tuz'}}}}
         if (payload.action === 'review') return payload.scenario.matched ? {
@@ -139,8 +142,16 @@ test('build, adjust, drag and clear a plan', async ({page}) => {
   await page.getByLabel('Plan eşleşiyor').check()
   await page.getByText('KBH karşılaştırması yap').click()
   await expect(page.getByText('G4 değerlendirmesi')).toBeVisible()
+  const sport=page.locator('.sports')
+  await sport.locator('summary').click()
+  await sport.locator('select').selectOption('high')
+  await sport.locator('[name=kg]').fill('70')
+  await sport.locator('button').click()
+  await expect(sport).toContainText('Sporcu 70')
   await dm.getByLabel('KH tahmini (g)').fill('10')
   await page.getByLabel('Net gram').fill('0')
+  await expect(sport).not.toContainText('Sporcu 70')
+  await expect(sport.locator('[name=kg]')).toHaveValue('')
   await expect(review.locator('table')).toHaveCount(0)
   await expect(review.getByLabel('Ek tuz')).toHaveValue('')
   await expect(dm.getByLabel('KH tahmini (g)')).toHaveValue('')

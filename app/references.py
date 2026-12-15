@@ -135,6 +135,8 @@ WHO = "https://www.who.int/news-room/fact-sheets/detail/sodium-reduction"
 
 # Each supplemental URL has a stable key. Only SOURCES entries have review metadata.
 LINKS = {
+    "sport_cho": "https://academic.oup.com/nutritionreviews/article/76/4/243/4851715",
+    "sport_protein": "https://pubmed.ncbi.nlm.nih.gov/28642676/",
     "lab_report": "https://medlineplus.gov/lab-tests/how-to-understand-your-lab-results/",
     "aha_sfa": "https://www.heart.org/en/healthy-living/healthy-eating/eat-smart/fats/saturated-fats",
     "fat_energy": "https://www.nal.usda.gov/programs/fnic",

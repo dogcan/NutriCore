@@ -9,7 +9,8 @@ type Report = {
   tables:{caption:string,headers:string[],rows:string[][]}[]
 }
 
-export function PlanReview({meals,ready}:{meals:Meal[], ready:boolean}) {
+export function PlanReview({meals,ready,sport=false}:{meals:Meal[], ready:boolean,sport?:boolean}) {
+  const action = sport ? 'sports' : 'review'
   const [options,setOptions] = useState<Options>()
   const [profile,setProfile] = useState('')
   const [report,setReport] = useState<Report>()
@@ -36,7 +37,7 @@ export function PlanReview({meals,ready}:{meals:Meal[], ready:boolean}) {
     const id = serial.current
     setBusy(true)
     try {
-      const response = await request<Report>('review',{scenario,meals:meals.filter(m=>m.lines.length)})
+      const response = await request<Report>(action,{scenario,meals:meals.filter(m=>m.lines.length)})
       if (serial.current===id) setReport(response)
     } catch (e) {
       if (serial.current===id) setError(message(e))
@@ -45,14 +46,14 @@ export function PlanReview({meals,ready}:{meals:Meal[], ready:boolean}) {
     }
   }
 
-  return <section className="review mb-5"><details onToggle={e=>{
-    if (e.currentTarget.open && !options) request<Options>('review_options')
+  return <section className={sport?'sports mb-5':'review mb-5'}><details onToggle={e=>{
+    if (e.currentTarget.open && !options) request<Options>(action+'_options')
       .then(setOptions).catch(e=>setError(message(e)))
   }}>
-    <summary>Klinik plan · Hipertansiyon, kalp, karaciğer, bağırsak ve metabolizma</summary>
+    <summary>{sport?'Sporcu beslenmesi · Antrenman günü ve aminoasitler':'Klinik plan · Hipertansiyon, kalp, karaciğer, bağırsak ve metabolizma'}</summary>
     <p className="muted mt-3">Aktif vakadan bağımsız eğitim örneği. Her profili ayrı değerlendir. Plan değiştiğinde girdiler temizlenir.</p>
     {options && <form onSubmit={submit} onChange={reset}>
-      <label className="block my-3">Klinik profil
+      <label className="block my-3">{sport?'Antrenman yükü':'Klinik profil'}
         <select value={profile} onChange={e=>setProfile(e.target.value)}>
           <option value="">Profil seç</option>
           {Object.entries(options.profiles).map(([id,p])=><option key={id} value={id}>{p.title}</option>)}
@@ -62,7 +63,7 @@ export function PlanReview({meals,ready}:{meals:Meal[], ready:boolean}) {
         <div className="grid grid-cols-2 gap-3">
           <label>Yaş (20–120)<input name="age" inputMode="numeric"/></label>
           {Object.entries(selected.fields).map(([id,label])=>
-            <label key={id}>{label}<input name={id} inputMode="decimal" autoComplete="off"/></label>)}
+            <label key={id}>{label}<input name={id} type={['start','end'].includes(id)?'time':'text'} inputMode={['start','end'].includes(id)?undefined:'decimal'} autoComplete="off"/></label>)}
         </div>
         {Object.entries({scope:options.scope,eligible:selected.eligible,matched:options.matched}).map(([id,label])=>
           <label className="flex items-center gap-3 my-3" key={id}><input name={id} type="checkbox"/>{label}</label>)}

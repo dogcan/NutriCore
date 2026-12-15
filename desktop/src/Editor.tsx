@@ -150,6 +150,7 @@ export function Editor() {
     <Kidney meals={meals} ready={!!report}/>
     <Diabetes meals={meals} ready={!!report}/>
     <PlanReview meals={meals} ready={!!report}/>
+    <PlanReview sport meals={meals} ready={!!report}/>
     <div className="plan">
       <div className="grid gap-4 min-w-0">
         {meals.map((m,i) => {

@@ -78,3 +78,7 @@ Denetim kodun tablolara ve denklemlere aktarımını kapsar. Klinik geçerlilik,
 ## 0.7.0 · Biyokimyasal değerlendirme
 
 15 Aralık 2026 · [MedlinePlus referans aralıkları](https://medlineplus.gov/lab-tests/how-to-understand-your-lab-results/) ve [uygulama kapsamı](docs/laboratory.md). Sayısal eşikler kurgusal rapora aittir. Tek taraflı ve açık sınırlar yuvarlamasız karşılaştırılır. Farkın klinik önemi yorumlanmaz.
+
+## 0.8.0 · Gelişmiş sporcu beslenmesi
+
+15 Aralık 2026 · [Antrenman günü kaynakları ve kapsamı](docs/sports.md). Murray ve Rosenbloom 2018 Tablo 3, DOI 10.1093/nutrit/nuy001 ve ISSN 2017 görüş 2, PMID 28642676. Sağlıklı yetişkin örnekleriyle sınırlı. Karşılaştırma iki uç dahil ve yuvarlama öncesidir.

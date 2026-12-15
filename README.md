@@ -2,7 +2,7 @@
 
 ### Clinical Nutrition Decision Support & Diet Planning Engine
 
-![Version](https://img.shields.io/badge/version-0.7.0-red)
+![Version](https://img.shields.io/badge/version-0.8.0-red)
 ![Python](https://img.shields.io/badge/Python-3.13-yellow)
 ![Status](https://img.shields.io/badge/status-in_development-orange)
 
@@ -55,6 +55,10 @@ Use the desktop menu editor or console Menu 40 to review hypertension, cardiovas
 ## Laboratory assessment in v0.7.0
 
 [Console option 41 and the desktop laboratory workspace](docs/laboratory.md) compare fictional quantitative measurements with the reporting laboratory’s own one-sided or two-sided intervals. The optional difference uses a confirmed comparable earlier sample. Results stay in memory. The tool does not diagnose conditions, infer ranges or convert units.
+
+## Sports nutrition in v0.8.0
+
+[Training day analysis](docs/sports.md) is available in the editor and console option 42. Compare daily carbohydrate and protein references across four training loads, review personal targets, and inspect timing, leucine and BCAAs by meal. Missing available carbohydrate stays unknown even when total carbohydrate is present.
 
 ## Project Structure
 
@@ -233,11 +237,11 @@ Checked items represent implemented software features. Clinical validation is tr
 - [x] v0.5.0 — Visual diet and menu editor
 - [x] v0.6.0 — Disease-specific nutrition modules
 - [x] v0.7.0 — Biochemical assessment and laboratory result interpretation
+- [x] v0.8.0 — Advanced sports nutrition
 
 ### Planned releases
 
-- [ ] **v0.8.0 — Advanced sports nutrition**
-- [ ] v0.9.0 — Intelligent menu optimization
+- [ ] **v0.9.0 — Intelligent menu optimization**
 - [ ] v1.0.0 — Comprehensive stable release
 
 ### Additional goals from the original roadmap
