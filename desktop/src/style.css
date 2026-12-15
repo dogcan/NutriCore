@@ -68,3 +68,7 @@ summary { cursor:pointer; font-weight:600 }
 
 .over { background:var(--hover) }
 .handle:active { cursor:grabbing }
+
+.kidney input[type=checkbox] { flex:none; width:18px; height:18px; margin:0; accent-color:var(--accent) }
+.kidney th,.kidney td { padding:10px 6px; border-bottom:1px solid var(--border) }
+.kidney th:first-child { width:34% }

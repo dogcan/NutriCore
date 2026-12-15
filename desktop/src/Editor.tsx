@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { ArrowDown, ArrowUp, GripVertical, Plus, Search, Trash2, X } from 'lucide-react'
+import { Kidney } from './Kidney'
 import { message, request } from './api'
 
 type Food = {fdc?:string, recipe?:number, revision?:number, name:string, original?:string}
 type Row = Food & {id:number, grams:string}
-type Meal = {id:number, name:string, at:string, lines:Row[]}
+export type Meal = {id:number, name:string, at:string, lines:Row[]}
 type Nutrient = {code:string, name:string, unit:string, value:string|null, gaps:number[]}
 type Report = {nutrients:Nutrient[], meals:Nutrient[][], shares:string[]|null}
 
@@ -144,6 +145,7 @@ export function Editor() {
         </button>)}
       </div>}
     </section>
+    <Kidney meals={meals} ready={!!report}/>
     <div className="plan">
       <div className="grid gap-4 min-w-0">
         {meals.map((m,i) => {

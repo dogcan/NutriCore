@@ -91,3 +91,7 @@ React ve TypeScript → Tauri calculate → app/services/desktop.py → ortak se
 ## v0.5.0 görsel editör
 
 desktop/src/Editor.tsx oturum taslağını tutar. app/services/desktop_plan.py salt okunur katalogda tek okuma işlemiyle satırları kimlikten yeniden kurar. Tarif sürümü doğrulanır. PlanReport dolu öğünleri sırasıyla hesaplar. Görünüm yalnız güncel isteğin sonucunu kullanır. Veritabanı şeması aynı kalır.
+
+## v0.6.0 geliştirme · KBH
+
+Menü 38 ve masaüstü editörü app/services/kidney_view.py üzerinden app/clinical/kidney.py kurallarını kullanır. Günlük besin değerleri yeniden hesaplanır. Masaüstünden gelen toplamlar kullanılmaz. Bağımsız eğitim örneği, aktif vaka ve veritabanı şemasından ayrıdır. Plan değişimi eşleştirme onayını ve önceki sonucu geçersiz kılar.

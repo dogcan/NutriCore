@@ -52,10 +52,13 @@ def nutrient_row(n):
     return {"code": n.code, "name": n.name, "unit": n.unit, "value": amount, "gaps": v.gaps}
 
 
-def report(db, meals):
+def report(db, meals, scenario=None):
     entries = tuple(Entry(m["name"], m["at"], tuple(line(db, row) for row in m["lines"]))
                     for m in meals)
     day = PlanReport(entries).day
+    if scenario is not None:
+        from app.services.kidney_view import kidney_result
+        return kidney_result(day, scenario)
     return {"nutrients": [nutrient_row(n) for n in day.nutrients],
             "meals": [[nutrient_row(n) for n in meal.nutrients] for meal in day.meals],
             "shares": None if day.energy_shares is None else [str(x) for x in day.energy_shares]}
@@ -67,6 +70,10 @@ def plan_request(payload):
             db.execute("BEGIN")
             if payload["action"] == "search":
                 return search(db, payload["term"].strip())
+            if payload["action"] == "kidney":
+                if not isinstance(payload.get("scenario"), dict):
+                    raise ValueError("KBH örneği için bilgi gir.")
+                return report(db, payload["meals"], payload["scenario"])
             return report(db, payload["meals"])
     except ValueError as exc:
         return {"error": str(exc)}

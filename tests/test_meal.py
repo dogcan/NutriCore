@@ -304,3 +304,17 @@ def test_desktop_missing_nutrients():
         result = nutrient_row(item(*amounts).nutrients[0])
         assert (D(result["value"]) if result["value"] is not None else None) == value
         assert bool(result["gaps"]) == (None in amounts)
+
+
+def test_desktop_kidney(ready):
+    from app.services.desktop import respond
+    scenario = dict(stage="G4", kind="reference", age=50, kg="70", weight=True,
+                    stable=True, scope=True, matched=True, sodium_ok=True)
+    meal = {"name": "Ara", "at": "", "lines": [{"fdc": "171688", "grams": "150"}]}
+    request = {"action": "kidney", "meals": [meal], "scenario": scenario}
+    rows = respond(request)["rows"]
+    assert rows[0]["amount"] == "78"
+    assert rows[1]["reference"] == "56"
+    assert rows[2]["reference"] == "< 2000"
+    scenario["stable"] = False
+    assert "error" in respond(request)

@@ -41,6 +41,12 @@ test('build, adjust, drag and clear a plan', async ({page}) => {
   await page.addInitScript(() => {
     Object.assign(window, {__TAURI_INTERNALS__: {
       invoke: async (_:string, {payload}:any) => {
+        if (payload.action === 'kidney_options') return {
+          profiles:{G4:'G4'},weights:{dry:'Kuru'},checks:{matched:'Plan eşleşiyor'}
+        }
+        if (payload.action === 'kidney') return payload.scenario.matched
+          ? {profile:'G4 değerlendirmesi',rows:[],sources:[],note:'Kurgusal örnek'}
+          : {error:'Kapsam eksik'}
         if (payload.action === 'search') return [{fdc:'171688',name:'Elma',original:'Apples, raw'}]
         if (payload.action === 'plan') {
           const grams = Number(payload.meals[0].lines[0].grams)
@@ -65,7 +71,16 @@ test('build, adjust, drag and clear a plan', async ({page}) => {
   await page.screenshot({path:'test-results/editor.png',fullPage:true})
   await page.setViewportSize({width:900,height:680})
   await expect.poll(() => page.evaluate(() => document.body.scrollWidth)).toBe(900)
+  await page.getByText(/Kronik böbrek/).click()
+  await page.getByLabel('Evre ve diyaliz').selectOption('G4')
+  await page.getByText('KBH karşılaştırması yap').click()
+  await expect(page.getByRole('alert')).toContainText('Kapsam eksik')
+  await page.getByLabel('Plan eşleşiyor').check()
+  await page.getByText('KBH karşılaştırması yap').click()
+  await expect(page.getByText('G4 değerlendirmesi')).toBeVisible()
   await page.getByLabel('Net gram').fill('0')
+  await expect(page.getByText('G4 değerlendirmesi')).toHaveCount(0)
+  await expect(page.getByLabel('Plan eşleşiyor')).not.toBeChecked()
   await expect(page.getByRole('alert')).toContainText('Pozitif gram')
   await expect(page.locator('.totals')).not.toContainText('78 kcal')
   await page.getByLabel('Satırı kaldır').click()

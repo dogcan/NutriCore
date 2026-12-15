@@ -15,7 +15,10 @@ def dispatch(payload):
     if not isinstance(payload, dict):
         raise ValueError
     action = payload.get("action")
-    if action in ("search", "plan"):
+    if action == "kidney_options":
+        from app.clinical.kidney import PROFILES, CHECKS, WEIGHTS
+        return {"profiles": PROFILES, "checks": CHECKS, "weights": WEIGHTS}
+    if action in ("search", "plan", "kidney"):
         from app.services.desktop_plan import plan_request
         return plan_request(payload)
     if action == "list":

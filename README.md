@@ -2,7 +2,7 @@
 
 ### Clinical Nutrition Decision Support & Diet Planning Engine
 
-![Version](https://img.shields.io/badge/version-0.5.0-red)
+![Version](https://img.shields.io/badge/version-0.6.0--dev.1-red)
 ![Python](https://img.shields.io/badge/Python-3.13-yellow)
 ![Status](https://img.shields.io/badge/status-in_development-orange)
 
@@ -58,6 +58,10 @@ The command-line interface and linked project guides are in Turkish.
 - app/database — Database components
 - app/utils — Shared utilities
 - tests — Automated tests
+
+## Clinical modules in development
+
+The first v0.6.0 preview compares a fictional adult chronic kidney disease scenario with a daily plan. Use the desktop menu editor or console Menu 38. The scenario is separate from the active case. Enter a verified stage and calculation weight, then confirm the scope. The comparison shows guideline references and optional user targets separately. See the [CKD guide in Turkish](docs/kidney.md).
 
 ## Visual meal planning in v0.5.0
 
@@ -165,6 +169,7 @@ You can build a meal without opening a case. **The meal draft stays active when 
 | 35 | Daily plan comparison against individual targets or manual ranges |
 | 36 | Food alternatives and exchanges |
 | 37 | Save, open, back up, recover and delete fictional cases |
+| 38 | Adult CKD scenarios and daily plan comparisons |
 
 NutriCore covers selected components of GLIM and EWGSOP2. It compares unintentional weight loss against GLIM criteria and grip strength and appendicular skeletal muscle mass index against EWGSOP2 thresholds. These comparisons do not constitute a full assessment.
 
@@ -176,7 +181,7 @@ NutriCore covers selected components of GLIM and EWGSOP2. It compares unintentio
 
 ## Testing
 
-All 950 automated tests passed for v0.5.0. The [isolated PowerShell test command](AGENTS.md#güvenli-test) uses temporary databases. Software testing and clinical validation are separate processes.
+The v0.6.0 development build includes automated checks for scenario eligibility, missing nutrients and comparison boundaries. The [isolated PowerShell test command](AGENTS.md#güvenli-test) uses temporary databases. Software testing and clinical validation are separate processes.
 
 ## Development Roadmap
 

@@ -2,6 +2,10 @@
 
 Yerel Git etiketlerinden derlenen özet. İlk dönemler sürüm aralıklarıyla gösterilmiştir.
 
+## v0.6.0-dev.1 · 15 Aralık 2026 · Klinik modüller
+
+- [KBH eğitim karşılaştırması](docs/kidney.md) masaüstü editöründe ve Menü 38’de kullanılabilir. Evre, hesap ağırlığı ve klinik kapsam ayrıca doğrulanır. Bu önizleme v0.6.0 kapsamının ilk bölümüdür.
+
 ## v0.5.0 · 15 Aralık 2026 · Görsel diyet ve menü editörü
 
 [Menü editörü](docs/editor.md) öğün düzenleme, sürükle bırak, yerel besin ve tarif arama, canlı günlük toplamlar ve eksik veri görünümü sunar.

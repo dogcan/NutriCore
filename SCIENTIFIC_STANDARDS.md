@@ -47,3 +47,7 @@ Denetim kodun tablolara ve denklemlere aktarımını kapsar. Klinik geçerlilik,
 
 - Yaşın tam yıl olarak girildiği projede 30 ve 60 yaş bir sonraki dilime alınır. 1985 tablosundaki >60 gösterimi ile bu uygulama seçimi farklıdır. Bu sürüm yaş sınırlarını değiştirmedi.
 - [Bakanlık rehberinin](https://hsgm.saglik.gov.tr/depo/Yayinlarimiz/Rehberler/Toplu_Beslenme_Sistemleri_Rehberi.pdf) erişilebilen metni 174. sayfada bitti. Ek 6 sayfa 365, 384, 386 ve 387’deki on kartın net miktarları bu denetimde bağımsız doğrulanamadı. Üretim öncesi özgün tabloyla karşılaştırılmalı.
+
+## KBH modülü · 15 Aralık 2026
+
+[Kaynak ve kapsam tablosu](docs/kidney.md) enerji, protein ve sodyum karşılaştırmalarını belgeler. Hesap ağırlığı elle doğrulanır. KDOQI düzeltme kaydı incelendi, tam metni bağımsız doğrulanamadı. Tablo 5 ile ağırlık türetilmez. Klinik doğrulama yapılmadı.

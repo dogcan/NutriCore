@@ -1731,7 +1731,7 @@ dependencies = [
 
 [[package]]
 name = "nutricore"
-version = "0.5.0"
+version = "0.6.0-dev.1"
 dependencies = [
  "serde_json",
  "tauri",

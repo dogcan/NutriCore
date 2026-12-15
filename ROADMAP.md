@@ -12,11 +12,21 @@ Geliştirici Mehmet Doğcan Gündeş. Amaç bilimsel kaynakları izlenebilen, ki
 | v0.3.7 | [Ortak hesaplama servisleri](docs/calculations.md) · tamamlandı |
 | v0.4.0 | [İlk grafik kullanıcı arayüzü](docs/desktop.md) · tamamlandı |
 | v0.5.0 | [Görsel diyet ve menü editörü](docs/editor.md) · tamamlandı |
-| v0.6.0 | Hastalıklara özgü klinik modüller |
+| v0.6.0 | Hastalıklara özgü klinik modüller · [KBH](docs/kidney.md) geliştirme aşamasında |
 | v0.7.0 | Biyokimyasal değerlendirme |
 | v0.8.0 | Gelişmiş sporcu beslenmesi |
 | v0.9.0 | Akıllı menü optimizasyonu |
 | v1.0.0 | Kapsamlı kararlı sürüm |
+
+## v0.6.0 klinik modül sırası
+
+1. Kronik böbrek hastalığı
+2. Diabetes mellitus
+3. Hipertansiyon
+4. Kardiyovasküler hastalıklar
+5. Karaciğer hastalıkları
+6. Gastrointestinal hastalıklar
+7. Obezite ve metabolik sendrom
 
 ## Önerilen öncelikler
 
