@@ -19,6 +19,7 @@ class Item:
     basis_g: D
     nutrients: tuple[Nutrient, ...]
     servings: int = 1
+    fdc: str | None = None
 
     @property
     def serving_grams(self):

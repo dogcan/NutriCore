@@ -15,7 +15,7 @@ def food_item(db, fdc):
         ORDER BY n.rowid""", (fid,))
     nutrients = tuple(Nutrient(code, label, unit, total([None if x is None else D(str(x))]))
                       for code, label, unit, x in rows)
-    return Item(f"{name} • FDC {fdc}", D(100), nutrients)
+    return Item(f"{name} • FDC {fdc}", D(100), nutrients, fdc=str(fdc))
 
 
 def cooked_item(recipe, rows, source):

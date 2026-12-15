@@ -208,3 +208,65 @@ def test_case_daily_comparison(ready, monkeypatch, capsys):
     report = capsys.readouterr().out.split("35 Günlük hedef karşılaştırması")[-1]
     assert "1969.65" in report and "77.5000" in report and "-1892.15" in report
     assert "altında" in report
+
+
+@pytest.mark.parametrize("values", [(None,), (0,), (2, None)])
+def test_exchange_rejects_missing_partial_or_zero(values):
+    from app.engine.exchange import propose
+    with pytest.raises(ValueError):
+        propose(Line(item(4), D(50)), item(*values), "protein")
+    with pytest.raises(ValueError):
+        propose(Line(item(*values), D(50)), item(4), "protein")
+
+
+def test_exchange_servings_and_units():
+    from dataclasses import replace
+    from app.engine.exchange import propose
+    line = Line(replace(item(10), servings=4), D(2), "porsiyon")
+    assert propose(line, item(3), "protein").grams == D("166.67")
+    with pytest.raises(ValueError):
+        propose(line, item(3, unit="mg"), "protein")
+    with pytest.raises(ValueError):
+        propose(line, item(3))
+
+
+def test_exchange_catalog(ready):
+    from app.engine.exchange import PORTIONS, alternatives, propose
+    with read_catalog() as db:
+        foods = {key: food_item(db, key) for key in PORTIONS}
+    for key, source in foods.items():
+        assert alternatives(source)
+        for target in alternatives(source):
+            line = Line(source, D(PORTIONS[key][1]))
+            assert propose(line, foods[target]).grams == PORTIONS[target][1]
+    for key in ("171688", "171413"):
+        with pytest.raises(ValueError):
+            propose(Line(foods["171688"], D(100)), foods[key])
+
+
+@pytest.mark.parametrize("confirm", ["e", "h"])
+def test_exchange_confirmation(ready, capsys, confirm):
+    from app.engine.daily import Entry
+    from app.services.exchange_view import exchange_menu
+    with read_catalog() as db:
+        apple = Line(food_item(db, "171688"), D(150))
+    entry = Entry("Ara", "15:00", (apple,))
+    plan = [entry, entry]
+    exchange_menu(answers("1", "1", "2", "1", "h", confirm), plan)
+    assert "Gün toplamı" in capsys.readouterr().out
+    assert plan[1] is entry
+    if confirm == "e":
+        assert plan[0].lines[0].item.fdc == "169118"
+        assert plan[0].lines[0].grams == D(180)
+    else:
+        assert plan[0] is entry
+
+
+def test_exchange_nutrient_menu(ready, capsys):
+    from app.engine.daily import Entry
+    from app.services.exchange_view import exchange_menu
+    plan = [Entry("Ara", "", (Line(item(5), D(100)),))]
+    exchange_menu(answers("1", "1", "1", "1", "171534", "e", "e"), plan)
+    assert plan[0].lines[0].item.fdc == "171534"
+    assert abs(amounts(*plan[0].lines)["protein"].amount - 5) < D("0.002")
+    assert "→" in capsys.readouterr().out

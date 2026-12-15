@@ -9,7 +9,7 @@ from app.database.turkish import install, find, records_for_search
 from app.database.usda import search
 
 
-def ingredient(db,ask,records=None):
+def select_fdc(db,ask,records=None):
     term=ask("FDC kimliği, Türkçe veya İngilizce ad")
     if not term:
         raise ValueError("Malzeme gir.")
@@ -25,6 +25,11 @@ def ingredient(db,ask,records=None):
         term=ask("Listeden FDC kimliği")
         if term not in dict(choices):
             raise ValueError("Listeden seçim yap.")
+    return term
+
+
+def ingredient(db,ask,records=None):
+    term=select_fdc(db,ask,records)
     fid,name=food(db,term)
     print(name)
     opts=measures(db,fid)

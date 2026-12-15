@@ -2,7 +2,7 @@
 
 ### Clinical Nutrition Decision Support & Diet Planning Engine
 
-![Version](https://img.shields.io/badge/version-0.3.4-red)
+![Version](https://img.shields.io/badge/version-0.3.5-red)
 ![Python](https://img.shields.io/badge/Python-3.13-yellow)
 ![Status](https://img.shields.io/badge/status-in_development-orange)
 
@@ -55,6 +55,10 @@ The command-line interface and linked project guides are in Turkish.
 - app/database — Database components
 - app/utils — Shared utilities
 - tests — Automated tests
+
+## Food alternatives and exchanges in v0.3.5
+
+Use **36** to replace a daily plan line. Match energy or one nutrient, or choose a food from the same exchange group. Review the daily totals before confirming. The six groups contain 24 example USDA matches. Check preparation and allergens separately. See the [exchange guide in Turkish](docs/exchanges.md).
 
 ## Target comparison in v0.3.4
 
@@ -125,6 +129,7 @@ You can build a meal without opening a case. **The meal draft stays active when 
 | 33 | Single-meal analysis, quantity adjustments, and nutrient data coverage |
 | 34 | Daily meal planning, nutrient totals, and energy distribution |
 | 35 | Daily plan comparison against individual targets or manual ranges |
+| 36 | Food alternatives and exchanges |
 
 NutriCore covers selected components of GLIM and EWGSOP2. It compares unintentional weight loss against GLIM criteria and grip strength and appendicular skeletal muscle mass index against EWGSOP2 thresholds. These comparisons do not constitute a full assessment.
 
@@ -136,7 +141,7 @@ NutriCore covers selected components of GLIM and EWGSOP2. It compares unintentio
 
 ## Testing
 
-All 912 automated tests passed for v0.3.4. The [isolated PowerShell test command](AGENTS.md#güvenli-test) uses temporary databases. Software testing and clinical validation are separate processes.
+All 920 automated tests passed for v0.3.5. The [isolated PowerShell test command](AGENTS.md#güvenli-test) uses temporary databases. Software testing and clinical validation are separate processes.
 
 ## Development Roadmap
 
@@ -165,11 +170,11 @@ Checked items represent implemented software features. Clinical validation is tr
 - [x] v0.3.2 — Single-meal analysis
 - [x] v0.3.3 — Daily meal planning
 - [x] v0.3.4 — Compare nutrient intake with individual targets
+- [x] v0.3.5 — Food alternatives and exchanges
 
 ### Planned releases
 
-- [ ] **v0.3.5 — Food alternatives and exchanges**
-- [ ] v0.3.6 — Persistent client records
+- [ ] **v0.3.6 — Persistent client records**
 - [ ] v0.3.7 — Shared calculation services
 - [ ] v0.4.0 — Desktop application with an initial graphical interface
 - [ ] v0.5.0 — Visual diet and menu editor

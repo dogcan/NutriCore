@@ -1,6 +1,6 @@
 # NutriCore mimarisi ve devralma raporu
 
-15 Aralık 2026 · v0.3.4 · Hedef karşılaştırması · Windows · Python 3.13.16 · Pydantic 2.14.4 · pytest 9.2.0
+15 Aralık 2026 · v0.3.5 · Besin değişimi · Windows · Python 3.13.16 · Pydantic 2.14.4 · pytest 9.2.0
 
 Yerel main, origin/main izleme kaydı ve v0.3.1 etiketi inceleme başında aynı commit üzerindeydi. Çalışma ağacı temizdi. Uzak sunucu yeniden sorgulanmadı. README sürüm rozeti inceleme sonrasında güncellendi.
 
@@ -67,3 +67,7 @@ Menü 34, app/services/daily_view.py üzerinden app/engine/daily.py içindeki g�
 ## v0.3.4 hedef karşılaştırması
 
 Menü 35 günlük planı yeniden hesaplar. app/clinical/targets.py aktif vaka tercihlerini doğrular. app/engine/targets.py aynı birimdeki değerleri karşılaştırır. Manuel hedefler yalnız o raporda kullanılır. [Kullanım kılavuzu](docs/targets.md)
+
+## v0.3.5 besin değişimi
+
+Menü 36, app/engine/exchange.py ile yeni satırı hesaplar. app/services/exchange_view.py günlük planın kopyasını karşılaştırır ve onayla oturuma uygular. [Kılavuz](docs/exchanges.md)
