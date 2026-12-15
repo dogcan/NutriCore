@@ -61,3 +61,12 @@ Denetim kodun tablolara ve denklemlere aktarımını kapsar. Klinik geçerlilik,
 [CDC Carb Counting](https://www.cdc.gov/diabetes/healthy-eating/carb-counting-manage-blood-sugar.html) öğün planlamasında yaklaşık 15 g KH/değişim kullanır. [ADA etiket okuma rehberi](https://diabetes.org/food-nutrition/reading-food-labels/making-sense-food-labels) toplam KH alanını açıklar. USDA toplam KH değerinden lif tekrar çıkarılmaz. Planlanan gram / 15 ile bulunan sonuç eğitim amaçlıdır. Yetişkin diyabet modülünün kapsam ve dışlamaları geçerlidir.
 
 [UCSF Diabetes Teaching Center](https://diabetesteachingcenter.ucsf.edu/content/programming-your-pump) İ/K ve İDF alanlarının birimleri, [CDC glukoz izlemi](https://www.cdc.gov/diabetes/diabetes-testing/monitoring-blood-sugar.html) öğün çevresindeki ölçüm bağlamı için kullanıldı. İnsülin doz algoritması, glukoz hedefi ve tedavi yorumu eklenmedi. Klinik doğrulama yapılmadı.
+
+### İnsülin ünitesi alıştırması
+
+15 Aralık 2026 tarihinde [UCSF Diabetes Teaching Center, Calculating Insulin Dose](https://diabetesteachingcenter.ucsf.edu/about-diabetes/type-2-diabetes/use-insulin-type-2-diabetes/calculating-insulin-dose) içindeki karbonhidrat bileşeni ve 500 kuralı bölümleri kontrol edildi. [ADA/EASD 2026 yetişkin Tip 1 uzlaşı raporu](https://doi.org/10.2337/dci26-0122) pompa ve otomatik insülin iletimi ayrımı için incelendi. Bu bölümleri değiştiren düzeltme saptanmadı. 500 kuralı eğitim amaçlı yaklaşık tahmindir. Kişisel tedaviye uygunluğu doğrulanmadı.
+
+- Yalnız diyabet modülündeki kurgusal yetişkin örneklerinde uygulanır. [Kapsam dışı yöntemler ve koşullar](docs/diabetes.md#insülin-ünitesi-alıştırması) eğitim yazılımının tasarım sınırlarıdır.
+- Yaklaşık İ/K (g/ünite) = 500 / bildirilen 24 saatlik toplam ünite. Bu değer öğün hesabına aktarılmaz.
+- Teorik öğün KH bileşeni (ünite) = planlanan toplam KH (g) / o öğün için elle girilen doğrulanmış İ/K (g/ünite). Tüm girdiler pozitif ve KH tam olmalı. Cihaz doz adımı uygulanmaz. Üç ondalık yalnız ekran gösterimidir.
+- Hesaplanabilen bileşenler toplamı bildirilen günlük toplama eşit veya daha büyükse sonuç gizlenir. Bu bir örnek tutarlılığı kontrolüdür. Altında kalan sonuçlar güvenli kabul edilemez. Aktif insülin, glukoz eğilimi, düzeltme ve bazal gereksinim modellenmez.

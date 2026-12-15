@@ -41,9 +41,14 @@ test('build, adjust, drag and clear a plan', async ({page}) => {
   await page.addInitScript(() => {
     Object.assign(window, {__TAURI_INTERNALS__: {
       invoke: async (_:string, {payload}:any) => {
-        if (payload.action === 'diabetes_options') return {scope:'Tip doğrulandı',matched:'Diyabet planı',fields:{estimate:'KH tahmini (g)'}}
+        if (payload.action === 'diabetes_options') return {scope:'Tip doğrulandı',matched:'Diyabet planı',fields:{estimate:'KH tahmini (g)',ratio:'Öğün İ/K'},
+          methods:{pump:'Manuel pompa'},kinds:{rapid:'Hızlı etkili'},confirm:'Kurgusal örneği doğruladım',warning:'Eğitim'}
         if (payload.action === 'diabetes') return {
-          counting:{daily:'Günlük KH değişimi • 1,38',explanation:'',sources:[],
+          counting:{daily:'Günlük KH değişimi • 1,38',
+            exercise:payload.scenario.insulin?.confirmed ? {
+              summary:[payload.scenario.insulin.method,payload.scenario.insulin.kind,payload.scenario.insulin.total,
+                payload.scenario.observations[0].ratio].join(' / '),warning:'Eğitim',rows:[],sources:[]
+            } : null,explanation:'',sources:[],
             tables:payload.scenario.observations ? [{title:'İleri sayım',headers:['Tahmin'],rows:[[payload.scenario.observations[0].estimate]]}] : []},
           title:payload.scenario.profile,headers:['KH'],rows:[[payload.scenario.goals?.[0] ?? payload.scenario.carbs]],
           totals:[],fiber:'Lif',source:'ADA',url:'',note:''
@@ -92,7 +97,19 @@ test('build, adjust, drag and clear a plan', async ({page}) => {
   await dm.getByLabel('KH tahmini (g)').fill('47')
   await dm.getByRole('button').click()
   await expect(dm.getByRole('cell',{name:'47'})).toBeVisible()
+  await dm.getByLabel('İnsülin ünitesi alıştırması').check()
+  await dm.getByLabel('Uygulama yöntemi').selectOption('pump')
+  await dm.getByLabel('İnsülin türü').selectOption('rapid')
+  await dm.getByLabel('Günlük toplam (ünite/24 saat)').fill('40')
+  await dm.getByLabel('Öğün İ/K').fill('10')
+  await dm.getByLabel('Kurgusal örneği doğruladım').check()
+  await dm.getByRole('button').click()
+  await expect(dm.getByText('pump / rapid / 40 / 10')).toBeVisible()
+  await dm.getByLabel('Öğün İ/K').fill('12')
+  await expect(dm.getByLabel('Kurgusal örneği doğruladım')).not.toBeChecked()
+  await expect(dm.getByText('pump / rapid / 40 / 10')).toHaveCount(0)
   await dm.getByLabel('Diyabet tipi').selectOption('T2')
+  await expect(dm.getByLabel('İnsülin ünitesi alıştırması')).not.toBeChecked()
   await expect(dm.getByLabel('KH tahmini (g)')).toHaveValue('')
   await expect(dm.getByRole('table')).toHaveCount(0)
   await expect(dm.getByLabel('Diyabet planı')).not.toBeChecked()

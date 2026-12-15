@@ -103,3 +103,7 @@ Menü 39 ve desktop/src/Diabetes.tsx aynı app/services/diabetes_view.py raporun
 ### Karbonhidrat sayımı
 
 app/clinical/carb_counting.py, Line.scaled ile satır katkısını ve aynı günlük rapordaki tam toplamları kullanır. app/services/diabetes_view.py iki arayüz için aynı tabloları üretir. İleri gözlemler öğün sırasına göre doğrulanır. Masaüstü düzenlenen öğüne ait girişleri sıfırlar. Kalıcı vaka modeli ve SQLite şeması değişmez.
+
+### İnsülin ünitesi alıştırması
+
+Menü 39 ve desktop/src/Diabetes.tsx, mevcut gözlem satırlarını app/services/diabetes_view.py üzerinden app/clinical/insulin_exercise.py ile değerlendirir. Kapsam onayı ve yöntem denetimi Python tarafında yapılır. İ/K tahmini öğün hesabının girdisi değildir. Plan veya form değiştiğinde onay ve önceki sonuç temizlenir. SQLite ve kalıcı vaka şeması değişmedi.

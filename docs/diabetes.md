@@ -9,7 +9,7 @@ Masaüstünde Menü editörü → Diyabet bölümünü veya konsolda Menü 34’
 3. **Tip 2** için günlük toplam KH (g) ve enerji (kcal) hedeflerini ayrı girebilirsin. Her öğünün günlük toplam KH içindeki yüzdesi gösterilir. Günlük toplam sıfır veya eksikse yüzde hesaplanmaz.
 4. Kapsamı ve plan eşleşmesini doğrula. Hedefleri boş bırakabilirsin. Fark, plandaki miktardan girilen hedef çıkarılarak hesaplanır. Ondalık virgül ve nokta kullanılabilir. Planı değiştirirsen eşleşmeyi yeniden onayla.
 
-Bu iki görünüm uygulama tasarımıdır. Diyabet tipinden otomatik hedef, ilaç kullanımı veya insülin tedavisi çıkarılmaz. İnsülin dozu, kan şekeri tahmini ve tedavi önerisi üretilmez. Öğün hedefleri toplanarak günlük öneri oluşturulmaz.
+Bu iki görünüm uygulama tasarımıdır. Diyabet tipinden otomatik hedef, ilaç kullanımı veya insülin tedavisi çıkarılmaz. Uygulama dozu, kan şekeri tahmini ve tedavi önerisi üretilmez. Öğün hedefleri toplanarak günlük öneri oluşturulmaz.
 
 ## Veri ve kaynak
 
@@ -23,8 +23,21 @@ Her iki diyabet profilinde temel sayım otomatik görünür. Konsolda Menü 39 i
 
 [CDC sayım rehberine](https://www.cdc.gov/diabetes/healthy-eating/carb-counting-manage-blood-sugar.html) göre eğitim için bir KH değişimi yaklaşık 15 g toplam karbonhidrattır. Bu birim, Menü 36’daki besin grubu değişimlerinden ayrıdır. Her satırın net miktarına düşen toplam KH kullanılır. Örneğin 20,715 g KH yaklaşık 1,38 değişimdir. Öğün ve gün için yuvarlanmamış toplam ayrı ayrı 15’e bölünür. ≥ yalnız bilinen katkıdır. Eksik veriyle tam değişim sayısı üretilmez.
 
-İleri alıştırmada her öğün için kendi KH tahminini gir. Fark, planlanan gramdan tahminin çıkarılmasıyla bulunur. İ/K bir ünite başına gram KH, İDF ise mg/dL/ünite cinsindendir. İki alan da isteğe bağlıdır ve yalnızca önceden belirlenmiş kurgusal değerleri gösterir. Uygulama bu değerleri türetmez, doz veya düzeltme önermesine dönüştürmez.
+İleri alıştırmada her öğün için kendi KH tahminini gir. Fark, planlanan gramdan tahminin çıkarılmasıyla bulunur. İ/K bir ünite başına gram KH, İDF ise mg/dL/ünite cinsindendir. İki alan da isteğe bağlıdır ve yalnızca önceden belirlenmiş kurgusal değerleri gösterir. İDF düzeltme hesabında kullanılmaz. İ/K yalnız ayrıca seçilen eğitim alıştırmasında kullanılır.
 
 Öğün öncesi ve sonrası glukozu mg/dL olarak gir. Sonrası değerini giriyorsan öğün başlangıcından itibaren geçen tam dakikayı da belirt. İki ölçüm varsa sonra − önce farkı gösterilir. Klinik eşik veya nedensellik yorumu yapılmaz. Boş alanlar bilinmiyor olarak kalır.
 
 Gözlemler vaka kaydına eklenmez. İleri modu kapatmak veya tipi değiştirmek girişleri temizler. Planı düzenlemek karşılaştırmayı geçersiz kılar ve değişen öğünün gözlemlerini sıfırlar.
+
+## İnsülin ünitesi alıştırması
+
+Yalnızca kurgusal yetişkin eğitim örnekleri içindir. Bu çıktılar enjeksiyon, düzeltme veya pompa ayarı için kullanılamaz. Klinik doğrulama yapılmadı.
+
+1. Masaüstünde Menü editörü → Diyabet → İleri KH sayımı ve glukoz takibi → İnsülin ünitesi alıştırması yolunu izle. Konsolda Menü 39’da Tip 1 için 1i, Tip 2 için 2i gir.
+2. Yöntemi ve insülin türünü ayrı seç. Günlük toplam alanına kurgusal örnekteki bazal ve tüm bolusları içeren 24 saatlik toplam üniteyi gir. Bu alan tek öğünün ünitesi veya pompa hızı için kullanılmaz.
+3. Her öğünde doğrulanmış İ/K varsa bir üniteye karşılık gelen toplam KH gramını gir. Oran bilinmiyorsa boş bırak. Örnek kapsamını ve girdileri kontrol edip onayla.
+4. Ekranda günlük toplamdan hesaplanan yaklaşık oran ve öğüne özel elle girilen oran ayrı görünür. Tahmin, hesapta boş bırakılan oranları doldurmaz. Eksik KH, sıfır KH veya eksik İ/K için ilgili satırda ünite gösterilmez.
+
+Hızlı etkili öğün örneği, uzun etkili bazal ile hızlı etkili öğün kombinasyonu ve hızlı etkili manuel pompa desteklenir. Yalnız uzun etkili bazal, regüler, hazır karışım, belirsiz tür ve otomatik sistemlerde sayısal sonuç üretilmez. Teorik KH bileşeni aktif insülini, kan şekeri eğilimini, fiziksel aktiviteyi, insülin duyarlılığını veya düzeltme gereksinimini değerlendirmez. Cihaz adımlarına yuvarlama, bazal doz hesabı ve veri kaydı yapılmaz.
+
+[Hesap kaynakları ve sınırlar](../SCIENTIFIC_STANDARDS.md#insülin-ünitesi-alıştırması)

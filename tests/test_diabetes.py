@@ -132,3 +132,62 @@ def test_console_counting(capsys):
     output = capsys.readouterr().out
     assert "Günlük KH değişimi • 3,00" in output
     assert "110 | — | — | —" in output
+
+
+def exercise(plan, records, **overrides):
+    settings = {"confirmed": True, "method": "injection", "kind": "combined", "total": "40"}
+    settings.update(overrides)
+    data = scenario(observations=records, insulin=settings)
+    return diabetes_result(plan, analyze_day(plan), data)["counting"]["exercise"]
+
+
+def test_education_only_ratio_source():
+    plan = [entry("45"), entry("45"), entry("45")]
+    records = [{"ratio": "15"}, {"ratio": "10"}, {}]
+    report = exercise(plan, records)
+    assert "12,5 g KH" in report["estimate"]
+    assert [r[3] for r in report["rows"]] == ["3,000", "4,500", "—"]
+    other = exercise(plan, records, total="50")
+    assert other["estimate"] != report["estimate"]
+    assert other["rows"] == report["rows"]
+
+
+def test_pump_and_glucose_separation():
+    plan = [entry("25")]
+    recorded = {"ratio": "12,5", "sensitivity": "40", "before": "145", "after": "155", "minutes": "90"}
+    pump = exercise(plan, [recorded], method="pump", kind="rapid")
+    assert pump["rows"][0][3] == "2,000"
+    assert pump["rows"] == exercise(plan, [{"ratio":"12.5"}])["rows"]
+
+
+@pytest.mark.parametrize("method,kind", [("pump","combined"), ("pump","long"), ("auto","rapid"),
+                                         ("injection","long"), ("injection","regular"),
+                                         ("injection","mixed"), ("injection","unknown")])
+def test_unsupported_regimens(method, kind):
+    report = exercise([entry()], [{"ratio":"10"}], method=method, kind=kind)
+    assert report["rows"] == [] and not report["estimate"]
+    assert report["notice"]
+
+
+@pytest.mark.parametrize("overrides", [dict(confirmed=False), dict(confirmed=1), dict(total=""),
+                                       dict(total="0"), dict(total="-10"), dict(total="Infinity"),
+                                       dict(total="1e4"), dict(method=""), dict(kind="")])
+def test_invalid_exercise(overrides):
+    with pytest.raises(ValueError):
+        exercise([entry()], [{}], **overrides)
+
+
+def test_missing_carbs_and_inconsistent_total():
+    result = exercise([entry(None), entry("0")], [{"ratio":"10"}]*2)
+    assert all(row[3] == "—" for row in result["rows"])
+    blocked = exercise([entry("50"), entry("50")], [{"ratio":"5"}]*2, total="20")
+    assert not blocked["rows"] and not blocked["estimate"]
+
+
+def test_insulin_console(capsys):
+    answers = iter(["1i", "35", "e", "e", "", "pump", "rapid", "40",
+                    "", "15", "", "", "", "", "e"])
+    diabetes_menu(lambda *_: next(answers), [entry("45")])
+    text = capsys.readouterr().out
+    assert "Manuel pompa" in text and "12,5 g KH" in text
+    assert "3,000" in text and "Uygulama dozu değildir" in text

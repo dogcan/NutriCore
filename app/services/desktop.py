@@ -20,7 +20,9 @@ def dispatch(payload):
         return {"profiles": PROFILES, "checks": CHECKS, "weights": WEIGHTS}
     if action == "diabetes_options":
         from app.services.diabetes_view import SCOPE, MATCHED, FIELDS
-        return {"scope": SCOPE, "matched": MATCHED, "fields": FIELDS}
+        from app.clinical.insulin_exercise import METHODS, TYPES, WARNING, CONFIRM
+        return {"scope": SCOPE, "matched": MATCHED, "fields": FIELDS, "methods": METHODS,
+                "kinds": TYPES, "warning": WARNING, "confirm": CONFIRM}
     if action in ("search", "plan", "kidney", "diabetes"):
         from app.services.desktop_plan import plan_request
         return plan_request(payload)

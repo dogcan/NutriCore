@@ -2,6 +2,10 @@
 
 Yerel Git etiketlerinden derlenen özet. İlk dönemler sürüm aralıklarıyla gösterilmiştir.
 
+## v0.6.0-dev.4 · 15 Aralık 2026 · İnsülin ünitesi alıştırması
+
+- [Diyabet modülünde](docs/diabetes.md) yöntem, insülin türü ve günlük toplam alanları eklendi. Yaklaşık İ/K tahmini ve elle girilen oranla hesaplanan teorik öğün KH bileşeni ayrı sunulur. Tedavi dozu ve pompa ayarı önerilmez.
+
 ## v0.6.0-dev.3 · 15 Aralık 2026 · Karbonhidrat sayımı
 
 - [Menü 39 ve masaüstü](docs/diabetes.md) besin, öğün ve gün için KH değişimlerini gösterir. İleri alıştırmada tahmin, İ/K, İDF ve öğün öncesi ve sonrası glukoz değerleri elle girilir. Doz hesabı yoktur.

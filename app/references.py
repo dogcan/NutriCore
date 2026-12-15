@@ -135,6 +135,8 @@ WHO = "https://www.who.int/news-room/fact-sheets/detail/sodium-reduction"
 
 # Each supplemental URL has a stable key. Only SOURCES entries have review metadata.
 LINKS = {
+    "ucsf_insulin_math": "https://diabetesteachingcenter.ucsf.edu/about-diabetes/type-2-diabetes/use-insulin-type-2-diabetes/calculating-insulin-dose",
+    "ada_easd_adults_2026": "https://doi.org/10.2337/dci26-0122",
     "cdc_carb_count": "https://www.cdc.gov/diabetes/healthy-eating/carb-counting-manage-blood-sugar.html",
     "ada_food_label": "https://diabetes.org/food-nutrition/reading-food-labels/making-sense-food-labels",
     "cdc_glucose_log": "https://www.cdc.gov/diabetes/diabetes-testing/monitoring-blood-sugar.html",
