@@ -1,6 +1,6 @@
 # NutriCore mimarisi ve devralma raporu
 
-15 Aralık 2026 · v0.3.2 · Öğün analizi · Windows · Python 3.13.16 · Pydantic 2.14.4 · pytest 9.2.0
+15 Aralık 2026 · v0.3.3 · Günlük beslenme planı · Windows · Python 3.13.16 · Pydantic 2.14.4 · pytest 9.2.0
 
 Yerel main, origin/main izleme kaydı ve v0.3.1 etiketi inceleme başında aynı commit üzerindeydi. Çalışma ağacı temizdi. Uzak sunucu yeniden sorgulanmadı. README sürüm rozeti inceleme sonrasında güncellendi.
 
@@ -59,3 +59,7 @@ Bu sürümde yalnız geçici, sentetik kataloglar kullanıldı.
 ## v0.3.2 öğün akışı
 
 Menü 33 → app/services/meal_view.py → app/database/meal.py → app/engine/meal.py. Katalog salt okunur açılır. Türkçe arama için takma ad eklenmez. Menü 32 ile aynı senaryo seçimi kullanılır. Item taban gramı, porsiyon sayısını ve öge sonuçlarını saklar. Line tüketim miktarını belirtir. analyze satırları öge kodu ve birim uyumunu denetleyerek toplar. Bir satır eksikse complete_amount boş kalır. Ayrıntılar [öğün kılavuzunda](docs/meal.md).
+
+## v0.3.3 günlük plan
+
+Menü 34, app/services/daily_view.py üzerinden app/engine/daily.py içindeki günlük hesapları çağırır. Her öğün ayrı hesaplanır. Ortak combine işlevi öğünlerde satırları, günlük planda öğünleri birleştirir. Menü 33 taslağı kopyalanır. Günlük plan oturum belleğinde vakadan bağımsız tutulur. [Kullanım kılavuzu](docs/daily.md)

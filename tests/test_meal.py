@@ -187,3 +187,14 @@ def test_demo(ready, capsys):
     assert "314.4333" in output and "15.1973" in output
     assert "≥165.6500" in output and amounts(*lines)["water"].gaps == (3,)
     assert amounts(*lines)["carb_available"].amount is None
+
+
+def test_daily_session(ready, monkeypatch, capsys):
+    monkeypatch.setattr("builtins.input", answers(
+        "33", "1", "173424", "0", "50", "0",
+        "34", "2", "Kahvaltı", "08:00", "1", "Öğle", "12:30",
+        "2", "1", "2", "1", "0", "0", "34", "8", "0", "0", "e"))
+    run()
+    output = capsys.readouterr().out
+    assert "Gün toplamı • 325.00 g" in output
+    assert "236.4333" in output and "Kahvaltı" in output and "Öğle" in output

@@ -76,8 +76,11 @@ def display(lines, full=False):
                 print(f"  {n.name} {fmt(v)} {n.unit}{note}")
 
 
-def meal_menu(ask, lines):
-    print("33 Öğün analizi • Vakadan bağımsız taslak. Program kapanınca silinir.")
+def meal_menu(ask, lines, *, daily=False):
+    if daily:
+        print("Günlük plan • 0 ile öğünü plana aktar. ! ile düzenlemeyi iptal et.")
+    else:
+        print("33 Öğün analizi • Vakadan bağımsız taslak. Program kapanınca silinir.")
     while True:
         for i, line in enumerate(lines, 1):
             print(f"{i}. {line.item.label} | {line.grams:.2f} g")

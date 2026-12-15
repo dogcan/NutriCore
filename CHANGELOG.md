@@ -2,6 +2,12 @@
 
 Yerel Git etiketlerinden derlenen özet. İlk dönemler sürüm aralıklarıyla gösterilmiştir.
 
+## v0.3.3 · 15 Aralık 2026 · Günlük beslenme planı
+
+- [Menü 34](docs/daily.md) ile tek günlük plan, öğün düzenleme, kopyalama, sıralama ve besin taşıma eklendi.
+- Gün toplamı, tam verili öğün sayısı ve eksik öğünler raporlanır. Enerji payları yalnız tam ve pozitif gün toplamında hesaplanır.
+- Menü 33 taslağı ayrı tutulur. Şema değişikliği yoktur.
+
 ## v0.3.2 · 15 Aralık 2026 · Öğün analizi
 
 - [Menü 33](docs/meal.md) ile besinler, kayıtlı tarifler ve bütünleşik pişirme sonuçları tek öğünde birleştirilebilir.

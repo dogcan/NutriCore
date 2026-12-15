@@ -2,7 +2,7 @@
 
 ### Clinical Nutrition Decision Support & Diet Planning Engine
 
-![Version](https://img.shields.io/badge/version-0.3.2-red)
+![Version](https://img.shields.io/badge/version-0.3.3-red)
 ![Python](https://img.shields.io/badge/Python-3.13-yellow)
 ![Status](https://img.shields.io/badge/status-in_development-orange)
 
@@ -32,6 +32,7 @@ The command-line interface and linked project guides are in Turkish.
 - Energy, macronutrient, protein, fluid, and mineral calculations
 - USDA food composition data, Turkish food search, and household measures
 - Home and food service recipes, cooking estimates, and single-meal analysis
+- Daily meal planning with energy distribution and nutrient data coverage
 - Automated testing
 
 ## Technology Stack
@@ -54,6 +55,14 @@ The command-line interface and linked project guides are in Turkish.
 - app/database — Database components
 - app/utils — Shared utilities
 - tests — Automated tests
+
+## Daily meal planning in v0.3.3
+
+Use **Menu 34** to build a plan for one day. Create a meal with **34 → 1** or copy the Menu 33 draft with **34 → 2**. You can set meal times, reorder meals, and move foods or recipes between them. Editing a copy leaves the original draft unchanged.
+
+Select **34 → 8** to see daily totals and identify meals with incomplete data for each nutrient. Energy percentages appear only when every meal has complete energy data and the daily total is positive.
+
+The plan stays active when you switch cases. Clear it with **34 → 9** before planning for a different case. Closing NutriCore clears the plan. See the [daily planning guide](docs/daily.md).
 
 ## Meal analysis in v0.3.2
 
@@ -108,6 +117,7 @@ You can build a meal without opening a case. **The meal draft stays active when 
 | 22–27 | Food catalog, Turkish search, food comparisons, amino acid summaries, and portion sizes |
 | 28–32 | Recipes, home and food service production cards, USDA ingredient matching, [cooking estimates](docs/cooking.md), and [water and oil balance](docs/balance.md) |
 | 33 | Single-meal analysis, quantity adjustments, and nutrient data coverage |
+| 34 | Daily meal planning, nutrient totals, and energy distribution |
 
 NutriCore covers selected components of GLIM and EWGSOP2. It compares unintentional weight loss against GLIM criteria and grip strength and appendicular skeletal muscle mass index against EWGSOP2 thresholds. These comparisons do not constitute a full assessment.
 
@@ -119,7 +129,7 @@ NutriCore covers selected components of GLIM and EWGSOP2. It compares unintentio
 
 ## Testing
 
-All 868 automated tests passed for v0.3.2. The [isolated PowerShell test command](AGENTS.md#güvenli-test) uses temporary databases. Software testing and clinical validation are separate processes.
+All 883 automated tests passed for v0.3.3. The [isolated PowerShell test command](AGENTS.md#güvenli-test) uses temporary databases. Software testing and clinical validation are separate processes.
 
 ## Development Roadmap
 
@@ -146,11 +156,11 @@ Checked items represent implemented software features. Clinical validation is tr
 - [x] v0.3.1 — Cooking mass balance and macronutrient estimates
 - [x] v0.3.1.1 — Calculation safeguards and offline catalog migration
 - [x] v0.3.2 — Single-meal analysis
+- [x] v0.3.3 — Daily meal planning
 
 ### Planned releases
 
-- [ ] **v0.3.3 — Daily meal planning**
-- [ ] v0.3.4 — Compare nutrient intake with individual targets
+- [ ] **v0.3.4 — Compare nutrient intake with individual targets**
 - [ ] v0.3.5 — Food alternatives and exchanges
 - [ ] v0.3.6 — Persistent client records
 - [ ] v0.3.7 — Shared calculation services

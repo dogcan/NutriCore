@@ -76,15 +76,22 @@ def analyze(lines):
     lines = tuple(lines)
     if not lines:
         raise ValueError("Öğüne önce besin veya tarif ekle.")
+    groups = [tuple(replace(n, value=line.scaled(n.value)) for n in line.item.nutrients)
+              for line in lines]
+    return Meal(sum(line.grams for line in lines), combine(groups))
+
+
+def combine(groups):
+    """Sum contributions, flagging incomplete groups by their one-based position."""
     definitions = {}
     rows = []
-    for line in lines:
+    for group in groups:
         row = {}
-        for n in line.item.nutrients:
+        for n in group:
             definition = (n.name, n.unit)
             if definitions.setdefault(n.code, definition) != definition:
                 raise ValueError(f"Öge adı veya birimi uyuşmuyor: {n.code}")
-            row[n.code] = line.scaled(n.value)
+            row[n.code] = n.value
         rows.append(row)
     result = []
     for code, (name, unit) in definitions.items():
@@ -92,4 +99,4 @@ def analyze(lines):
         known = total(v.amount if v is not None else None for v in values)
         gaps = tuple(i for i, v in enumerate(values, 1) if v is None or v.gaps)
         result.append(Nutrient(code, name, unit, replace(known, gaps=gaps)))
-    return Meal(sum(line.grams for line in lines), tuple(result))
+    return tuple(result)
