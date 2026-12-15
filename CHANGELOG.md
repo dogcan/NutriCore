@@ -2,6 +2,10 @@
 
 Yerel Git etiketlerinden derlenen özet. İlk dönemler sürüm aralıklarıyla gösterilmiştir.
 
+## v0.5.0 · 15 Aralık 2026 · Görsel diyet ve menü editörü
+
+[Menü editörü](docs/editor.md) öğün düzenleme, sürükle bırak, yerel besin ve tarif arama, canlı günlük toplamlar ve eksik veri görünümü sunar.
+
 ## v0.4.0 · 15 Aralık 2026 · İlk masaüstü arayüzü
 
 [Windows masaüstü](docs/desktop.md) kurgusal vaka açma, yeni kopya kaydetme, canlı BKİ ve referans ağırlık görünümü sunar. Konsol menüleri korunur.

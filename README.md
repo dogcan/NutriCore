@@ -2,7 +2,7 @@
 
 ### Clinical Nutrition Decision Support & Diet Planning Engine
 
-![Version](https://img.shields.io/badge/version-0.4.0-red)
+![Version](https://img.shields.io/badge/version-0.5.0-red)
 ![Python](https://img.shields.io/badge/Python-3.13-yellow)
 ![Status](https://img.shields.io/badge/status-in_development-orange)
 
@@ -58,6 +58,12 @@ The command-line interface and linked project guides are in Turkish.
 - app/database — Database components
 - app/utils — Shared utilities
 - tests — Automated tests
+
+## Visual meal planning in v0.5.0
+
+Open the desktop menu editor to search the local USDA catalog and saved recipes. Change net grams, reorder meals and drag items between meals or use the destination selector. Daily totals, energy distribution and incomplete nutrient values update automatically.
+
+Import USDA through console Menu 23 first. The plan is shared across cases in the current window and clears on exit. Case snapshots exclude the plan. See the [editor guide in Turkish](docs/editor.md).
 
 ## Windows desktop in v0.4.0
 
@@ -170,7 +176,7 @@ NutriCore covers selected components of GLIM and EWGSOP2. It compares unintentio
 
 ## Testing
 
-All 942 automated tests in the Python suite passed for v0.4.0. The [isolated PowerShell test command](AGENTS.md#güvenli-test) uses temporary databases. Software testing and clinical validation are separate processes.
+All 950 automated tests passed for v0.5.0. The [isolated PowerShell test command](AGENTS.md#güvenli-test) uses temporary databases. Software testing and clinical validation are separate processes.
 
 ## Development Roadmap
 
@@ -203,11 +209,11 @@ Checked items represent implemented software features. Clinical validation is tr
 - [x] v0.3.6 — Persistent client records
 - [x] v0.3.7 — Shared calculation services
 - [x] v0.4.0 — Desktop application with an initial graphical interface
+- [x] v0.5.0 — Visual diet and menu editor
 
 ### Planned releases
 
-- [ ] **v0.5.0 — Visual diet and menu editor**
-- [ ] v0.6.0 — Disease-specific nutrition modules
+- [ ] **v0.6.0 — Disease-specific nutrition modules**
 - [ ] v0.7.0 — Biochemical assessment and laboratory result interpretation
 - [ ] v0.8.0 — Advanced sports nutrition
 - [ ] v0.9.0 — Intelligent menu optimization

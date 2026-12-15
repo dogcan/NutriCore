@@ -1,0 +1,216 @@
+import { useEffect, useState } from 'react'
+import { ArrowDown, ArrowUp, GripVertical, Plus, Search, Trash2, X } from 'lucide-react'
+import { message, request } from './api'
+
+type Food = {fdc?:string, recipe?:number, revision?:number, name:string, original?:string}
+type Row = Food & {id:number, grams:string}
+type Meal = {id:number, name:string, at:string, lines:Row[]}
+type Nutrient = {code:string, name:string, unit:string, value:string|null, gaps:number[]}
+type Report = {nutrients:Nutrient[], meals:Nutrient[][], shares:string[]|null}
+
+let counter = 0
+function meal(name:string, at=''):Meal {
+  return {id:++counter, name, at, lines:[]}
+}
+
+function amount(n?:Nutrient) {
+  if (!n || n.value === null) return '—'
+  const value = Number(n.value)
+  if (n.gaps.length) return '≥' + n.value.replace('.', ',')
+  if (value > 0 && value < 0.0001) return '<0,0001'
+  return value.toLocaleString('tr-TR',{maximumFractionDigits:4})
+}
+
+function Totals({report, meals}:{report:Report, meals:Meal[]}) {
+  return <section aria-live="polite">
+    <h3>Gün toplamı</h3>
+    <div className="grid grid-cols-2 gap-3 my-4">
+      {Object.entries({energy:'Enerji',carb_total:'Toplam KH',protein:'Protein',fat:'Yağ'}).map(([code,name]) => {
+        const n = report.nutrients.find(r => r.code === code)
+        return <div className="metric" key={code}><span>{name}</span><strong>{amount(n)} {n?.unit}</strong></div>
+      })}
+    </div>
+    <h4 className="font-semibold">Enerji dağılımı</h4>
+    {report.shares ? report.shares.map((share,i) =>
+      <div key={meals[i].id} className="my-3">
+        <div className="flex justify-between gap-2 text-sm"><span>{meals[i].name}</span><span>%{Number(share).toFixed(1).replace('.',',')}</span></div>
+        <div className="track"><div style={{width:share+'%'}}/></div>
+      </div>) : <p>Enerji eksik veya toplam sıfır.</p>}
+    <p className="muted text-xs my-4">≥ Bilinen katkı · — Veri yok</p>
+    <details><summary>Tüm ögeler ({report.nutrients.length})</summary>
+      {report.nutrients.map(n => <div key={n.code} className="nutrient">
+        <div className="flex justify-between gap-3"><span>{n.name}</span><b>{amount(n)} {n.unit}</b></div>
+        {!!n.gaps.length && <span className="muted">Eksik öğünler · {n.gaps.map(i => meals[i-1].name).join(', ')}</span>}
+      </div>)}
+    </details>
+  </section>
+}
+
+export function Editor() {
+  const [meals,setMeals] = useState<Meal[]>(() => [meal('Kahvaltı','08:00'),meal('Öğle','12:30'),meal('Akşam','19:00')])
+  const [target,setTarget] = useState(meals[0].id)
+  const [term,setTerm] = useState('')
+  const [results,setResults] = useState<Food[]>()
+  const [searchError,setSearchError] = useState('')
+  const [error,setError] = useState('')
+  const [report,setReport] = useState<Report>()
+  const [dragging,setDragging] = useState<number>()
+  const [hover,setHover] = useState<number>()
+  function underPointer(x:number, y:number) {
+    return Number(document.elementFromPoint(x,y)?.closest('[data-meal]')?.getAttribute('data-meal'))
+  }
+  const filled = meals.filter(m => m.lines.length)
+
+  useEffect(() => {
+    let active = true
+    setResults(undefined)
+    setSearchError('')
+    if (!term.trim()) return
+    const timer = setTimeout(() => {
+      request<Food[]>('search',{term}).then(hits => {
+        if (active) setResults(hits)
+      }).catch(e => { if (active) setSearchError(message(e)) })
+    }, 350)
+    return () => { active=false; clearTimeout(timer) }
+  }, [term])
+
+  useEffect(() => {
+    let active = true
+    setError('')
+    const entries = meals.filter(m => m.lines.length)
+    if (!entries.length) return
+    const timer = setTimeout(() => {
+      request<Report>('plan',{meals:entries}).then(data => {
+        if (active) setReport(data)
+      }).catch(e => { if (active) setError(message(e)) })
+    }, 280)
+    return () => { active=false; clearTimeout(timer) }
+  }, [meals])
+
+  function update(next:Meal[]) {
+    setReport(undefined)
+    setMeals(next)
+    if (!next.some(m => m.id===target)) setTarget(next[0].id)
+  }
+
+  function change(m:Meal, patch:Partial<Meal>) {
+    update(meals.map(x => x.id===m.id ? {...x,...patch} : x))
+  }
+
+  function add(food:Food) {
+    const m = meals.find(x => x.id===target)!
+    change(m, {lines:[...m.lines,{...food,id:++counter,grams:'100'}]})
+    setTerm('')
+  }
+
+  function move(id:number, destination:number) {
+    const row = meals.flatMap(m => m.lines).find(r => r.id===id)
+    if (!row || !meals.some(m => m.id===destination)) return
+    update(meals.map(m => {
+      const lines = m.lines.filter(r => r.id!==id)
+      return {...m,lines:m.id===destination ? [...lines,row] : lines}
+    }))
+  }
+
+  function reorder(index:number, step:number) {
+    const next = [...meals]
+    const [entry] = next.splice(index,1)
+    next.splice(index+step,0,entry)
+    update(next)
+  }
+
+  return <div className="editor">
+    <div className="flex justify-between items-center mb-2">
+      <h1>Menü editörü</h1>
+      <button onClick={() => { const m=meal('Ara öğün'); update([...meals,m]); setTarget(m.id) }}><Plus/>Öğün ekle</button>
+    </div>
+    <p className="muted mb-5">Plan vakadan bağımsızdır. Vaka değişince korunur, uygulama kapanınca silinir.</p>
+    <section className="mb-5">
+      <div className="flex items-end gap-4">
+        <label className="grow">Besin veya kayıtlı tarif
+          <input type="search" placeholder="Türkçe, İngilizce veya FDC numarası" value={term} onChange={e => setTerm(e.target.value)}/>
+        </label>
+        <label className="w-1/3">Eklenecek öğün
+          <select value={target} onChange={e => setTarget(Number(e.target.value))}>
+            {meals.map((m,i) => <option key={m.id} value={m.id}>{i+1}. {m.name}</option>)}
+          </select>
+        </label>
+      </div>
+      {searchError && <div role="alert">{searchError}</div>}
+      {term.trim() && !searchError && <div className="hits">
+        {!results && 'Aranıyor…'}{results?.length===0 && 'Sonuç bulunamadı.'}
+        {results?.map(f => <button key={f.fdc || 'r'+f.recipe} className="record" onClick={() => add(f)}>
+          <Plus/><span className="text-left">{f.name}<small className="block muted">{f.original} {f.fdc && '· FDC '+f.fdc}</small></span><span className="ml-auto shrink-0">100 g</span>
+        </button>)}
+      </div>}
+    </section>
+    <div className="plan">
+      <div className="grid gap-4 min-w-0">
+        {meals.map((m,i) => {
+          const nutrients = report?.meals[filled.indexOf(m)]
+          return <section key={m.id} data-meal={m.id}
+            className={dragging ? hover === m.id ? 'drop over' : 'drop' : ''}>
+            <div className="mealhead">
+              <input aria-label="Öğün adı" value={m.name} maxLength={60} onChange={e => change(m,{name:e.target.value})}/>
+              <input aria-label="Öğün saati" type="time" value={m.at} onChange={e => change(m,{at:e.target.value})}/>
+              <button aria-label="Yukarı taşı" disabled={i===0} onClick={() => reorder(i,-1)}><ArrowUp/></button>
+              <button aria-label="Aşağı taşı" disabled={i===meals.length-1} onClick={() => reorder(i,1)}><ArrowDown/></button>
+              <button aria-label="Öğünü sil" disabled={meals.length===1} onClick={() => {
+                if (!m.lines.length || window.confirm('Öğün ve içindeki satırlar kaldırılsın mı?')) update(meals.filter(x => x!==m))
+              }}><Trash2/></button>
+            </div>
+            {m.lines.map(row => <div key={row.id} className="food">
+              <div className="flex gap-2 items-center">
+                <span className="handle cursor-grab select-none touch-none" title="Başka öğüne sürükle"
+                  onPointerDown={e => {
+                    if (e.button !== 0) return
+                    e.currentTarget.setPointerCapture(e.pointerId)
+                    setDragging(row.id)
+                  }}
+                  onPointerMove={e => {
+                    if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
+                    if (e.clientY > window.innerHeight - 50) window.scrollBy(0,24)
+                    if (e.clientY < 50) window.scrollBy(0,-24)
+                    setHover(underPointer(e.clientX,e.clientY))
+                  }}
+                  onPointerUp={e => {
+                    if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
+                    const destination = underPointer(e.clientX,e.clientY)
+                    if (destination && destination !== m.id) move(row.id,destination)
+                    setDragging(undefined)
+                    setHover(undefined)
+                  }}
+                  onLostPointerCapture={() => {setDragging(undefined); setHover(undefined)}}>
+                  <GripVertical size={18}/>
+                </span>
+                <div className="grow text-sm font-semibold">{row.name}
+                  <small className="block muted">{row.original} {row.fdc && '· FDC '+row.fdc}</small>
+                </div>
+                <button aria-label="Satırı kaldır" onClick={() => change(m,{lines:m.lines.filter(r => r!==row)})}><X/></button>
+              </div>
+              <div className="flex gap-3 items-center mt-2">
+                <input aria-label="Net gram" inputMode="decimal" value={row.grams} onChange={e => change(m,{lines:m.lines.map(r => r===row?{...r,grams:e.target.value}:r)})}/> g
+                <select aria-label="Öğüne taşı" value={m.id} onChange={e => move(row.id,Number(e.target.value))}>
+                  {meals.map((x,j) => <option value={x.id} key={x.id}>{j+1}. {x.name}</option>)}
+                </select>
+              </div>
+            </div>)}
+            <div className="flex justify-between items-center mt-3 text-sm">
+              <button className="quiet" onClick={() => {setTarget(m.id); document.querySelector<HTMLInputElement>('.editor input[type=search]')?.focus()}}><Search/>Besin ekle</button>
+              {nutrients && <strong>{amount(nutrients.find(n => n.code==='energy'))} kcal</strong>}
+            </div>
+          </section>
+        })}
+        <button disabled={!filled.length} onClick={() => {
+          if (window.confirm('Tüm besinler plandan kaldırılsın mı?')) update(meals.map(m => ({...m,lines:[]})))
+        }}>Planı temizle</button>
+      </div>
+      <div className="totals">
+        {error && <div role="alert">{error}</div>}
+        {report ? <Totals report={report} meals={filled}/> : <section><h3>Gün toplamı</h3>
+          <p className="muted mt-3">{filled.length ? error ? 'Hatalı girişi düzelt.' : 'Hesaplanıyor…' : 'İlk besini ekleyince enerji ve besin ögeleri burada görünür.'}</p>
+        </section>}
+      </div>
+    </div>
+  </div>
+}

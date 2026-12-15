@@ -1,6 +1,6 @@
 # NutriCore mimarisi ve devralma raporu
 
-15 Aralık 2026 · v0.4.0 · İlk masaüstü arayüzü · Windows · Python 3.13.16 · Pydantic 2.14.4 · pytest 9.2.0
+15 Aralık 2026 · v0.5.0 · Görsel diyet ve menü editörü · Windows · Python 3.13.16 · Pydantic 2.14.4 · pytest 9.2.0
 
 Yerel main, origin/main izleme kaydı ve v0.3.1 etiketi inceleme başında aynı commit üzerindeydi. Çalışma ağacı temizdi. Uzak sunucu yeniden sorgulanmadı. README sürüm rozeti inceleme sonrasında güncellendi.
 
@@ -87,3 +87,7 @@ Menü 21 ve 33–36 → app/services/calculations.py → app/clinical ve app/eng
 ## v0.4.0 masaüstü
 
 React ve TypeScript → Tauri calculate → app/services/desktop.py → ortak servisler. Rust sabit proje yolundaki Python yorumlayıcısını başlatır. İstek ve yanıt standart akışlardan JSON olarak geçer. Form alanları kabuk komutuna eklenmez. Her istek ayrı süreçtir. Arayüz geç gelen sonuçları yok sayar. Yerel HTTP sunucusu yalnız arayüz geliştirme modunda kullanılır. [Kılavuz](docs/desktop.md)
+
+## v0.5.0 görsel editör
+
+desktop/src/Editor.tsx oturum taslağını tutar. app/services/desktop_plan.py salt okunur katalogda tek okuma işlemiyle satırları kimlikten yeniden kurar. Tarif sürümü doğrulanır. PlanReport dolu öğünleri sırasıyla hesaplar. Görünüm yalnız güncel isteğin sonucunu kullanır. Veritabanı şeması aynı kalır.

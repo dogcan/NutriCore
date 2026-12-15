@@ -36,3 +36,38 @@ test('case workflow and themes', async ({page}) => {
   await page.getByText('Örnek 01').click()
   await expect(page.getByText(/Görüşme/)).toBeVisible()
 })
+
+test('build, adjust, drag and clear a plan', async ({page}) => {
+  await page.addInitScript(() => {
+    Object.assign(window, {__TAURI_INTERNALS__: {
+      invoke: async (_:string, {payload}:any) => {
+        if (payload.action === 'search') return [{fdc:'171688',name:'Elma',original:'Apples, raw'}]
+        if (payload.action === 'plan') {
+          const grams = Number(payload.meals[0].lines[0].grams)
+          if (!grams) return {error:'Pozitif gram gir'}
+          const nutrients = [{code:'energy',name:'Enerji',unit:'kcal',value:String(grams*0.52),gaps:[]}]
+          return {meals:[nutrients], nutrients, shares:['100']}
+        }
+        return {error:'Vaka yok'}
+      }
+    }})
+  })
+  await page.goto('/')
+  await page.getByRole('button',{name:'Menü editörü'}).click()
+  await page.getByRole('searchbox').fill('elma')
+  await page.getByRole('button',{name:/Elma/}).click()
+  await expect(page.locator('.totals')).toContainText('52 kcal')
+  await page.getByLabel('Net gram').fill('150')
+  await expect(page.locator('.totals')).toContainText('78 kcal')
+  await page.locator('.handle').dragTo(page.locator('.plan section').nth(1), {steps:15})
+  await expect(page.locator('.plan section').nth(1)).toContainText('Elma')
+  await expect(page.locator('.totals')).toContainText('78 kcal')
+  await page.screenshot({path:'test-results/editor.png',fullPage:true})
+  await page.setViewportSize({width:900,height:680})
+  await expect.poll(() => page.evaluate(() => document.body.scrollWidth)).toBe(900)
+  await page.getByLabel('Net gram').fill('0')
+  await expect(page.getByRole('alert')).toContainText('Pozitif gram')
+  await expect(page.locator('.totals')).not.toContainText('78 kcal')
+  await page.getByLabel('Satırı kaldır').click()
+  await expect(page.locator('.totals')).toContainText('İlk besini')
+})

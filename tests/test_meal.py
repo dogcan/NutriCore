@@ -270,3 +270,37 @@ def test_exchange_nutrient_menu(ready, capsys):
     assert plan[0].lines[0].item.fdc == "171534"
     assert abs(amounts(*plan[0].lines)["protein"].amount - 5) < D("0.002")
     assert "→" in capsys.readouterr().out
+
+
+def test_desktop_search_and_plan(ready):
+    from app.services.desktop import respond
+    apple = next(x for x in respond({"action": "search", "term": "elma"}) if x["fdc"] == "171688")
+    assert "Apple" in apple["original"]
+    soup = next(x for x in respond({"action": "search", "term": "mercimek"}) if "recipe" in x)
+    food = {**apple, "grams": "150,0"}
+    dish = {**soup, "grams": "275"}
+    payload = {"action": "plan", "meals": [
+        {"name": "Ara", "at": "", "lines": [food]},
+        {"name": "Öğle", "at": "12:00", "lines": [dish]}]}
+    result = respond(payload)
+    assert len(result["meals"]) == 2
+    assert sum(map(D, result["shares"])) == pytest.approx(D(100))
+    energy = next(n for n in result["meals"][0] if n["code"] == "energy")
+    assert D(energy["value"]) == 78
+    dish["revision"] += 1
+    assert "sürümü" in respond(payload)["error"]
+
+
+@pytest.mark.parametrize("grams", ["0", "NaN", "1e3", "-2", "100001", "0.00001"])
+def test_desktop_invalid_quantity(ready, grams):
+    from app.services.desktop import respond
+    meal = {"name": "Ara", "at": "", "lines": [{"fdc": "171688", "grams": grams}]}
+    assert "error" in respond({"action": "plan", "meals": [meal]})
+
+
+def test_desktop_missing_nutrients():
+    from app.services.desktop_plan import nutrient_row
+    for amounts, value in [((None,), None), ((1, None), D(1)), ((0,), D(0))]:
+        result = nutrient_row(item(*amounts).nutrients[0])
+        assert (D(result["value"]) if result["value"] is not None else None) == value
+        assert bool(result["gaps"]) == (None in amounts)

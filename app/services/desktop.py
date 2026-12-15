@@ -15,6 +15,9 @@ def dispatch(payload):
     if not isinstance(payload, dict):
         raise ValueError
     action = payload.get("action")
+    if action in ("search", "plan"):
+        from app.services.desktop_plan import plan_request
+        return plan_request(payload)
     if action == "list":
         return [{"id": key, "name": case.name, "day": case.day.isoformat(),
                  "patient": case.patient.model_dump()}
