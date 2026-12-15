@@ -35,7 +35,7 @@ def dispatch(payload):
     if action == "review_options":
         from app.services.profile_view import options
         return options()
-    if action in ("search", "plan", "kidney", "diabetes", "review", "sports"):
+    if action in ("search", "plan", "kidney", "diabetes", "review", "sports", "optimize"):
         from app.services.desktop_plan import plan_request
         return plan_request(payload)
     if action == "list":

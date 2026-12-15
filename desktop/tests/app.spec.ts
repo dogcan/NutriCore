@@ -68,6 +68,8 @@ test('build, adjust, drag and clear a plan', async ({page}) => {
           title:'Hipertansiyon sonucu',tables:[{caption:'Tuz',headers:['g'],rows:[[payload.scenario.salt]]}],
           notes:[],sources:[]
         } : {error:'Kapsam eksik'}
+        if (payload.action === 'optimize') return {count:2,note:'Öneri',rows:[],
+          changes:[{index:0,meal:'Öğle',label:'Elma',before:'150',grams:payload.scenario.allowed[0]}]}
         if (payload.action === 'search') return [{fdc:'171688',name:'Elma',original:'Apples, raw'}]
         if (payload.action === 'plan') {
           const grams = Number(payload.meals[0].lines[0].grams)
@@ -142,6 +144,19 @@ test('build, adjust, drag and clear a plan', async ({page}) => {
   await page.getByLabel('Plan eşleşiyor').check()
   await page.getByText('KBH karşılaştırması yap').click()
   await expect(page.getByText('G4 değerlendirmesi')).toBeVisible()
+  const opt=page.locator('.optimize')
+  await opt.locator('summary').click()
+  await opt.locator('[name=energy]').fill('52')
+  await opt.locator('[name=allowed]').fill('100')
+  await opt.locator('[name=confirmed]').check()
+  await opt.getByText('Önizleme oluştur').click()
+  await expect(opt).toContainText('150 → 100 g')
+  await expect(page.getByLabel('Net gram')).toHaveValue('150')
+  await opt.locator('[name=energy]').fill('53')
+  await expect(opt.getByText('Önizlemeyi plana uygula')).toHaveCount(0)
+  await opt.getByText('Önizleme oluştur').click()
+  await opt.getByText('Vazgeç').click()
+  await expect(page.getByLabel('Net gram')).toHaveValue('150')
   const sport=page.locator('.sports')
   await sport.locator('summary').click()
   await sport.locator('select').selectOption('high')
@@ -182,4 +197,31 @@ test('laboratory report remains local and can be cleared', async ({page}) => {
   await expect(labs.locator('[name=matched]')).not.toBeChecked()
   await labs.getByRole('button',{name:'Tabloyu temizle'}).click()
   await expect(labs.locator('table')).toHaveCount(0)
+})
+
+test('apply a portion preview only to the selected line', async ({page}) => {
+  await page.addInitScript(()=>Object.assign(window,{__TAURI_INTERNALS__:{
+    invoke:async (_:string,{payload}:any)=>{
+      if(payload.action==='search') return [{fdc:'171688',name:'Elma'}]
+      if(payload.action==='plan') return {meals:[[]],nutrients:[],shares:null}
+      if(payload.action==='optimize') return {changes:[{index:1,meal:'A',label:'Elma',before:'100',grams:'120'}],rows:[],note:'Test',count:2}
+      return {error:'Eksik'}
+    }
+  }}))
+  await page.goto('/')
+  await page.getByRole('button',{name:'Menü editörü'}).click()
+  for(let i=0;i<2;i++) {
+    await page.getByRole('searchbox').fill('Elma')
+    await page.getByRole('button',{name:/Elma/}).click()
+  }
+  const opt=page.locator('.optimize')
+  await opt.locator('summary').click()
+  await opt.locator('[name=energy]').fill('114')
+  await opt.locator('[name=allowed]').last().fill('120')
+  await opt.locator('[name=confirmed]').check()
+  await opt.getByText('Önizleme oluştur').click()
+  await opt.getByText('Önizlemeyi plana uygula').click()
+  await expect(page.getByLabel('Net gram').first()).toHaveValue('100')
+  await expect(page.getByLabel('Net gram').last()).toHaveValue('120')
+  await expect(opt.getByText('Önizlemeyi plana uygula')).toHaveCount(0)
 })

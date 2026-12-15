@@ -82,3 +82,7 @@ Denetim kodun tablolara ve denklemlere aktarımını kapsar. Klinik geçerlilik,
 ## 0.8.0 · Gelişmiş sporcu beslenmesi
 
 15 Aralık 2026 · [Antrenman günü kaynakları ve kapsamı](docs/sports.md). Murray ve Rosenbloom 2018 Tablo 3, DOI 10.1093/nutrit/nuy001 ve ISSN 2017 görüş 2, PMID 28642676. Sağlıklı yetişkin örnekleriyle sınırlı. Karşılaştırma iki uç dahil ve yuvarlama öncesidir.
+
+## 0.9.0 · Akıllı menü optimizasyonu
+
+15 Aralık 2026 · [Porsiyon arama yöntemi ve sınırlar](docs/optimization.md). Yalnız kullanıcı girdileri ve mevcut besin değerleri kullanılır. Eşit ağırlıklı göreli kare hata matematiksel seçim ölçütüdür. Klinik başarı veya güvenlik göstergesi olarak yorumlanamaz.

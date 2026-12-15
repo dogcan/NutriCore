@@ -56,6 +56,9 @@ def report(db, meals, scenario=None, *, module=None):
     entries = tuple(Entry(m["name"], m["at"], tuple(line(db, row) for row in m["lines"]))
                     for m in meals)
     day = PlanReport(entries).day
+    if module == "optimize":
+        from app.services.optimization_view import preview
+        return preview(entries, scenario)[1]
     if module == "sports":
         from app.services.sports_view import result
         return result(entries, day, scenario)
@@ -79,7 +82,7 @@ def plan_request(payload):
             db.execute("BEGIN")
             if payload["action"] == "search":
                 return search(db, payload["term"].strip())
-            if payload["action"] in ("kidney", "diabetes", "review", "sports"):
+            if payload["action"] in ("kidney", "diabetes", "review", "sports", "optimize"):
                 if not isinstance(payload.get("scenario"), dict):
                     raise ValueError("Klinik örnek için bilgi gir.")
                 return report(db, payload["meals"], payload["scenario"], module=payload["action"])

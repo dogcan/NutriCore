@@ -1,6 +1,6 @@
 # NutriCore mimarisi ve devralma raporu
 
-15 Aralık 2026 · v0.8.0 · Gelişmiş sporcu beslenmesi · Windows · Python 3.13.16 · Pydantic 2.14.4 · pytest 9.2.0
+15 Aralık 2026 · v0.9.0 · Akıllı menü optimizasyonu · Windows · Python 3.13.16 · Pydantic 2.14.4 · pytest 9.2.0
 
 Yerel main, origin/main izleme kaydı ve v0.3.1 etiketi inceleme başında aynı commit üzerindeydi. Çalışma ağacı temizdi. Uzak sunucu yeniden sorgulanmadı. README sürüm rozeti inceleme sonrasında güncellendi.
 
@@ -119,3 +119,7 @@ Menü 41 ve masaüstü Laboratuvar bölümünde raporun kendi sayısal sınırla
 ## v0.8.0 Gelişmiş sporcu beslenmesi
 
 Menü 42 ve masaüstü editöründe dört antrenman yükü, ağırlığa göre günlük referanslar, kişisel hedef farkları, zamanlama, lösin ve BCAA tablosu eklendi. app/clinical/sports.py tam kapsamlı değerleri kullanır. Kullanılabilir KH eksikse toplam KH üzerinden hedef yorumu yapılmaz. Tek günlük oturum hesabı SQLite şemasını değiştirmez.
+
+## v0.9.0 Akıllı menü optimizasyonu
+
+Menü 43 ve masaüstü editöründe app/engine/optimization.py mevcut besin ve tariflerin kullanıcı tarafından izin verilen gramaj kombinasyonlarını karşılaştırır. Önizleme ayrı hesaplanır. Yalnız onaylanan değişiklik oturumdaki plana uygulanır. SQLite yazımı veya şema değişikliği yoktur.

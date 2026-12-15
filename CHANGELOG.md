@@ -2,6 +2,10 @@
 
 Yerel Git etiketlerinden derlenen özet. İlk dönemler sürüm aralıklarıyla gösterilmiştir.
 
+## v0.9.0 · 15 Aralık 2026 · Akıllı menü optimizasyonu
+
+Menü 43 ve masaüstü editöründe app/engine/optimization.py mevcut besin ve tariflerin kullanıcı tarafından izin verilen gramaj kombinasyonlarını karşılaştırır. Önizleme ayrı hesaplanır. Yalnız onaylanan değişiklik oturumdaki plana uygulanır. SQLite yazımı veya şema değişikliği yoktur.
+
 ## v0.8.0 · 15 Aralık 2026 · Gelişmiş sporcu beslenmesi
 
 Menü 42 ve masaüstü editöründe dört antrenman yükü, ağırlığa göre günlük referanslar, kişisel hedef farkları, zamanlama, lösin ve BCAA tablosu eklendi. app/clinical/sports.py tam kapsamlı değerleri kullanır. Kullanılabilir KH eksikse toplam KH üzerinden hedef yorumu yapılmaz. Tek günlük oturum hesabı SQLite şemasını değiştirmez.

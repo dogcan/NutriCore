@@ -2,7 +2,7 @@
 
 ### Clinical Nutrition Decision Support & Diet Planning Engine
 
-![Version](https://img.shields.io/badge/version-0.8.0-red)
+![Version](https://img.shields.io/badge/version-0.9.0-red)
 ![Python](https://img.shields.io/badge/Python-3.13-yellow)
 ![Status](https://img.shields.io/badge/status-in_development-orange)
 
@@ -14,7 +14,7 @@ The long-term goal is a professional desktop application for dietitians, with fl
 
 [Meal guide](docs/meal.md) · [Scientific standards](SCIENTIFIC_STANDARDS.md) · [Architecture](ARCHITECTURE.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md)
 
-The command-line interface and linked project guides are in Turkish.
+The desktop interface, console and linked project guides are in Turkish.
 
 > **Educational use only.** Use fictional data only. See the [disclaimer](#disclaimer).
 
@@ -33,6 +33,8 @@ The command-line interface and linked project guides are in Turkish.
 - USDA food composition data, Turkish food search, and household measures
 - Home and food service recipes, cooking estimates, and single-meal analysis
 - Daily meal planning with energy distribution and nutrient data coverage
+- Disease-specific educational profiles, carbohydrate counting and laboratory comparisons
+- Training-day analysis and portion optimization with personal targets
 - Automated testing
 
 ## Technology Stack
@@ -59,6 +61,10 @@ Use the desktop menu editor or console Menu 40 to review hypertension, cardiovas
 ## Sports nutrition in v0.8.0
 
 [Training day analysis](docs/sports.md) is available in the editor and console option 42. Compare daily carbohydrate and protein references across four training loads, review personal targets, and inspect timing, leucine and BCAAs by meal. Missing available carbohydrate stays unknown even when total carbohydrate is present.
+
+## Menu optimization in v0.9.0
+
+[Console option 43 and the menu editor](docs/optimization.md) search the portion sizes you allow for existing foods and recipes. Compare energy and macronutrient targets with optional sodium and fiber constraints. Review the changes before applying them to the session plan. Allergy, cost and preference checks remain manual.
 
 ## Project Structure
 
@@ -190,6 +196,9 @@ You can build a meal without opening a case. **The meal draft stays active when 
 | 38 | Adult CKD scenarios and daily plan comparisons |
 | 39 | Adult diabetes meal planning and carbohydrate counting (1 or 2 for basic, 1+ or 2+ for advanced, 1i or 2i for the insulin exercise) |
 | 40 | Clinical meal plan comparisons |
+| 41 | Laboratory measurements, report intervals and earlier sample comparisons |
+| 42 | Training loads, meal timing, carbohydrate, protein and BCAAs |
+| 43 | Portion optimization with a preview and explicit confirmation |
 
 NutriCore covers selected components of GLIM and EWGSOP2. It compares unintentional weight loss against GLIM criteria and grip strength and appendicular skeletal muscle mass index against EWGSOP2 thresholds. These comparisons do not constitute a full assessment.
 
@@ -201,7 +210,7 @@ NutriCore covers selected components of GLIM and EWGSOP2. It compares unintentio
 
 ## Testing
 
-The automated test suite includes automated checks for scenario eligibility, missing nutrients and comparison boundaries. The [isolated PowerShell test command](AGENTS.md#güvenli-test) uses temporary databases. Software testing and clinical validation are separate processes.
+The test suite includes checks for scenario eligibility, missing nutrients and comparison boundaries. The [isolated PowerShell test command](AGENTS.md#güvenli-test) uses temporary databases. Software testing and clinical validation are separate processes.
 
 ## Development Roadmap
 
@@ -238,17 +247,17 @@ Checked items represent implemented software features. Clinical validation is tr
 - [x] v0.6.0 — Disease-specific nutrition modules
 - [x] v0.7.0 — Biochemical assessment and laboratory result interpretation
 - [x] v0.8.0 — Advanced sports nutrition
+- [x] v0.9.0 — Intelligent menu optimization
 
 ### Planned releases
 
-- [ ] **v0.9.0 — Intelligent menu optimization**
-- [ ] v1.0.0 — Comprehensive stable release
+- [ ] **v1.0.0 — Comprehensive stable release**
 
 ### Additional goals from the original roadmap
 
 These goals remain open. Their full scope has no separate release date.
 
-- [ ] Macronutrient optimization
+- [ ] Macronutrient optimization (portion search is available in v0.9.0)
 - [ ] Micronutrient assessment
 - [ ] Personalized meal planning
 - [ ] Clinical conflict detection

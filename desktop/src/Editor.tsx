@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowDown, ArrowUp, GripVertical, Plus, Search, Trash2, X } from 'lucide-react'
 import { Diabetes } from './Diabetes'
+import { Optimize } from './Optimize'
 import { PlanReview } from './PlanReview'
 import { Kidney } from './Kidney'
 import { message, request } from './api'
@@ -219,5 +220,6 @@ export function Editor() {
         </section>}
       </div>
     </div>
+    <Optimize key={JSON.stringify(meals)} meals={meals} ready={!!report} update={update}/>
   </div>
 }

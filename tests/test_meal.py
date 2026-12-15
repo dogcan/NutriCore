@@ -352,3 +352,16 @@ def test_desktop_sports(ready):
     report = respond({"action":"sports","meals":[meal],"scenario":data})
     assert report["tables"][0]["rows"][0][1:5] == ["—", "—", "350–490", "Veri eksik"]
     assert report["tables"][1]["rows"][0][2:6] == ["60 dk önce","20,715","—","0,39"]
+
+
+def test_desktop_optimization(ready):
+    from app.services.desktop import respond
+    meal = {"name":"Ara","at":"","lines":[{"fdc":"171688","grams":"150"}]}
+    data = dict(targets={"energy":"52"}, allowed=["100"], confirmed=True)
+    payload = {"action":"optimize","meals":[meal],"scenario":data}
+    result = respond(payload)
+    assert result["changes"][0]["grams"] == "100"
+    assert meal["lines"][0]["grams"] == "150"
+    assert any(row[1:4] == ["78","52","52"] for row in result["rows"])
+    data["confirmed"] = False
+    assert "error" in respond(payload)
