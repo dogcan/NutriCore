@@ -224,12 +224,15 @@ def run():
         print("10 Örnek vaka aç   11 Vaka değiştir   12 Enerji karşılaştırması   13 Yöntem seçimi   14 Aktivite ve TEE   15 Ağırlık yönetimi   16 Klinik stres   17 Makrolar   18 Protein   19 Sıvı   20 Mineraller")
         print("21 Merkezi vaka raporu   22 Besin veri tabanı   23 USDA SR Legacy   24 Türkçe ara   25 Filtre ve karşılaştır   26 Genişletilmiş veriler")
         print("27 Porsiyon ve ev ölçüleri   28 Tarifler   29 Pişirme analizi   30 Standart gramajlar")
-        print("31 Reçete ve USDA eşleştirme   32 Bütünleşik analiz   33 Öğün analizi   34 Günlük beslenme planı   35 Hedef karşılaştırması   36 Besin değişimi   37 Danışan kayıtları   38 KBH ve günlük plan   39 Diyabet ve KH sayımı   0 Çıkış")
+        print("31 Reçete ve USDA eşleştirme   32 Bütünleşik analiz   33 Öğün analizi   34 Günlük beslenme planı   35 Hedef karşılaştırması   36 Besin değişimi   37 Danışan kayıtları   38 KBH ve günlük plan   39 Diyabet ve KH sayımı   40 Klinik plan karşılaştırması   0 Çıkış")
         try:
             op=ask("Seçim")
             if op=="0":
                 if not (session.cases or meal_lines or daily_plan) or ask("Oturum verileri silinecek. Çık? e/h","h")=="e":
                     return
+            elif op=="40":
+                from app.services.profile_view import menu
+                menu(ask, daily_plan)
             elif op=="39":
                 from app.services.diabetes_view import diabetes_menu
                 diabetes_menu(ask, daily_plan)

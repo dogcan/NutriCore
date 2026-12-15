@@ -2,7 +2,7 @@
 
 ### Clinical Nutrition Decision Support & Diet Planning Engine
 
-![Version](https://img.shields.io/badge/version-0.6.0--dev.4-red)
+![Version](https://img.shields.io/badge/version-0.6.0-red)
 ![Python](https://img.shields.io/badge/Python-3.13-yellow)
 ![Status](https://img.shields.io/badge/status-in_development-orange)
 
@@ -48,6 +48,10 @@ The command-line interface and linked project guides are in Turkish.
 | Tauri 2 and Rust | Windows desktop shell |
 | React, TypeScript and Tailwind CSS | Desktop interface |
 
+## Disease-specific education in v0.6.0
+
+Use the desktop menu editor or console Menu 40 to review hypertension, cardiovascular nutrition, MASLD, irritable bowel syndrome, obesity or metabolic syndrome scenarios. Review one fictional adult profile at a time. The report separates user inputs, nutrient totals, guideline comparisons and personal targets. See the [profile guide in Turkish](docs/profiles.md).
+
 ## Project Structure
 
 - desktop — Tauri application and browser tests
@@ -59,9 +63,9 @@ The command-line interface and linked project guides are in Turkish.
 - app/utils — Shared utilities
 - tests — Automated tests
 
-## Clinical modules in development
+## Diabetes and kidney disease
 
-The fourth preview adds an optional insulin arithmetic exercise for fictional adult cases. Select delivery method and insulin type separately. Enter a 24-hour total including basal and bolus insulin. A rough ratio estimate is shown separately. Only a manually entered meal ratio can produce the theoretical carbohydrate component. Never use the result to inject insulin, adjust a pump or correct glucose. See the [exercise guide in Turkish](docs/diabetes.md#insülin-ünitesi-alıştırması).
+The diabetes module includes an optional insulin arithmetic exercise for fictional adult cases. Select delivery method and insulin type separately. Enter a 24-hour total including basal and bolus insulin. A rough ratio estimate is shown separately. Only a manually entered meal ratio can produce the theoretical carbohydrate component. Never use the result to inject insulin, adjust a pump or correct glucose. See the [exercise guide in Turkish](docs/diabetes.md#insülin-ünitesi-alıştırması).
 
 The desktop and console include [carbohydrate counting](docs/diabetes.md) by food, meal and day. The optional advanced exercise compares a learner's carbohydrate estimate with planned grams. It displays manually entered insulin-to-carbohydrate ratios, insulin sensitivity factors and fictional pre- and post-meal glucose values. Entries stay in memory. No insulin dose is recommended.
 
@@ -177,6 +181,7 @@ You can build a meal without opening a case. **The meal draft stays active when 
 | 37 | Save, open, back up, recover and delete fictional cases |
 | 38 | Adult CKD scenarios and daily plan comparisons |
 | 39 | Adult diabetes meal planning and carbohydrate counting (1 or 2 for basic, 1+ or 2+ for advanced, 1i or 2i for the insulin exercise) |
+| 40 | Clinical meal plan comparisons |
 
 NutriCore covers selected components of GLIM and EWGSOP2. It compares unintentional weight loss against GLIM criteria and grip strength and appendicular skeletal muscle mass index against EWGSOP2 thresholds. These comparisons do not constitute a full assessment.
 
@@ -188,7 +193,7 @@ NutriCore covers selected components of GLIM and EWGSOP2. It compares unintentio
 
 ## Testing
 
-The v0.6.0 development build includes automated checks for scenario eligibility, missing nutrients and comparison boundaries. The [isolated PowerShell test command](AGENTS.md#güvenli-test) uses temporary databases. Software testing and clinical validation are separate processes.
+The automated test suite includes automated checks for scenario eligibility, missing nutrients and comparison boundaries. The [isolated PowerShell test command](AGENTS.md#güvenli-test) uses temporary databases. Software testing and clinical validation are separate processes.
 
 ## Development Roadmap
 
@@ -222,11 +227,11 @@ Checked items represent implemented software features. Clinical validation is tr
 - [x] v0.3.7 — Shared calculation services
 - [x] v0.4.0 — Desktop application with an initial graphical interface
 - [x] v0.5.0 — Visual diet and menu editor
+- [x] v0.6.0 — Disease-specific nutrition modules
 
 ### Planned releases
 
-- [ ] **v0.6.0 — Disease-specific nutrition modules**
-- [ ] v0.7.0 — Biochemical assessment and laboratory result interpretation
+- [ ] **v0.7.0 — Biochemical assessment and laboratory result interpretation**
 - [ ] v0.8.0 — Advanced sports nutrition
 - [ ] v0.9.0 — Intelligent menu optimization
 - [ ] v1.0.0 — Comprehensive stable release

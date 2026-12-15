@@ -2,6 +2,10 @@
 
 Yerel Git etiketlerinden derlenen özet. İlk dönemler sürüm aralıklarıyla gösterilmiştir.
 
+## v0.6.0 · 15 Aralık 2026 · Hastalıklara özgü klinik modüller
+
+Menü 40 ve PlanReview.tsx, app/services/profile_view.py üzerinden app/clinical/plan_profiles.py kurallarını kullanır. [Klinik plan kılavuzu](docs/profiles.md) ilk örneklerin kapsamını açıklar. KBH ve diyabet akışları ayrı kalır.
+
 ## v0.6.0-dev.4 · 15 Aralık 2026 · İnsülin ünitesi alıştırması
 
 - [Diyabet modülünde](docs/diabetes.md) yöntem, insülin türü ve günlük toplam alanları eklendi. Yaklaşık İ/K tahmini ve elle girilen oranla hesaplanan teorik öğün KH bileşeni ayrı sunulur. Tedavi dozu ve pompa ayarı önerilmez.

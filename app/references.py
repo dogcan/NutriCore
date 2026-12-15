@@ -135,6 +135,12 @@ WHO = "https://www.who.int/news-room/fact-sheets/detail/sodium-reduction"
 
 # Each supplemental URL has a stable key. Only SOURCES entries have review metadata.
 LINKS = {
+    "aha_sfa": "https://www.heart.org/en/healthy-living/healthy-eating/eat-smart/fats/saturated-fats",
+    "fat_energy": "https://www.nal.usda.gov/programs/fnic",
+    "masld_2024": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11299976/",
+    "nice_ibs": "https://www.nice.org.uk/guidance/cg61/chapter/Recommendations",
+    "nice_energy": "https://www.nice.org.uk/guidance/ng246/chapter/Physical-activity-and-diet",
+    "nhlbi_metabolic": "https://www.nhlbi.nih.gov/health/metabolic-syndrome/treatment",
     "ucsf_insulin_math": "https://diabetesteachingcenter.ucsf.edu/about-diabetes/type-2-diabetes/use-insulin-type-2-diabetes/calculating-insulin-dose",
     "ada_easd_adults_2026": "https://doi.org/10.2337/dci26-0122",
     "cdc_carb_count": "https://www.cdc.gov/diabetes/healthy-eating/carb-counting-manage-blood-sugar.html",

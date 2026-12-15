@@ -70,3 +70,7 @@ Denetim kodun tablolara ve denklemlere aktarımını kapsar. Klinik geçerlilik,
 - Yaklaşık İ/K (g/ünite) = 500 / bildirilen 24 saatlik toplam ünite. Bu değer öğün hesabına aktarılmaz.
 - Teorik öğün KH bileşeni (ünite) = planlanan toplam KH (g) / o öğün için elle girilen doğrulanmış İ/K (g/ünite). Tüm girdiler pozitif ve KH tam olmalı. Cihaz doz adımı uygulanmaz. Üç ondalık yalnız ekran gösterimidir.
 - Hesaplanabilen bileşenler toplamı bildirilen günlük toplama eşit veya daha büyükse sonuç gizlenir. Bu bir örnek tutarlılığı kontrolüdür. Altında kalan sonuçlar güvenli kabul edilemez. Aktif insülin, glukoz eğilimi, düzeltme ve bazal gereksinim modellenmez.
+
+## Menü 40 · 15 Aralık 2026
+
+[Klinik kaynak ve kapsam kaydı](docs/profiles.md) birimleri, karşılaştırma işaretlerini, nüfusu ve dışlamaları tanımlar. WHO, AHA, USDA ve NHLBI çevrimiçi sayfaları, NICE CG61 ve NG246 ile 2024 MASLD rehberinin ilgili bölümleri kontrol edildi. [MASLD düzeltme kaydı](https://doi.org/10.1159/000541386) bulundu. Düzeltmenin tam metni bağımsız doğrulanmadı. Yazılım eğitim amaçlıdır.

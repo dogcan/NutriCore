@@ -1,6 +1,6 @@
 # NutriCore mimarisi ve devralma raporu
 
-15 Aralık 2026 · v0.5.0 · Görsel diyet ve menü editörü · Windows · Python 3.13.16 · Pydantic 2.14.4 · pytest 9.2.0
+15 Aralık 2026 · v0.6.0 · Hastalıklara özgü klinik modüller · Windows · Python 3.13.16 · Pydantic 2.14.4 · pytest 9.2.0
 
 Yerel main, origin/main izleme kaydı ve v0.3.1 etiketi inceleme başında aynı commit üzerindeydi. Çalışma ağacı temizdi. Uzak sunucu yeniden sorgulanmadı. README sürüm rozeti inceleme sonrasında güncellendi.
 
@@ -107,3 +107,7 @@ app/clinical/carb_counting.py, Line.scaled ile satır katkısını ve aynı gün
 ### İnsülin ünitesi alıştırması
 
 Menü 39 ve desktop/src/Diabetes.tsx, mevcut gözlem satırlarını app/services/diabetes_view.py üzerinden app/clinical/insulin_exercise.py ile değerlendirir. Kapsam onayı ve yöntem denetimi Python tarafında yapılır. İ/K tahmini öğün hesabının girdisi değildir. Plan veya form değiştiğinde onay ve önceki sonuç temizlenir. SQLite ve kalıcı vaka şeması değişmedi.
+
+## v0.6.0 Hastalıklara özgü klinik modüller
+
+Menü 40 ve PlanReview.tsx, app/services/profile_view.py üzerinden app/clinical/plan_profiles.py kurallarını kullanır. [Klinik plan kılavuzu](docs/profiles.md) ilk örneklerin kapsamını açıklar. KBH ve diyabet akışları ayrı kalır.

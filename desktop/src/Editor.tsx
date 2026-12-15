@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowDown, ArrowUp, GripVertical, Plus, Search, Trash2, X } from 'lucide-react'
 import { Diabetes } from './Diabetes'
+import { PlanReview } from './PlanReview'
 import { Kidney } from './Kidney'
 import { message, request } from './api'
 
@@ -148,6 +149,7 @@ export function Editor() {
     </section>
     <Kidney meals={meals} ready={!!report}/>
     <Diabetes meals={meals} ready={!!report}/>
+    <PlanReview meals={meals} ready={!!report}/>
     <div className="plan">
       <div className="grid gap-4 min-w-0">
         {meals.map((m,i) => {

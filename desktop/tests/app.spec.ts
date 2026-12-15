@@ -59,6 +59,12 @@ test('build, adjust, drag and clear a plan', async ({page}) => {
         if (payload.action === 'kidney') return payload.scenario.matched
           ? {profile:'G4 değerlendirmesi',rows:[],sources:[],note:'Kurgusal örnek'}
           : {error:'Kapsam eksik'}
+        if (payload.action === 'review_options') return {scope:'Uygun örnek', matched:'Eşleşen gün',
+          profiles:{ht:{title:'Hipertansiyon',eligible:'Sodyum kapsamı',fields:{salt:'Ek tuz'}}}}
+        if (payload.action === 'review') return payload.scenario.matched ? {
+          title:'Hipertansiyon sonucu',tables:[{caption:'Tuz',headers:['g'],rows:[[payload.scenario.salt]]}],
+          notes:[],sources:[]
+        } : {error:'Kapsam eksik'}
         if (payload.action === 'search') return [{fdc:'171688',name:'Elma',original:'Apples, raw'}]
         if (payload.action === 'plan') {
           const grams = Number(payload.meals[0].lines[0].grams)
@@ -83,6 +89,14 @@ test('build, adjust, drag and clear a plan', async ({page}) => {
   await page.screenshot({path:'test-results/editor.png',fullPage:true})
   await page.setViewportSize({width:900,height:680})
   await expect.poll(() => page.evaluate(() => document.body.scrollWidth)).toBe(900)
+  const review = page.locator('.review')
+  await review.locator('summary').click()
+  await review.getByLabel('Klinik profil').selectOption('ht')
+  await review.getByLabel('Ek tuz').fill('1,5')
+  await review.getByLabel('Eşleşen gün').check()
+  await review.getByRole('button').click()
+  await expect(review.getByRole('cell',{name:'1,5'})).toBeVisible()
+  await review.locator('summary').first().click()
   const dm = page.locator('.diabetes')
   await dm.locator('summary').click()
   await dm.getByLabel('Diyabet tipi').selectOption('T1')
@@ -127,6 +141,8 @@ test('build, adjust, drag and clear a plan', async ({page}) => {
   await expect(page.getByText('G4 değerlendirmesi')).toBeVisible()
   await dm.getByLabel('KH tahmini (g)').fill('10')
   await page.getByLabel('Net gram').fill('0')
+  await expect(review.locator('table')).toHaveCount(0)
+  await expect(review.getByLabel('Ek tuz')).toHaveValue('')
   await expect(dm.getByLabel('KH tahmini (g)')).toHaveValue('')
   await expect(dm.getByRole('table')).toHaveCount(0)
   await expect(dm.getByLabel('Diyabet planı')).not.toBeChecked()

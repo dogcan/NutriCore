@@ -330,3 +330,15 @@ def test_desktop_diabetes(ready):
     assert respond(payload)["totals"][1][-1] == "-1922"
     data["matched"] = False
     assert "error" in respond(payload)
+
+
+def test_desktop_review(ready):
+    from app.services.desktop import respond
+    meal = {"name":"Ara", "at":"", "lines":[{"fdc":"171688", "grams":"150"}]}
+    for key in respond({"action":"review_options"})["profiles"]:
+        data = dict(profile=key, age=40, matched=True, eligible=True, scope=True, salt="1",
+                    cups="0", drinks="0", tee="2200")
+        report = respond({"action":"review","scenario":data,"meals":[meal]})
+        assert report["tables"][1]["rows"][0][2] == "Ara"
+        if key == "ht":
+            assert report["tables"][0]["rows"][1][1] == "401,5"
