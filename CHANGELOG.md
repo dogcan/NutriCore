@@ -2,6 +2,10 @@
 
 Yerel Git etiketlerinden derlenen özet. İlk dönemler sürüm aralıklarıyla gösterilmiştir.
 
+## v0.3.6 · 15 Aralık 2026 · Kalıcı danışan kayıtları
+
+[Menü 37](docs/clients.md) kurgusal vakaları ayrı kaydeder, açar, yedekler ve siler.
+
 ## v0.3.5 · 15 Aralık 2026 · Besin değişimi
 
 - [Menü 36](docs/exchanges.md) günlük plandaki bir satır için tek ögeye veya klasik değişim grubuna göre alternatif hesaplar. Önizlemede günlük değerler karşılaştırılır. Yalnızca onaylanan seçim oturum planını değiştirir.

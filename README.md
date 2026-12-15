@@ -2,7 +2,7 @@
 
 ### Clinical Nutrition Decision Support & Diet Planning Engine
 
-![Version](https://img.shields.io/badge/version-0.3.5-red)
+![Version](https://img.shields.io/badge/version-0.3.6-red)
 ![Python](https://img.shields.io/badge/Python-3.13-yellow)
 ![Status](https://img.shields.io/badge/status-in_development-orange)
 
@@ -55,6 +55,10 @@ The command-line interface and linked project guides are in Turkish.
 - app/database — Database components
 - app/utils — Shared utilities
 - tests — Automated tests
+
+## Fictional client records in v0.3.6
+
+**Menu 37** saves a snapshot of the active case on request. Each save creates a separate record. Meal plans, stress settings and report preferences stay in memory. The local file and separate backups use Windows user protection. Keep access to the original user profile. Delete backups separately. See the [storage guide in Turkish](docs/clients.md).
 
 ## Food alternatives and exchanges in v0.3.5
 
@@ -116,7 +120,7 @@ From the project directory, run the following command to start NutriCore again.
 3. Select **33 → 1** to add a food. Enter `173424` for a hard-boiled egg, choose `0` to enter grams directly, and enter `50`.
 4. Repeat with `171688` for 150 g of apple with skin. Select **33 → 6** to see all nutrients and each item's contribution.
 
-You can build a meal without opening a case. **The meal draft stays active when you switch cases.** Clear it with **33 → 7** before starting a meal for another case. Closing the application clears all session cases and the meal draft. The catalog, custom measures, and saved recipes remain in SQLite.
+You can build a meal without opening a case. **The meal draft stays active when you switch cases.** Clear it with **33 → 7** before starting a meal for another case. Closing the application clears the session and meal draft. Explicitly saved cases remain available. The catalog, custom measures, and saved recipes remain in SQLite.
 
 ## Menu guide
 
@@ -130,6 +134,7 @@ You can build a meal without opening a case. **The meal draft stays active when 
 | 34 | Daily meal planning, nutrient totals, and energy distribution |
 | 35 | Daily plan comparison against individual targets or manual ranges |
 | 36 | Food alternatives and exchanges |
+| 37 | Save, open, back up, recover and delete fictional cases |
 
 NutriCore covers selected components of GLIM and EWGSOP2. It compares unintentional weight loss against GLIM criteria and grip strength and appendicular skeletal muscle mass index against EWGSOP2 thresholds. These comparisons do not constitute a full assessment.
 
@@ -141,7 +146,7 @@ NutriCore covers selected components of GLIM and EWGSOP2. It compares unintentio
 
 ## Testing
 
-All 920 automated tests passed for v0.3.5. The [isolated PowerShell test command](AGENTS.md#güvenli-test) uses temporary databases. Software testing and clinical validation are separate processes.
+All 927 automated tests passed for v0.3.6. The [isolated PowerShell test command](AGENTS.md#güvenli-test) uses temporary databases. Software testing and clinical validation are separate processes.
 
 ## Development Roadmap
 
@@ -171,11 +176,11 @@ Checked items represent implemented software features. Clinical validation is tr
 - [x] v0.3.3 — Daily meal planning
 - [x] v0.3.4 — Compare nutrient intake with individual targets
 - [x] v0.3.5 — Food alternatives and exchanges
+- [x] v0.3.6 — Persistent client records
 
 ### Planned releases
 
-- [ ] **v0.3.6 — Persistent client records**
-- [ ] v0.3.7 — Shared calculation services
+- [ ] **v0.3.7 — Shared calculation services**
 - [ ] v0.4.0 — Desktop application with an initial graphical interface
 - [ ] v0.5.0 — Visual diet and menu editor
 - [ ] v0.6.0 — Disease-specific nutrition modules

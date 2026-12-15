@@ -1,6 +1,6 @@
 # NutriCore mimarisi ve devralma raporu
 
-15 Aralık 2026 · v0.3.5 · Besin değişimi · Windows · Python 3.13.16 · Pydantic 2.14.4 · pytest 9.2.0
+15 Aralık 2026 · v0.3.6 · Kalıcı danışan kayıtları · Windows · Python 3.13.16 · Pydantic 2.14.4 · pytest 9.2.0
 
 Yerel main, origin/main izleme kaydı ve v0.3.1 etiketi inceleme başında aynı commit üzerindeydi. Çalışma ağacı temizdi. Uzak sunucu yeniden sorgulanmadı. README sürüm rozeti inceleme sonrasında güncellendi.
 
@@ -71,3 +71,11 @@ Menü 35 günlük planı yeniden hesaplar. app/clinical/targets.py aktif vaka te
 ## v0.3.5 besin değişimi
 
 Menü 36, app/engine/exchange.py ile yeni satırı hesaplar. app/services/exchange_view.py günlük planın kopyasını karşılaştırır ve onayla oturuma uygular. [Kılavuz](docs/exchanges.md)
+
+## v0.3.6 danışan şeması ve geçiş planı
+
+Yalnız kurgusal eğitim vakaları. İlk açık kayıtta kullanıcı profilinde NutriCore/clients.sqlite3 oluşturulur. foods.sqlite3 ve mevcut katalog geçişleri değişmez. Ayrı uygulama kimliği, user_version 1 ve records(id TEXT PRIMARY KEY, payload BLOB) kullanılır. Kimlik rastgele üretilir. Etiket ve Case içeriği Windows DPAPI ile kullanıcı kapsamında birlikte korunur. Her yüklemede Pydantic doğrulaması yapılır. Uygulama içinde hesap ve rol yönetimi yoktur.
+
+Menü 37 ile vaka başına ayrı şifreli yedek alınır. Geri dönüşte önce yedeği doğrula ve oturuma aç. Kontrolden sonra yeni kayıt olarak kaydet. Mevcut kayıtların üstüne yazma. İleride şema değişiminden önce tüm kayıtları ayrı yedekle, boş hedefte yeni sürümü kur, kayıtları doğrulayarak aktar, sayıları ve içerikleri karşılaştır. Sorun halinde eski dosyaya ve eski uygulamaya dön. Bilinmeyen sürüm ve kimlikte otomatik geçiş yoktur.
+
+Kayıt ve yedek kullanıcı silene kadar ayrı tutulur. Silme oturuma ve diğer kopyalara yayılmaz. Windows profil kaybı yedeklerin açılmasını engelleyebilir. Gerçek danışan verileri için yetkilendirme, saklama ve kurtarma politikaları ayrıca belirlenmelidir.

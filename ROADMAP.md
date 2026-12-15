@@ -1,6 +1,6 @@
 # NutriCore yol haritası
 
-Geliştirici Mehmet Doğcan Gündeş. Amaç bilimsel kaynakları izlenebilen, kişiselleştirilebilir profesyonel diyetisyen karar desteği ve beslenme analizi. Güncel sürüm [v0.3.5](CHANGELOG.md).
+Geliştirici Mehmet Doğcan Gündeş. Amaç bilimsel kaynakları izlenebilen, kişiselleştirilebilir profesyonel diyetisyen karar desteği ve beslenme analizi. Güncel sürüm [v0.3.6](CHANGELOG.md).
 
 | Sürüm | Kapsam |
 |---|---|
@@ -8,7 +8,7 @@ Geliştirici Mehmet Doğcan Gündeş. Amaç bilimsel kaynakları izlenebilen, ki
 | v0.3.3 | [Günlük beslenme planı](docs/daily.md) · tamamlandı |
 | v0.3.4 | [Hedeflerle besin alımını karşılaştırma](docs/targets.md) · tamamlandı |
 | v0.3.5 | [Besin alternatifleri ve değişim sistemi](docs/exchanges.md) · tamamlandı |
-| v0.3.6 | Kalıcı danışan kayıtları |
+| v0.3.6 | [Kalıcı danışan kayıtları](docs/clients.md) · tamamlandı |
 | v0.3.7 | Ortak hesaplama servisleri |
 | v0.4.0 | İlk grafik kullanıcı arayüzü |
 | v0.5.0 | Görsel diyet ve menü editörü |
