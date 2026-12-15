@@ -15,6 +15,12 @@ def dispatch(payload):
     if not isinstance(payload, dict):
         raise ValueError
     action = payload.get("action")
+    if action == "laboratory":
+        from app.clinical.laboratory import evaluate
+        try:
+            return evaluate(payload.get("scenario"))
+        except ValueError as exc:
+            return {"error": str(exc)}
     if action == "kidney_options":
         from app.clinical.kidney import PROFILES, CHECKS, WEIGHTS
         return {"profiles": PROFILES, "checks": CHECKS, "weights": WEIGHTS}

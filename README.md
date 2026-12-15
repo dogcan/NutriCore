@@ -2,7 +2,7 @@
 
 ### Clinical Nutrition Decision Support & Diet Planning Engine
 
-![Version](https://img.shields.io/badge/version-0.6.0-red)
+![Version](https://img.shields.io/badge/version-0.7.0-red)
 ![Python](https://img.shields.io/badge/Python-3.13-yellow)
 ![Status](https://img.shields.io/badge/status-in_development-orange)
 
@@ -51,6 +51,10 @@ The command-line interface and linked project guides are in Turkish.
 ## Disease-specific education in v0.6.0
 
 Use the desktop menu editor or console Menu 40 to review hypertension, cardiovascular nutrition, MASLD, irritable bowel syndrome, obesity or metabolic syndrome scenarios. Review one fictional adult profile at a time. The report separates user inputs, nutrient totals, guideline comparisons and personal targets. See the [profile guide in Turkish](docs/profiles.md).
+
+## Laboratory assessment in v0.7.0
+
+[Console option 41 and the desktop laboratory workspace](docs/laboratory.md) compare fictional quantitative measurements with the reporting laboratory’s own one-sided or two-sided intervals. The optional difference uses a confirmed comparable earlier sample. Results stay in memory. The tool does not diagnose conditions, infer ranges or convert units.
 
 ## Project Structure
 
@@ -228,11 +232,11 @@ Checked items represent implemented software features. Clinical validation is tr
 - [x] v0.4.0 — Desktop application with an initial graphical interface
 - [x] v0.5.0 — Visual diet and menu editor
 - [x] v0.6.0 — Disease-specific nutrition modules
+- [x] v0.7.0 — Biochemical assessment and laboratory result interpretation
 
 ### Planned releases
 
-- [ ] **v0.7.0 — Biochemical assessment and laboratory result interpretation**
-- [ ] v0.8.0 — Advanced sports nutrition
+- [ ] **v0.8.0 — Advanced sports nutrition**
 - [ ] v0.9.0 — Intelligent menu optimization
 - [ ] v1.0.0 — Comprehensive stable release
 

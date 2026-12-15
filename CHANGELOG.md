@@ -2,6 +2,10 @@
 
 Yerel Git etiketlerinden derlenen özet. İlk dönemler sürüm aralıklarıyla gösterilmiştir.
 
+## v0.7.0 · 15 Aralık 2026 · Biyokimyasal değerlendirme
+
+Menü 41 ve masaüstü Laboratuvar bölümünde raporun kendi sayısal sınırları ve isteğe bağlı iki tarih arasındaki fark değerlendirilir. Ortak Python modülü app/clinical/laboratory.py Decimal ile karşılaştırır. Aktif vakaya veya SQLite’a veri yazılmaz. Klinik eşik, tanı ve birim dönüşümü yoktur.
+
 ## v0.6.0 · 15 Aralık 2026 · Hastalıklara özgü klinik modüller
 
 Menü 40 ve PlanReview.tsx, app/services/profile_view.py üzerinden app/clinical/plan_profiles.py kurallarını kullanır. [Klinik plan kılavuzu](docs/profiles.md) ilk örneklerin kapsamını açıklar. KBH ve diyabet akışları ayrı kalır.

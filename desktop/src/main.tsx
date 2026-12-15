@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Utensils, Activity, ArrowRight, BookOpen, Check, ChevronRight, ClipboardList, Database, FlaskConical, FolderOpen, Leaf, Moon, Plus, Save, Sun, UserRound } from 'lucide-react'
 import { example, Form, message, request, Summary } from './api'
+import { Laboratory } from './Laboratory'
 import { Editor } from './Editor'
 import './style.css'
 
@@ -91,7 +92,8 @@ function App() {
       <button aria-current={view === 'Vaka değerlendirmesi'} disabled={busy} onClick={() => setView('Vaka değerlendirmesi')}><ClipboardList/>Değerlendirme</button>
       <button aria-current={view === 'Kayıtlar'} disabled={busy} onClick={list}><FolderOpen/>Kayıtlar</button>
       <button aria-current={view === 'Menü editörü'} disabled={busy} onClick={() => setView('Menü editörü')}><Utensils/>Menü editörü</button>
-      <div className="mt-auto px-3 py-5 flex items-center gap-2 text-xs"><Database size={15}/> Yerel çalışma · v0.6.0</div>
+      <button aria-current={view === 'Laboratuvar'} disabled={busy} onClick={() => setView('Laboratuvar')}><FlaskConical/>Laboratuvar</button>
+      <div className="mt-auto px-3 py-5 flex items-center gap-2 text-xs"><Database size={15}/> Yerel çalışma · v0.7.0</div>
     </aside>
     <main>
       <header>
@@ -99,7 +101,8 @@ function App() {
         <button className="quiet" onClick={() => setDark(!dark)}>{dark ? <Sun/> : <Moon/>}{dark ? 'Açık tema' : 'Koyu tema'}</button>
       </header>
       <div hidden={view !== 'Menü editörü'} className="content"><Editor/></div>
-      <div hidden={view === 'Menü editörü'} className="content">
+      <div hidden={view !== 'Laboratuvar'} className="content"><Laboratory/></div>
+      <div hidden={view === 'Menü editörü' || view === 'Laboratuvar'} className="content">
         <div className="flex justify-between items-center mb-6">
           <h1>{view}</h1>
           <button disabled={busy} onClick={() => open({name:'', patient:{age:'',gender:'unknown',height_cm:'',weight_kg:''}})}><Plus/>Yeni vaka</button>

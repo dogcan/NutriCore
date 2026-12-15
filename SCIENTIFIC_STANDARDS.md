@@ -74,3 +74,7 @@ Denetim kodun tablolara ve denklemlere aktarımını kapsar. Klinik geçerlilik,
 ## Menü 40 · 15 Aralık 2026
 
 [Klinik kaynak ve kapsam kaydı](docs/profiles.md) birimleri, karşılaştırma işaretlerini, nüfusu ve dışlamaları tanımlar. WHO, AHA, USDA ve NHLBI çevrimiçi sayfaları, NICE CG61 ve NG246 ile 2024 MASLD rehberinin ilgili bölümleri kontrol edildi. [MASLD düzeltme kaydı](https://doi.org/10.1159/000541386) bulundu. Düzeltmenin tam metni bağımsız doğrulanmadı. Yazılım eğitim amaçlıdır.
+
+## 0.7.0 · Biyokimyasal değerlendirme
+
+15 Aralık 2026 · [MedlinePlus referans aralıkları](https://medlineplus.gov/lab-tests/how-to-understand-your-lab-results/) ve [uygulama kapsamı](docs/laboratory.md). Sayısal eşikler kurgusal rapora aittir. Tek taraflı ve açık sınırlar yuvarlamasız karşılaştırılır. Farkın klinik önemi yorumlanmaz.

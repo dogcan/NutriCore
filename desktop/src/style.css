@@ -76,3 +76,8 @@ summary { cursor:pointer; font-weight:600 }
 .diabetes th:first-child { width:25% }
 .diabetes table { width:100%; text-align:left; font-size:14px; margin:14px 0 }
 .diabetes td { font-variant-numeric:tabular-nums }
+
+.labs input[type=checkbox] { width:18px; height:18px; margin:0; flex:none }
+.labs section { overflow-wrap:anywhere }
+.labs td,.labs th { padding:10px 6px; border-bottom:1px solid var(--border) }
+.labs summary { cursor:pointer; font-weight:600 }

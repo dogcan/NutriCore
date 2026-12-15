@@ -1,6 +1,6 @@
 # NutriCore mimarisi ve devralma raporu
 
-15 Aralık 2026 · v0.6.0 · Hastalıklara özgü klinik modüller · Windows · Python 3.13.16 · Pydantic 2.14.4 · pytest 9.2.0
+15 Aralık 2026 · v0.7.0 · Biyokimyasal değerlendirme · Windows · Python 3.13.16 · Pydantic 2.14.4 · pytest 9.2.0
 
 Yerel main, origin/main izleme kaydı ve v0.3.1 etiketi inceleme başında aynı commit üzerindeydi. Çalışma ağacı temizdi. Uzak sunucu yeniden sorgulanmadı. README sürüm rozeti inceleme sonrasında güncellendi.
 
@@ -111,3 +111,7 @@ Menü 39 ve desktop/src/Diabetes.tsx, mevcut gözlem satırlarını app/services
 ## v0.6.0 Hastalıklara özgü klinik modüller
 
 Menü 40 ve PlanReview.tsx, app/services/profile_view.py üzerinden app/clinical/plan_profiles.py kurallarını kullanır. [Klinik plan kılavuzu](docs/profiles.md) ilk örneklerin kapsamını açıklar. KBH ve diyabet akışları ayrı kalır.
+
+## v0.7.0 Biyokimyasal değerlendirme
+
+Menü 41 ve masaüstü Laboratuvar bölümünde raporun kendi sayısal sınırları ve isteğe bağlı iki tarih arasındaki fark değerlendirilir. Ortak Python modülü app/clinical/laboratory.py Decimal ile karşılaştırır. Aktif vakaya veya SQLite’a veri yazılmaz. Klinik eşik, tanı ve birim dönüşümü yoktur.

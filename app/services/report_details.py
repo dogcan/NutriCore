@@ -57,4 +57,4 @@ def missing(case,pref):
         print("•",label)
     if not items:
         print("Kontrol edilen alanlar dolu.")
-    print("Kapsam • Biyokimyasal sonuçlar bu sürümde değerlendirilmiyor.")
+    print("Kapsam • Biyokimyasal değerlendirme Menü 41’de ayrı yapılır.")

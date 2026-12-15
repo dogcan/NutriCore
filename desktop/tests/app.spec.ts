@@ -153,3 +153,22 @@ test('build, adjust, drag and clear a plan', async ({page}) => {
   await page.getByLabel('Satırı kaldır').click()
   await expect(page.locator('.totals')).toContainText('İlk besini')
 })
+
+test('laboratory report remains local and can be cleared', async ({page}) => {
+  await page.addInitScript(() => Object.assign(window,{__TAURI_INTERNALS__:{
+    invoke:async (_:string,{payload}:any)=>payload.action==='laboratory' ?
+      {...payload.scenario,state:'Referans içinde',reference:'≤ 3'} : {bmi:'25',low:'50',high:'80'}
+  }}))
+  await page.goto('/')
+  await page.getByText('Laboratuvar',{exact:true}).click()
+  const labs=page.locator('.labs')
+  for(const [k,v] of Object.entries({test:'A',unit:'mg/L',lab:'B',sample:'Serum',date:'2026-01-01',value:'2',high:'3'}))
+    await labs.locator('[name='+k+']').fill(v)
+  await labs.locator('[name=right]').selectOption('≤')
+  await labs.locator('[name=matched]').check()
+  await labs.getByText('Karşılaştır ve ekle').click()
+  await expect(labs.locator('table')).toContainText('2 mg/L')
+  await expect(labs.locator('[name=matched]')).not.toBeChecked()
+  await labs.getByRole('button',{name:'Tabloyu temizle'}).click()
+  await expect(labs.locator('table')).toHaveCount(0)
+})
