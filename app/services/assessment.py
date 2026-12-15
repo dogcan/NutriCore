@@ -3,7 +3,7 @@ from dataclasses import replace
 from app.clinical.assessment import Preferences, compute
 from app.clinical.energy_choice import Context
 from app.clinical.goals import eligibility
-from app.engine.anthropometry import calculate_bmi, classify_bmi
+from app.services.calculations import body_summary
 from app.engine.weight_history import report as history_report
 from app.engine.fluid import reference, restricted
 from app.engine.minerals import references
@@ -24,7 +24,8 @@ def _body(case, pref, stress):
     sex = {"male":"Erkek","female":"Kadın"}.get(p.gender,"Belirsiz")
     print("\nNUTRICORE  |  MERKEZİ VAKA RAPORU  •  Eğitim amaçlı")
     print(f"{case.name}  |  {case.day}  |  {p.age} yaş  |  {sex}  |  {p.height_cm} cm  |  {p.weight_kg} kg")
-    print(f"BKİ {calculate_bmi(p):.2f}  •  {classify_bmi(p)}")
+    body = body_summary(case)
+    print(f"BKİ {body.bmi:.2f}  •  {body.category}")
     print("Çevre ölçümleri (cm)",", ".join(f"{TAPE.get(k,k)} {v}" for k,v in case.measures.model_dump(exclude_none=True).items()) or "Eksik • Menü 4")
     measurements(case)
     for label, data, labels in [("Beslenme",case.nutrition,FOOD),("Klinik",case.clinical,HEALTH)]:

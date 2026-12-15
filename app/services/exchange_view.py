@@ -1,11 +1,10 @@
 """Preview a replacement before updating the session plan."""
-from dataclasses import replace
 import sqlite3
 
 from app.database.catalog import read_catalog
 from app.database.meal import food_item
-from app.engine.daily import analyze_day
-from app.engine.exchange import PORTIONS, alternatives, positive, propose
+from app.services.calculations import PlanReport
+from app.engine.exchange import PORTIONS, alternatives, positive
 from app.references import LINKS
 from app.services.daily_view import index
 from app.services.integrated_view import fmt
@@ -23,7 +22,7 @@ def choose(ask, db, line):
         selected = choices[index(ask, "Eşleştirilecek öge", choices)]
         target = food_item(db, select_fdc(db, ask))
         print("Yalnız seçilen öge eşleştirilir •", selected.name)
-        return propose(line, target, selected.code), selected.code
+        return target, selected.code
     if mode != "2":
         raise ValueError("Yöntem olarak 1 veya 2 seç.")
     keys = alternatives(line.item)
@@ -34,26 +33,23 @@ def choose(ask, db, line):
     options = [food_item(db, key) for key in keys]
     for i, item in enumerate(options, 1):
         print(i, item.label, PORTIONS[item.fdc][1], "g/değişim")
-    return propose(line, options[index(ask, "Alternatif", options)]), None
+    return options[index(ask, "Alternatif", options)], None
 
 
-def differences(before, after, selected, full):
-    old = {n.code: n for n in before}
-    new = {n.code: n for n in after}
+def differences(rows, selected, full):
     print("Gün toplamı • önce → sonra • fark • ≥ bilinen katkı • — bilinmiyor")
-    for code, n in (old | new).items():
-        if not full and code not in ("energy", "carb_total", "protein", "fat", selected):
+    for row in rows:
+        n = row.nutrient
+        if not full and n.code not in ("energy", "carb_total", "protein", "fat", selected):
             continue
-        left = old[code].value if code in old else None
-        right = new[code].value if code in new else None
-        delta = "—"
-        if left and right and left.complete_amount is not None and right.complete_amount is not None:
-            delta = f"{right.amount - left.amount:+.4f}"
-        print(n.name, n.unit, fmt(left) if left else "—", "→", fmt(right) if right else "—", delta)
+        delta = "—" if row.difference is None else f"{row.difference:+.4f}"
+        left = fmt(row.before) if row.before else "—"
+        right = fmt(row.after) if row.after else "—"
+        print(n.name, n.unit, left, "→", right, delta)
 
 
 def exchange_menu(ask, plan):
-    before = analyze_day(plan)
+    report = PlanReport(plan)
     for i, entry in enumerate(plan, 1):
         print(i, entry.at, entry.name)
     pos = index(ask, "Öğün", plan)
@@ -65,18 +61,16 @@ def exchange_menu(ask, plan):
     original = lines[row]
     try:
         with read_catalog() as db:
-            replacement, selected = choose(ask, db, original)
+            target, selected = choose(ask, db, original)
     except (sqlite3.Error, OSError) as exc:
         raise ValueError("Besin kataloğu okunamadı.") from exc
-    lines[row] = replacement
-    candidate = list(plan)
-    candidate[pos] = replace(entry, lines=tuple(lines))
-    after = analyze_day(candidate)
+    preview = report.preview(pos, row, target, selected)
+    replacement = preview.replacement
     print(original.item.label, original.grams, "g →", replacement.item.label, replacement.grams, "g")
-    differences(before.nutrients, after.nutrients, selected, ask("Tüm ögeler? e/h", "h") == "e")
+    differences(preview.differences, selected, ask("Tüm ögeler? e/h", "h") == "e")
     print("Klinik eşdeğerlik garanti edilmez. Alerji, tercih, kültür ve bütçeyi ayrıca değerlendir.")
     if ask("Günlük planda bu satırı değiştir? e/h", "h") == "e":
-        plan[:] = candidate
+        plan[:] = preview.plan.entries
         print("Oturum planı güncellendi.")
     else:
         print("Plan değişmedi.")

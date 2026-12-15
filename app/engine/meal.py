@@ -59,6 +59,9 @@ class Line:
             return self.quantity
         return self.item.basis_g * self.quantity / self.item.servings
 
+    def contributions(self):
+        return tuple(replace(n, value=self.scaled(n.value)) for n in self.item.nutrients)
+
     def scaled(self, value):
         if value.amount is None:
             return value
@@ -77,8 +80,7 @@ def analyze(lines):
     lines = tuple(lines)
     if not lines:
         raise ValueError("Öğüne önce besin veya tarif ekle.")
-    groups = [tuple(replace(n, value=line.scaled(n.value)) for n in line.item.nutrients)
-              for line in lines]
+    groups = [line.contributions() for line in lines]
     return Meal(sum(line.grams for line in lines), combine(groups))
 
 

@@ -7,6 +7,7 @@ from app.database.meal import cooked_item, food_item, recipe_item
 from app.database.portions import multiply
 from app.database.recipes import load
 from app.engine.meal import Line, analyze
+from app.services.calculations import meal_report
 from app.services.integrated_view import fmt, select_analysis
 from app.services.recipe_view import ingredient
 
@@ -52,17 +53,18 @@ def add_line(op, ask):
 
 
 def display(lines, full=False):
-    meal = analyze(lines)
+    report = meal_report(lines)
+    meal = report.meal
     mass = f"{meal.grams:.4f}".rstrip("0").rstrip(".")
     print(f"Öğün toplamı {mass if mass != '0' else '<0.0001'} g • {len(lines)} satır")
     print("≥ bilinen katkı • — bilinmiyor • Kapsam = tam verili öğün satırları")
     print(f"{'Öge (birim)':<33}{'Toplam':>14}{'100 g':>14}   Kapsam   Eksik satır")
-    for n in meal.nutrients:
+    for n, density in zip(meal.nutrients, report.per100, strict=True):
         if not full and n.code not in SUMMARY:
             continue
         v = n.value
         gaps = ", ".join(map(str, v.gaps))
-        print(f"{n.name + ' (' + n.unit + ')':<33}{fmt(v):>14}{fmt(v.per100(meal.grams)):>14}"
+        print(f"{n.name + ' (' + n.unit + ')':<33}{fmt(v):>14}{fmt(density.value):>14}"
               f"   {v.size-len(v.gaps)}/{v.size}       {gaps}")
     if len(meal.nutrients) < 81:
         print("Genişletilmiş ögeler için Menü 26. Önceki satırları yeniden ekle.")
@@ -70,8 +72,8 @@ def display(lines, full=False):
         print("Satır katkıları • Eksik malzemeler tarifteki sıraya göredir.")
         for i, line in enumerate(lines, 1):
             print(i, line.item.label)
-            for n in line.item.nutrients:
-                v = line.scaled(n.value)
+            for n in report.contributions[i - 1]:
+                v = n.value
                 note = f" • eksik malzeme {v.gaps}" if v.gaps and v.size > 1 else ""
                 print(f"  {n.name} {fmt(v)} {n.unit}{note}")
 

@@ -2,7 +2,7 @@
 
 ### Clinical Nutrition Decision Support & Diet Planning Engine
 
-![Version](https://img.shields.io/badge/version-0.3.6-red)
+![Version](https://img.shields.io/badge/version-0.3.7-red)
 ![Python](https://img.shields.io/badge/Python-3.13-yellow)
 ![Status](https://img.shields.io/badge/status-in_development-orange)
 
@@ -59,6 +59,10 @@ The command-line interface and linked project guides are in Turkish.
 ## Fictional client records in v0.3.6
 
 **Menu 37** saves a snapshot of the active case on request. Each save creates a separate record. Meal plans, stress settings and report preferences stay in memory. The local file and separate backups use Windows user protection. Keep access to the original user profile. Delete backups separately. See the [storage guide in Turkish](docs/clients.md).
+
+## Shared calculation services in v0.3.7
+
+The console uses the same Python services available to future interfaces for BMI summaries, meal analysis, daily totals, target comparisons and exchange previews. These calculations run without opening a database. See the [service guide in Turkish](docs/calculations.md).
 
 ## Food alternatives and exchanges in v0.3.5
 
@@ -146,7 +150,7 @@ NutriCore covers selected components of GLIM and EWGSOP2. It compares unintentio
 
 ## Testing
 
-All 927 automated tests passed for v0.3.6. The [isolated PowerShell test command](AGENTS.md#güvenli-test) uses temporary databases. Software testing and clinical validation are separate processes.
+All 935 automated tests passed for v0.3.7. The [isolated PowerShell test command](AGENTS.md#güvenli-test) uses temporary databases. Software testing and clinical validation are separate processes.
 
 ## Development Roadmap
 
@@ -177,11 +181,11 @@ Checked items represent implemented software features. Clinical validation is tr
 - [x] v0.3.4 — Compare nutrient intake with individual targets
 - [x] v0.3.5 — Food alternatives and exchanges
 - [x] v0.3.6 — Persistent client records
+- [x] v0.3.7 — Shared calculation services
 
 ### Planned releases
 
-- [ ] **v0.3.7 — Shared calculation services**
-- [ ] v0.4.0 — Desktop application with an initial graphical interface
+- [ ] **v0.4.0 — Desktop application with an initial graphical interface**
 - [ ] v0.5.0 — Visual diet and menu editor
 - [ ] v0.6.0 — Disease-specific nutrition modules
 - [ ] v0.7.0 — Biochemical assessment and laboratory result interpretation

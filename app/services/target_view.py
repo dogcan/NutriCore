@@ -2,10 +2,10 @@
 import re
 from decimal import Decimal as D
 
+from app.services.calculations import PlanReport
 from app.clinical.targets import case_targets
-from app.engine.daily import analyze_day
 from app.engine.macros import PROFILES
-from app.engine.targets import Target, compare
+from app.engine.targets import Target
 from app.services.integrated_view import fmt
 
 
@@ -73,7 +73,7 @@ def target_menu(ask, plan, case, pref, stress):
     if not plan:
         print("Önce Menü 34 ile günlük plan oluştur.")
         return
-    day = analyze_day(plan)
+    report = PlanReport(plan)
     print("35 Günlük hedef karşılaştırması • Eğitim amaçlı")
     for i, entry in enumerate(plan, 1):
         print(i, entry.at, entry.name)
@@ -89,9 +89,9 @@ def target_menu(ask, plan, case, pref, stress):
             return
     elif mode == "2":
         print("Manuel hedefler yalnız bu karşılaştırmada kullanılır. Vaka tercihleri değişmez.")
-        targets = manual_targets(day, ask)
+        targets = manual_targets(report.day, ask)
         if not targets:
             return
     else:
         raise ValueError("1 veya 2 seç.")
-    display(compare(day, targets), plan)
+    display(report.compare_targets(targets), report.entries)

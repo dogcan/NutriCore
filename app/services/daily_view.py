@@ -1,5 +1,6 @@
 """Session-only daily plan. Menu 33 remains a separate meal draft."""
-from app.engine.daily import Entry, analyze_day, move_line, validate_details
+from app.engine.daily import Entry, move_line, validate_details
+from app.services.calculations import PlanReport
 from app.services.integrated_view import fmt
 from app.services.meal_view import meal_menu
 
@@ -12,7 +13,7 @@ def index(ask, label, items):
 
 
 def report(entries, full=False):
-    day = analyze_day(entries)
+    day = PlanReport(entries).day
     print("Öğün                          kcal         KH (g)     Protein (g)       Yağ (g)    Enerji payı")
     for i, (entry, meal) in enumerate(zip(entries, day.meals, strict=True)):
         values = {n.code: fmt(n.value) for n in meal.nutrients}
@@ -92,7 +93,7 @@ def daily_menu(ask, plan, draft):
             else:
                 raise ValueError("Listeden bir işlem seç.")
             if candidate:
-                analyze_day(candidate)
+                PlanReport(candidate)
             plan[:] = candidate
         except (ValueError, ArithmeticError) as exc:
             print("Plan değiştirilmedi.", exc)

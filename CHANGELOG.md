@@ -2,6 +2,10 @@
 
 Yerel Git etiketlerinden derlenen özet. İlk dönemler sürüm aralıklarıyla gösterilmiştir.
 
+## v0.3.7 · 15 Aralık 2026 · Ortak hesaplama servisleri
+
+[Ortak servisler](docs/calculations.md) vaka BKİ özeti, öğün, günlük plan, hedef karşılaştırması ve değişim önizlemesini konsoldan ayırır. Birim uyuşmazlığında değişim durur.
+
 ## v0.3.6 · 15 Aralık 2026 · Kalıcı danışan kayıtları
 
 [Menü 37](docs/clients.md) kurgusal vakaları ayrı kaydeder, açar, yedekler ve siler.
