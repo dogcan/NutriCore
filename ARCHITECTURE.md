@@ -162,3 +162,7 @@ Menü 43 ve masaüstü editöründe app/engine/optimization.py mevcut besin ve t
 Menü 46 ve desktop/src/FollowUp.tsx, app/services/followup.py üzerinden aynı görüşme geçmişini okur. V2 ve v3 için clients.versions tek okuma işleminde danışan kimliğini, korumalı sürüm zincirini ve beklenen son sürümü doğrular. Her Case.day için son sürüm alınır ve gün sırasına dizilir. Gün bilgisi DPAPI korumalı içerikte kalır. Ayrı görüşme tablosu, şema geçişi ve otomatik veri dönüşümü yoktur.
 
 Yeni kayıt clients.revise içinde BEGIN IMMEDIATE sonrasında güncellik tekrar sınanarak eklenir. Çakışmada eski sürüm, plan ve laboratuvar bağlantıları korunur. Başarılı kayıttan sonra yeni sürüm kimliğiyle çalışılır. Kayıt geçmişi büyüdükçe her okumada tüm vaka zincirinin çözülme maliyeti ve sürümlerde yinelenen geçmiş ağırlıkların boyutu izlenmelidir. [Kullanım ve kabul kapsamı](docs/followup.md).
+
+## Taşınabilir yedek önerisi
+
+[Parolalı tam yedek tasarımı](docs/portable-backup.md) kaynak profilde doğrulanan kayıtların hedef profilde yeniden korunmasını tarif eder. Uygulama, bağımlılıklar ve SQLite şemaları değişmedi.

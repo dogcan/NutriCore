@@ -62,3 +62,31 @@ Menü 37’deki tek danışan yedeği ayrı bir biçimdir. [Danışan kılavuzun
 ## Kapsam
 
 Doğrulama tüm vaka sürümlerini bellekte açar. Büyük dosyalarda süre ve bellek gereksinimi artar. Başarılı kontrol, o profildeki okunabilirliği ve veri tutarlılığını kapsar. Erişim yetkilerini, geçmişin dışarıdan eksiltilmediğini veya klinik geçerliliği kanıtlamaz.
+
+## Korumalı yedek açılamadığında
+
+V3 tam yedeğinde vaka veya plan okunurken Windows veri koruma katmanının hata vermesi ayrı ayrı benzetildi. `test_unreadable_backup_stops_before_restore` doğrulamanın ve geri yüklemenin hata verdiğini, hedefin oluşturulmadığını ve kaynak ile yedeğin değişmediğini denetler. Benzetim kaldırıldığında aynı profil üzerinden yedek tekrar açıldı ve kayıtlı plan karşılaştırıldı.
+
+Bu test gerçek Windows profili kaybından kurtarmayı doğrulamaz. Okunamayan yedeği ve özgün dosyayı koru. Erişim yeniden sağlandığında yukarıdaki doğrulama ve geri yükleme adımlarını ayrı bir hedefle uygula.
+
+## Windows profili kaybolduğunda
+
+NutriCore v0.9.0 hem tam veritabanında hem tek danışan yedeğinde Windows kullanıcı kapsamındaki DPAPI korumasını kullanır. [Microsoft'un CryptProtectData açıklamasına](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata) göre içeriği açmak genellikle aynı kullanıcı kimlik bilgilerini ve aynı bilgisayarı gerektirir. Yönetilen dolaşım profilleri bir istisna olabilir. Geçici veri dizini değiştirmek farklı bir Windows hesabıyla kurtarmayı sınamaz.
+
+| Durum | İzlenecek yol |
+|---|---|
+| Özgün profil çalışıyor | Uygulamaları kapat. Ayrı diske tam yedek al. Yeni hedefe geri yükle ve doğrula. V3 plan sürümlerini, görüşmeleri ve laboratuvar bağlantılarını kurgusal vakalarla karşılaştır. |
+| Profil geçici olarak açılamıyor | Özgün dosyaları ve yedekleri koru. Erişimi Windows'un desteklenen profil kurtarma süreciyle geri al. Yönetilen cihazda kurumun yetkili BT birimine başvur. |
+| Elinde yalnız tam yedek var | Erişim sağlandığında önce `verify` çalıştır. Başarılı olursa `restore` ile ayrı bir hedef oluştur. Hata tek başına profil kaybını kanıtlamaz. Dosya bütünlüğü ve şema da kontrol edilir. |
+| Elinde yalnız tek danışan yedeği var | [Menü 37](clients.md) ile okunabilirliğini kontrol et. V3 arşivini v3 dosyasına al. İşlem yeni danışan ve sürüm kimlikleri oluşturur. Mevcut danışana otomatik birleştirme yapılmaz. |
+| Korunan içerik açılamıyor ve profil geri getirilemiyor | NutriCore v0.9.0 içinde bağımsız kurtarma yolu yoktur. Özgün dosyaları silme. PDF çıktısı sürümlü veritabanını geri oluşturamaz. |
+
+### Kurtarma seçeneklerinin değerlendirmesi
+
+Ayrı diskte tam yedek, uygulama verisinin kaybına karşı ilk seçenektir. Profil bağımlılığı sürer. Kurumun sistem ve profil yedekleme çözümünü ancak yetkili bir deneme ortamında geri yükleme ve içerik doğrulaması başarılı olursa kurtarma planına dahil et.
+
+Profil bağımsızlığı gerekirse ileride ayrı bir taşınabilir yedek biçimi değerlendirilebilir. Böyle bir tasarım, erişim hâlâ varken açık kullanıcı onayıyla dışa aktarma, bağımsız anahtar yönetimi, bütünlük denetimi, ayrı hedefe geri yükleme ve kayıp anahtar senaryolarını kapsamalıdır. Bu özellik mevcut sürümde yoktur. Önceden erişilemez hale gelmiş yedekleri açmaz.
+
+Tek danışan yedeği için `test_single_client_backup_unavailable_then_readable` okuma hatasını taklit eder. Başarısız içe aktarma kaynak ve yedek dosyalarını değiştirmez. Benzetim kaldırıldığında plan ve laboratuvar kayıtları yeni vaka sürümüne bağlanır. Gerçek profil kaybı bu testin kapsamı dışındadır.
+
+[Taşınabilir yedek mimarisi](portable-backup.md) gelecek çalışma önerisidir. Mevcut yedekler için yukarıdaki profil koşulları geçerlidir.
