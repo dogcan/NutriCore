@@ -8,7 +8,10 @@ from app.services.daily_view import index
 def client_menu(ask, session):
     print("Kurgusal vakalar • Windows profiline bağlı • Kayıtlar ve yedekler ayrı silinir.")
     print("Yalnız vaka saklanır. Plan, öğün, stres ve rapor tercihleri oturuma aittir.")
-    op = ask("1 Yeni kopya kaydet   2 Aç   3 Yedekle   4 Yedekten aç   5 Kaydı sil   6 Yedeği sil   7 İlk kaydı oluştur   8 Vaka güncelle (v2+)   9 Yedek geçmişini geri yükle (v2+)   0 Geri")
+    op = ask("1 Yeni kopya kaydet   2 Aç   3 Yedekle   4 Yedekten aç   5 Kaydı sil   6 Yedeği sil   7 İlk kaydı oluştur   8 Vaka güncelle (v2+)   9 Yedek geçmişini geri yükle (v2+)   10 Parolalı tam yedek (v3, deneysel)   0 Geri")
+    if op == "10":
+        from app.services.portable_view import portable_menu
+        return portable_menu(ask)
     if op in ("", "0"):
         return
     try:

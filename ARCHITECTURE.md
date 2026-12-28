@@ -163,6 +163,6 @@ Menü 46 ve desktop/src/FollowUp.tsx, app/services/followup.py üzerinden aynı 
 
 Yeni kayıt clients.revise içinde BEGIN IMMEDIATE sonrasında güncellik tekrar sınanarak eklenir. Çakışmada eski sürüm, plan ve laboratuvar bağlantıları korunur. Başarılı kayıttan sonra yeni sürüm kimliğiyle çalışılır. Kayıt geçmişi büyüdükçe her okumada tüm vaka zincirinin çözülme maliyeti ve sürümlerde yinelenen geçmiş ağırlıkların boyutu izlenmelidir. [Kullanım ve kabul kapsamı](docs/followup.md).
 
-## Taşınabilir yedek önerisi
+## Deneysel taşınabilir yedek
 
-[Parolalı tam yedek tasarımı](docs/portable-backup.md) kaynak profilde doğrulanan kayıtların hedef profilde yeniden korunmasını tarif eder. Uygulama, bağımlılıklar ve SQLite şemaları değişmedi.
+[Menü 37, seçenek 10](docs/portable-backup.md) v3 için parolalı tam yedek sunar. İsteğe bağlı bileşen yalnız menü seçildiğinde yüklenir. `portable_view` onay ve gizli parola girişini, `portable_v3` kayıt doğrulamasını ve ayrı dosyaya geri yüklemeyi, `portable_frames` PyNaCl çağrılarını yönetir. Prototip ve konsol aynı kodu kullanır. Kayıtlar hedef profilin DPAPI korumasıyla yeniden yazılır. Etkin dosya ve SQLite şeması değiştirilmez. Masaüstü paketi bu konsol özelliğini içermez.

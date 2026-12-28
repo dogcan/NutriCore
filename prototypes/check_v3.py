@@ -9,10 +9,49 @@ import pytest
 from app.database import catalog, client_schema as schema, clients, workspace
 from app.models.workspace import identifier
 from app.services.progress_report import build
-from prototypes import portable, portable_v3 as v3
+from app.database import portable_frames as portable
+from app.services import portable_v3 as v3
 from prototypes.synthetic_v3 import seed
 
 PASSWORD = "Kurgusal deneme 123!"
+
+
+def test_portable_menu(tmp_path, monkeypatch, capsys):
+    from app.services import portable_view as view
+    from app.services.client_view import client_menu
+
+    active = tmp_path / "active"
+    active.mkdir()
+    source, _, _ = seed(active, 2)
+    original = source.read_bytes()
+    monkeypatch.setattr(catalog, "ROOT", active)
+    monkeypatch.setattr(view.sys.stdin, "isatty", lambda: True)
+    monkeypatch.setattr(view.sys.stderr, "isatty", lambda: True)
+    archive = tmp_path / "demo.ncb"
+    output = tmp_path / "restored.sqlite3"
+
+    def menu(*answers, secrets=()):
+        options = iter(("10", *answers))
+        passwords = iter(secrets)
+        monkeypatch.setattr(view.getpass, "getpass", lambda _: next(passwords))
+        client_menu(lambda *_: next(options), None)
+        text = capsys.readouterr().out
+        assert PASSWORD not in text
+        assert source.read_bytes() == original
+        return text
+
+    menu("1", archive, "h")
+    menu("1", archive, "e", secrets=(PASSWORD, "different"))
+    assert not archive.exists()
+    assert "yeniden okunarak" in menu("1", archive, "e", secrets=(PASSWORD, PASSWORD))
+    assert "Hedef var" in menu("1", archive)
+    assert "2 danışan" in menu("2", archive, secrets=(PASSWORD,))
+    assert "dışında" in menu("3", archive, active / "new.sqlite3")
+    menu("3", archive, output, secrets=("wrong",))
+    menu("3", archive, output, "h", secrets=(PASSWORD,))
+    assert not output.exists()
+    assert "Etkin dosya değişmedi" in menu("3", archive, output, "e", secrets=(PASSWORD,))
+    assert v3.same_content(v3.snapshot(source), v3.snapshot(output))
 
 
 def test_history(tmp_path, monkeypatch):

@@ -10,4 +10,6 @@ __pycache__/
 *.db-*
 *.bak
 *.backup
+*.ncb
+.nutricore-partial-*/
 /backups/

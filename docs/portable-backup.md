@@ -1,6 +1,15 @@
 # Parolalı taşınabilir danışan yedeği
 
-28 Aralık 2026 · Mimari öneri · NutriCore v0.9.0 içinde uygulanmadı
+## Konsolda deneme
+
+29 Aralık 2026 · Yalnız Windows, v3 ve kurgusal eğitim verileri. Bu özellik kaynak koddan çalışan konsoldadır. Masaüstü kurulumuna eklenmedi. Standart kurulumda mevcut profile bağlı yedekler çalışmaya devam eder.
+
+1. Python 3.13 proje ortamında `.\.venv\Scripts\python.exe -m pip install --only-binary=:all: -r requirements-portable.txt` çalıştır. Diğer NutriCore pencerelerini kapat.
+2. Yerel terminalde `.\.venv\Scripts\python.exe -B main.py` ile **37 → 10** seç. **1** mevcut v3 dosyasındaki tüm danışanları ve kayıtlı geçmişi dışa aktarır. Veri klasörü dışında yeni bir `.ncb` dosyasının tam yolunu gir. Onaydan sonra uzun, benzersiz parolanı iki kez gir. Parolayı ayrı sakla. Sıfırlama yoktur.
+3. **2** dosyayı doğrular ve kayıt sayılarını gösterir. **3** sayıları gösterdikten sonra onay ister. Onayla birlikte arşiv yeniden okunur. İlk okumayla içerik eşleşirse yeni bir `.sqlite3` dosyasına yazılır. Hedef profil bu dosyayı yeniden açabilmelidir. Mevcut dosyalar değiştirilmez. Etkin veritabanına geçiş yapılmaz.
+4. Özgün profili kaybetmeden önce ayrı hesapta geri yüklemeyi doğrula. Yalnız yedek oluşturuldu mesajına güvenme. V1 ve v2, masaüstü deneme profili, besin kataloğu ve kaydedilmemiş oturumlar kapsam dışıdır. Bağımsız güvenlik incelemesi ve kararlı biçim taahhüdü yoktur.
+
+Konsolun kabul koşulları yanlış parola, iptal ve geçersiz hedefte işlem yapılmaması, doğrulanan içerikle geri okunan tüm kimlik ve kayıtların eşleşmesi ve kaynak dosyanın değişmemesidir. Aşağıdaki daha geniş tasarım ve önceki prototip ölçümleri gelecekteki kapsamı da içerir.
 
 ## Karar ve sınır
 
@@ -24,7 +33,7 @@ Besin kataloğu, bağımsız tarif kitaplığı, PDF dosyaları, eski yedek dizi
 
 ## Dosya koruması
 
-Şifreleme bağımlılıkları yalnız ayrı prototip ortamında kullanılır. Windows 11 ve Python 3.13 üzerinde aşağıdaki bileşen denemesi yapıldı. Sürüm sabitleme, uygulama paketinde doğrulama ve bağımsız güvenlik incelemesi henüz tamamlanmadı.
+Şifreleme bağımlılıkları [isteğe bağlı kurulum listesinde](../requirements-portable.txt) sabitlenir. Windows 11 ve Python 3.13 üzerinde aşağıdaki bileşen denemesi yapıldı.
 
 - Parola, yerel etkileşimli terminalde gizli girilir ve dışa aktarımda iki kez doğrulanır. Güvenli giriş sağlanamıyorsa işlem durur. Parola komut satırına, ortam değişkenine, günlüğe veya yedeğe yazılmaz. UTF-8 kullanılır, boşluklar sessizce silinmez. Uzun ve benzersiz bir parola seçilir ve yedekten ayrı saklanır.
 - [libsodium parola türetme](https://doc.libsodium.org/password_hashing/default_phf) ve [PyNaCl](https://pynacl.readthedocs.io/en/latest/password_hashing/) üzerinden Argon2id 1.3 adaydır. Her dışa aktarım için yeni rastgele tuz üretilir. İlk ölçüm adayı 256 MiB bellek kullanan MODERATE profilidir. Biçim sürümü yayımlanmadan önce sayısal parametreler sabitlenir. Okuyucu yalnız tanıdığı profili kabul eder. Dosyadan gelen sınırsız bellek veya işlem maliyeti uygulanmaz.
@@ -115,7 +124,7 @@ Beş parça sırasıyla model bilgisi, kurgusal vaka, plan, laboratuvar ve son s
 
 ## Kurgusal v3 veritabanı denemesi
 
-[portable_v3.py](../prototypes/portable_v3.py) yalnız ayrı prototip ortamında, geçici kurgusal dosyalarla sınanan Python işlevlerini içerir. Ana uygulamaya, Menü 37'ye veya bakım komutlarına bağlanmadı. Önceki `create` ve `verify` komutları yalnız sabit örneği işler. Bu deneme gerçek kayıtlar için kullanılmamalıdır.
+[portable_v3.py](../app/services/portable_v3.py) konsol ve kurgusal hesap denemelerinin ortak aktarım kodudur. Önceki `create` ve `verify` komutları yalnız sabit örneği işler.
 
 - `export(source, target, password)` v3 kaynağını salt okunur tek SQLite işleminde doğrular. Danışanların eklenme sırasını, vaka kimliklerini ve her danışanın çalışma kayıtlarını korur. Parolalı geçici dosyayı tekrar açıp kaynakla karşılaştırır.
 - `read(path, password)` tüm şifreli akışı ve son sayımları doğrular. Vaka sahipliği, seri sırası, plan kaynağı ve laboratuvarın önceki ölçüm bağlantıları ilgili danışan içinde denetlenir. Kaynağın yanlış türde, eksik veya ileriye dönük olması reddedilir.
@@ -179,7 +188,7 @@ Denemede bazı Python paketleri üst dizinin izinlerini devralmadı. Hedef hesab
 - SQLite şeması kontrol edildikten sonra danışan sayısı aynı salt okunur işlem içinde sayılır. 256 sınırı aşıldığında vaka ve çalışma kayıtları yüklenmez. Tek danışanın çok büyük geçmişinde bellek tüketimi için ayrıca ölçüm gerekir.
 - Dışa aktarımda da hedef adı ve SQLite yardımcı dosyaları son bağlantı kurulmadan hemen önce yeniden kontrol edilir. Diğer süreçlerin açtığı dosyalar silinmez. Bu kontrol tüm eşzamanlı dosya sistemi değişikliklerini engellemez. Çevrimdışı çalışma ve erişimi sınırlandırılmış hedef dizini koşulları sürer.
 
-Bu inceleme bağımsız güvenlik denetimi değildir. Dağıtım ortamında dosya izinleri ve kaynak sınırları hâlâ açık konulardır. Ana uygulamanın yedekleme davranışı değişmedi.
+Bu inceleme bağımsız güvenlik denetimi değildir. Dağıtım ortamında dosya izinleri ve kaynak sınırları hâlâ açık konulardır.
 
 ## Büyük yedeklerde kaynak kullanımı
 

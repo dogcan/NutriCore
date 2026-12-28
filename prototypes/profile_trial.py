@@ -31,7 +31,7 @@ def account_tag(nonce):
 
 
 def export_sample(folder, backup, password):
-    from prototypes import portable_v3 as v3
+    from app.services import portable_v3 as v3
     from prototypes.synthetic_v3 import seed
 
     nonce = secrets.token_hex(8)
@@ -42,7 +42,7 @@ def export_sample(folder, backup, password):
 
 
 def check_account(clients, *, rehearsal):
-    from prototypes import portable_v3 as v3
+    from app.services import portable_v3 as v3
 
     if v3.counts(clients) != COUNTS:
         raise ValueError("Beklenmeyen kayıt sayısı.")
@@ -100,7 +100,7 @@ def reopen(root):
 
 
 def receive(folder, backup, password, *, rehearsal=False):
-    from prototypes import portable_v3 as v3
+    from app.services import portable_v3 as v3
 
     expected = v3.read(backup, password)
     check_account(expected, rehearsal=rehearsal)

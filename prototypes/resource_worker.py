@@ -53,7 +53,7 @@ def main():
 
     sys.addaudithook(guard)
     sys.path[:0] = [str(Path(__file__).resolve().parents[1]), deps]
-    from prototypes import portable_v3 as v3
+    from app.services import portable_v3 as v3
 
     from prototypes.portable import DerivationError
 
