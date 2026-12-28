@@ -4,7 +4,7 @@
 
 ## 1 · Aktif vaka
 
-Menü 21 tercihlerini onayla. Menü 35 → 1 ile öğün listesini ve aktif vaka adını kontrol et. Günlük plan vaka değişiminde korunur. Yalnız doğru vakayla eşleştirdiğinden eminsen onayla. Eşleştirme kaydedilmez.
+Menü 21 tercihlerini onayla. Menü 35 → 1 ile öğün listesini ve aktif vaka adını kontrol et. Her açık vakanın ayrı günlük plan taslağı vardır. Yalnız doğru vakayla eşleştirdiğinden eminsen onayla. Menü 35 eşleştirme onayını saklamaz. V3 üzerinde Menü 44 ile plan kaydederken Menü 21 hedeflerini ayrıca onaylayarak saklayabilirsin.
 
 Menü 21 hesabı güncel vaka ve stres bilgisiyle yeniden yapılır. Enerji için seçilen senaryo, toplam karbonhidrat, protein ve yağ için seçilen yüzdelerden hesaplanan gram hedefleri kullanılır. Kullanılabilir karbonhidrat ayrı tutulur. Protein aralıkları çelişirse veya seçilen hedef ortak aralığın dışındaysa önce Menü 21 tercihlerini gözden geçir. Genel su ve mineral referansları otomatik kişisel hedefe dönüştürülmez.
 

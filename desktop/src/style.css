@@ -85,3 +85,11 @@ summary { cursor:pointer; font-weight:600 }
 .sports table { min-width:620px }
 .sports [aria-live] { overflow-x:auto }
 .sports th:first-child { width:16% }
+
+.visits { grid-template-columns:minmax(0,1fr); overflow-wrap:anywhere }
+.visit-chart { display:block; width:100%; max-height:290px; margin:16px auto; fill:var(--muted); font-size:15px }
+.visit-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(172px,1fr)); gap:16px }
+.visits table { width:100%; font-size:14px; text-align:left; font-variant-numeric:tabular-nums }
+.visits th,.visits td { border-bottom:1px solid var(--border); padding:12px 8px }
+.visits th { color:var(--muted); font-weight:600 }
+.visits td:first-child { white-space:nowrap }

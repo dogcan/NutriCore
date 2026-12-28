@@ -1,15 +1,31 @@
-import { useRef, useState, type FormEvent } from 'react'
-import { request, message } from './api'
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import { request, message, useOwner } from './api'
 
 type Row = Record<string,string>
 const fields = {test:'Test adı', unit:'Birim', lab:'Laboratuvar / yöntem kodu', sample:'Örnek ve hazırlık koşulu',
   date:'Ölçüm tarihi',value:'Sayısal sonuç'}
 
-export function Laboratory() {
+export function Laboratory({onDirty}:{onDirty:(dirty:boolean)=>void}) {
+  const [edited,setEdited] = useState(false)
+  const owner = useOwner()
+  const [prior,setPrior] = useState('')
+  const [history,setHistory] = useState<Row[]>([])
+  const [persist,setPersist] = useState(false)
+  const [refresh,setRefresh] = useState(0)
   const [rows,setRows] = useState<Row[]>([])
   const [error,setError] = useState('')
   const [busy,setBusy] = useState(false)
   const revision = useRef(0)
+  useLayoutEffect(()=>onDirty(edited || rows.length>0),[edited,rows.length,onDirty])
+  useEffect(()=>{
+    if (!owner) return
+    let current = true
+    request<Row[]>('lab_list',owner).then(items=>{
+      if (current) setHistory(items.sort((a,b)=>b.date.localeCompare(a.date)))
+    }).catch(e=>{if (current) setError(message(e))})
+    return ()=>{current=false}
+  },[owner?.client,owner?.case,refresh])
+
   function cancel() {
     revision.current++
     setError('')
@@ -17,7 +33,8 @@ export function Laboratory() {
   }
   async function submit(e:FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    if (busy) return
+    if (busy || (persist && (!owner || owner.blocked))) return
+    if (persist && !window.confirm('Ölçüm aktif danışana kaydedilsin mi?')) return
     const form = e.currentTarget
     const fields = new FormData(form)
     const scenario = {...Object.fromEntries(fields),matched:fields.has('matched'),same:fields.has('same')}
@@ -25,9 +42,14 @@ export function Laboratory() {
     const id = revision.current
     setBusy(true)
     try {
-      const row = await request<Row>('laboratory',{scenario})
+      const row = persist
+        ? await request<Row>('lab_save',{...owner,scenario,prior:prior || undefined,confirmed:true})
+        : await request<Row>('laboratory',{scenario})
       if (revision.current === id) {
-        setRows(old=>[row,...old])
+        if (persist) {
+          setRefresh(x=>x+1)
+          setPrior('')
+        } else setRows(old=>[row,...old])
         form.reset()
       }
     } catch (e) {
@@ -37,8 +59,22 @@ export function Laboratory() {
 
   return <div className="labs">
     <h1>Biyokimyasal değerlendirme</h1>
-    <p className="muted mt-2 mb-5">Aktif vakadan bağımsız kurgusal rapor. Sonuçlar yalnız bu oturumda kalır. Vaka değiştirirken tabloyu temizle.</p>
-    <section><form onSubmit={submit} onChange={cancel} autoComplete="off">
+    <p className="muted mt-2 mb-5">Kurgusal rapor · Açık kayıt onayı olmadan sonuçlar yalnız bu oturumda kalır.</p>
+    {owner && <section className="mb-5">
+      <h3>{owner.name} · Ölçüm geçmişi ({history.length})</h3>
+      {history.map(r=><div className="my-3" key={r.id}>
+        <strong>{r.date} · {r.test} · {r.value} {r.unit}</strong>
+        <p>{r.lab} · {r.sample} · {r.reference} · {r.state} · Fark {r.change}</p>
+      </div>)}
+      {history.length>0 && <p className="muted text-sm">{history[0].note}</p>}
+      <button onClick={()=>setRefresh(x=>x+1)}>Geçmişi yenile</button>
+      <label className="flex gap-2 items-center mt-3">
+        <input type="checkbox" disabled={busy || owner.blocked} checked={persist}
+          onChange={e=>{setPrior('');setPersist(e.target.checked);cancel()}}/>Ölçümü bu danışana kaydet
+      </label>
+      {owner.blocked && <p>Önce vaka değişikliklerini kaydet.</p>}
+    </section>}
+    <section><form onSubmit={submit} onReset={()=>setEdited(false)} onChange={()=>{setEdited(true);cancel()}} autoComplete="off"><fieldset disabled={busy} className="min-w-0">
       <div className="grid grid-cols-2 xl:grid-cols-3 gap-4">
         {Object.entries(fields).map(([id,label])=><label key={id}>{label}
           <input name={id} type={id==='date'?'date':'text'} maxLength={80} required/>
@@ -55,17 +91,23 @@ export function Laboratory() {
         </div>)}
       </div>
       <details className="mt-4"><summary>Önceki ölçümle fark (isteğe bağlı)</summary>
-        <div className="grid grid-cols-2 gap-4 mt-3">
+        {persist && <label>Geçmiş ölçüm
+          <select value={prior} onChange={e=>setPrior(e.target.value)}>
+            <option value="">Elle giriş veya karşılaştırmasız</option>
+            {history.map(r=><option key={r.id} value={r.id}>{r.date} · {r.test} · {r.value} {r.unit} · {r.lab} · {r.sample}</option>)}
+          </select>
+        </label>}
+        <fieldset disabled={!!prior} className="grid grid-cols-2 gap-4 mt-3">
           <label>Önceki tarih<input type="date" name="prior_date"/></label>
           <label>Önceki sonuç<input name="previous" inputMode="decimal"/></label>
-        </div>
+        </fieldset>
         <label className="flex gap-2 items-center mt-3"><input type="checkbox" name="same"/>Aynı kurgusal vaka, test, laboratuvar, yöntem, birim, örnek ve hazırlık koşulu doğrulandı.</label>
       </details>
       <label className="flex gap-2 items-center my-4"><input type="checkbox" name="matched" required/>Raporun birimi, örnek koşulu ve yaş, cinsiyet ve duruma uygun referansları doğrulandı.</label>
       {error && <div role="alert">{error}</div>}
-      <div className="flex gap-3"><button className="primary" disabled={busy}>Karşılaştır ve ekle</button>
-        <button type="reset" onClick={cancel}>Formu sıfırla</button></div>
-    </form></section>
+      <div className="flex gap-3"><button className="primary" disabled={busy || (persist && owner?.blocked)}>{persist ? 'Karşılaştır ve kaydet' : 'Karşılaştır ve ekle'}</button>
+        <button type="reset" onClick={()=>{cancel();setPrior('')}}>Formu sıfırla</button></div>
+    </fieldset></form></section>
     {rows.length>0 && <section className="mt-5" aria-live="polite">
       <div className="flex justify-between items-center"><h3>Ölçümler ({rows.length})</h3>
         <button onClick={()=>{cancel();setRows([])}}>Tabloyu temizle</button></div>

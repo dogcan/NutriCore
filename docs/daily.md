@@ -1,6 +1,6 @@
 # Menü 34 · Günlük beslenme planı
 
-Taslak tek günü kapsar ve vakadan bağımsızdır. Vaka değiştirildiğinde aynı plan görünür. Başka bir vaka için 9 ile temizle. Uygulama kapanınca taslak silinir. Kataloğa ve danışan kayıtlarına yazılmaz.
+Her açık vakanın tek günlük ayrı taslağı vardır. Menü 11 ile vakaya dönünce taslağı geri gelir. Etiketi boş bırakırsan bağımsız taslağa dönersin. Kaydedilmeyen taslak uygulama kapanınca silinir. [Menü 44](client-workspace.md) ile v3 danışan dosyasında tarihli plan, sürüm veya taslak saklanabilir.
 
 1. **Yeni öğün** ile ad ve isteğe bağlı saat gir. Örneğin Kahvaltı ve 08:00. [Öğün ekranında](meal.md) besin, tarif veya pişirme sonucu ekle. 0 ile dolu öğünü plana aktar. ! geçerli düzenlemeyi iptal eder.
 2. **Menü 33 taslağını kopyala** ile hazırladığın öğünü bağımsız olarak plana al. Sonraki miktar değişiklikleri kaynak taslağa yansımaz.

@@ -1,5 +1,7 @@
 # NutriCore
 
+**v0.9.0 sonrası bütünleştirme** · Yalnız kurgusal eğitim vakaları kullan. Bir prototip temel akışı gösterir. Profesyonel kullanım için güvenlik, veri kurtarma, kullanılabilirlik ve bilimsel doğrulama ayrıca belgelenmelidir. [Özelliklerin güncel kapsamı](ROADMAP.md) · [Danışan takibi](docs/followup.md) · [V3 plan ve ölçüm arşivi](docs/client-workspace.md) · [Çevrimdışı geçiş](docs/client-migration.md).
+
 ### Clinical Nutrition Decision Support & Diet Planning Engine
 
 ![Version](https://img.shields.io/badge/version-0.9.0-red)
@@ -45,7 +47,7 @@ The desktop interface, console and linked project guides are in Turkish.
 | Pydantic | Data validation |
 | Pytest | Automated testing |
 | Decimal | Numerical precision |
-| SQLite | Local food and recipe storage |
+| SQLite | Local food, recipe and fictional client storage |
 | Git | Version control |
 | Tauri 2 and Rust | Windows desktop shell |
 | React, TypeScript and Tailwind CSS | Desktop interface |
@@ -56,7 +58,7 @@ Use the desktop menu editor or console Menu 40 to review hypertension, cardiovas
 
 ## Laboratory assessment in v0.7.0
 
-[Console option 41 and the desktop laboratory workspace](docs/laboratory.md) compare fictional quantitative measurements with the reporting laboratory’s own one-sided or two-sided intervals. The optional difference uses a confirmed comparable earlier sample. Results stay in memory. The tool does not diagnose conditions, infer ranges or convert units.
+[Console option 41 and the desktop laboratory workspace](docs/laboratory.md) compare fictional quantitative measurements with the reporting laboratory’s own one-sided or two-sided intervals. The optional difference uses a confirmed comparable earlier sample. Menu 41 is temporary. Menu 45 and the desktop can save confirmed measurements to a v3 client record. The tool does not diagnose conditions, infer ranges or convert units.
 
 ## Sports nutrition in v0.8.0
 
@@ -91,7 +93,7 @@ Menu 38 compares a fictional adult chronic kidney disease scenario with a daily 
 
 Open the desktop menu editor to search the local USDA catalog and saved recipes. Change net grams, reorder meals and drag items between meals or use the destination selector. Daily totals, energy distribution and incomplete nutrient values update automatically.
 
-Import USDA through console Menu 23 first. The plan is shared across cases in the current window and clears on exit. Case snapshots exclude the plan. See the [editor guide in Turkish](docs/editor.md).
+Import USDA through console Menu 23 first. Switching clients clears the editor after confirmation when there are edits. V3 adds a separate plan archive. Case snapshots exclude the plan. See the [editor guide in Turkish](docs/editor.md).
 
 ## Windows desktop in v0.4.0
 
@@ -112,7 +114,7 @@ This is a local build tied to the checkout and its Python environment. Keep WebV
 
 ## Fictional client records in v0.3.6
 
-**Menu 37** saves a snapshot of the active case on request. Each save creates a separate record. Meal plans, stress settings and report preferences stay in memory. The local file and separate backups use Windows user protection. Keep access to the original user profile. Delete backups separately. See the [storage guide in Turkish](docs/clients.md).
+**Menu 37** saves a snapshot of the active case on request. Option 1 saves a separate copy. V2 adds case revisions. V3 adds dated plans, drafts and lab measurements in menus 44 and 45. Stress settings and report preferences stay in memory. The local file and separate backups use Windows user protection. Keep access to the original user profile. Delete backups separately. See the [storage guide in Turkish](docs/clients.md).
 
 ## Shared calculation services in v0.3.7
 
@@ -134,7 +136,7 @@ Use **Menu 34** to build a plan for one day. Create a meal with **34 → 1** or 
 
 Select **34 → 8** to see daily totals and identify meals with incomplete data for each nutrient. Energy percentages appear only when every meal has complete energy data and the daily total is positive.
 
-The plan stays active when you switch cases. Clear it with **34 → 9** before planning for a different case. Closing NutriCore clears the plan. See the [daily planning guide](docs/daily.md).
+The console keeps a separate daily draft per case. Use **44** to store a plan in the v3 client database before closing NutriCore. See the [daily planning guide](docs/daily.md).
 
 ## Meal analysis in v0.3.2
 
@@ -178,7 +180,7 @@ From the project directory, run the following command to start NutriCore again.
 3. Select **33 → 1** to add a food. Enter `173424` for a hard-boiled egg, choose `0` to enter grams directly, and enter `50`.
 4. Repeat with `171688` for 150 g of apple with skin. Select **33 → 6** to see all nutrients and each item's contribution.
 
-You can build a meal without opening a case. **The meal draft stays active when you switch cases.** Clear it with **33 → 7** before starting a meal for another case. Closing the application clears the session and meal draft. Explicitly saved cases remain available. The catalog, custom measures, and saved recipes remain in SQLite.
+You can build a meal without opening a case. Each console case has its own meal draft. Use option 11 with an empty label to return to the independent draft. Closing the application clears the session and meal draft. Explicitly saved cases remain available. The catalog, custom measures, and saved recipes remain in SQLite.
 
 ## Menu guide
 

@@ -1,3 +1,4 @@
+import { useOwner } from './api'
 import { useRef, useState, type FormEvent } from 'react'
 import type { Meal } from './Editor'
 import { message, request } from './api'
@@ -8,6 +9,7 @@ const goals = {energy:'Enerji (kcal)',protein:'Protein (g)',carb_total:'Toplam K
   na:'Sodyum üst sınırı (mg) ≤',fiber:'Lif alt sınırı (g) ≥'}
 
 export function Optimize({meals,ready,update}:{meals:Meal[],ready:boolean,update:(m:Meal[])=>void}) {
+  const owner = useOwner()
   const [preview,setPreview] = useState<Preview>()
   const [busy,setBusy] = useState(false)
   const [error,setError] = useState('')
@@ -29,7 +31,7 @@ export function Optimize({meals,ready,update}:{meals:Meal[],ready:boolean,update
     const id = serial.current
     setBusy(true)
     try {
-      const result = await request<Preview>('optimize',{scenario,meals:meals.filter(m=>m.lines.length)})
+      const result = await request<Preview>('optimize',{...owner,scenario,meals:meals.filter(m=>m.lines.length)})
       if (id===serial.current) setPreview(result)
     } catch (e) {
       if (id===serial.current) setError(message(e))

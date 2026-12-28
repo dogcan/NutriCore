@@ -20,6 +20,10 @@ class Item:
     nutrients: tuple[Nutrient, ...]
     servings: int = 1
     fdc: str | None = None
+    source: str = ""
+    recipe_id: int | None = None
+    recipe_revision: int | None = None
+    ingredients: tuple[tuple[str, str, D], ...] = ()
 
     @property
     def serving_grams(self):

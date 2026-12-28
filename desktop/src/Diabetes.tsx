@@ -1,3 +1,4 @@
+import { useOwner } from './api'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Meal } from './Editor'
 import { request, message } from './api'
@@ -31,6 +32,7 @@ function Table({headers,rows}:{headers:string[],rows:string[][]}) {
 }
 
 export function Diabetes({meals,ready}:{meals:Meal[],ready:boolean}) {
+  const owner = useOwner()
   const [labels,setLabels] = useState<Options>()
   const [profile,setProfile] = useState('')
   const [error,setError] = useState('')
@@ -75,7 +77,7 @@ export function Diabetes({meals,ready}:{meals:Meal[],ready:boolean}) {
     const id = serial.current
     setBusy(true)
     try {
-      const response = await request<Result>('diabetes',{scenario,meals:filled})
+      const response = await request<Result>('diabetes',{...owner,scenario,meals:filled})
       if (id===serial.current) setResult(response)
     } catch(e) {
       if (id===serial.current) setError(message(e))

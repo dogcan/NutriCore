@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Utensils, Activity, ArrowRight, BookOpen, Check, ChevronRight, ClipboardList, Database, FlaskConical, FolderOpen, Leaf, Moon, Plus, Save, Sun, UserRound } from 'lucide-react'
-import { example, Form, message, request, Summary } from './api'
+import { ChartLine, Utensils, Activity, ArrowRight, BookOpen, Check, ChevronRight, ClipboardList, Database, FlaskConical, FolderOpen, Leaf, Moon, Plus, Save, Sun, UserRound } from 'lucide-react'
+import { OwnerContext, example, Form, message, request, Summary } from './api'
+import { FollowUp } from './FollowUp'
 import { Laboratory } from './Laboratory'
 import { Editor } from './Editor'
+import { useCloseGuard } from './closeGuard'
 import './style.css'
 
 function Result({ result }: { result: Summary }) {
@@ -37,7 +39,13 @@ function App() {
   const [records, setRecords] = useState<Form[]>()
   const [saved, setSaved] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [workspace, setWorkspace] = useState(0)
+  const [planDirty, setPlanDirty] = useState(false)
+  const [labDirty, setLabDirty] = useState(false)
   const [dirty, setDirty] = useState(false)
+  const [visitDirty, setVisitDirty] = useState(false)
+  const unsaved = dirty || planDirty || labDirty || visitDirty
+  const guard = useCloseGuard(unsaved)
 
   useEffect(() => {
     let current = true
@@ -52,11 +60,28 @@ function App() {
   }, [form])
 
   function open(record: Form) {
-    if (dirty && !window.confirm('Kaydedilmemiş değişiklikler bırakılsın mı?')) return
+    if (busy) return
+    if (unsaved && !window.confirm('Vaka değişince kaydedilmemiş bilgiler, görüşme, menü ve laboratuvar taslakları silinir. Devam edilsin mi?')) return
+    setWorkspace(value => value + 1)
+    setVisitDirty(false)
+    setPlanDirty(false)
+    setLabDirty(false)
+    setSummary(undefined)
+    setError('')
     setForm({...record})
     setSaved(false)
     setDirty(false)
     setView('Vaka değerlendirmesi')
+  }
+
+  function visitSaved(record: Form) {
+    setWorkspace(value => value + 1)
+    setForm(record)
+    setSummary(undefined)
+    setVisitDirty(false)
+    setPlanDirty(false)
+    setLabDirty(false)
+    setSaved(true)
   }
 
   function edit(update: Partial<Form>) {
@@ -73,17 +98,23 @@ function App() {
     catch (e) { setListError(message(e)) }
   }
 
-  async function save() {
-    if (!window.confirm('Kurgusal vaka bilgisayarda ayrı bir kopya olarak saklansın mı? Ölçümler değiştiyse eski kompozisyon yeni kopyaya alınmaz.')) return
+  async function save(update = false) {
+    const question = update
+      ? 'Aynı danışana yeni vaka sürümü eklensin mi? Önceki sürümler korunur.'
+      : 'Yalnız vaka ayrı kopya olarak kaydedilsin mi?'
+    if (!window.confirm(question + ' Menü ve laboratuvar kaydedilmez. Ölçümler değiştiyse eski kompozisyon aktarılmaz.')) return
     setBusy(true)
     try {
-      const data = await request<{id:string, day:string}>('save', {form, confirmed: true})
-      setForm({...form, ...data})
+      const data = await request<Pick<Form, 'id' | 'day' | 'revision' | 'workspace'>>(update ? 'update' : 'save', {form, confirmed: true})
+      if (update || !form.id) setForm({...form, ...data})
       setSaved(true)
-      setDirty(false)
+      setDirty(Boolean(form.workspace && form.id && dirty && !update))
     } catch (e) { setError(message(e)) }
     finally { setBusy(false) }
   }
+
+  if (guard === 'waiting') return <p role="status">Çalışma alanı açılıyor…</p>
+  if (guard === 'failed') return <p role="alert">Kapanış koruması başlatılamadı. NutriCore uygulamasını yeniden başlat.</p>
 
   return <div className="shell" data-dark={dark}>
     <aside>
@@ -91,6 +122,7 @@ function App() {
       <div className="caption">Çalışma alanı</div>
       <button aria-current={view === 'Vaka değerlendirmesi'} disabled={busy} onClick={() => setView('Vaka değerlendirmesi')}><ClipboardList/>Değerlendirme</button>
       <button aria-current={view === 'Kayıtlar'} disabled={busy} onClick={list}><FolderOpen/>Kayıtlar</button>
+      <button aria-current={view === 'Danışan takibi'} disabled={busy} onClick={() => setView('Danışan takibi')}><ChartLine/>Danışan takibi</button>
       <button aria-current={view === 'Menü editörü'} disabled={busy} onClick={() => setView('Menü editörü')}><Utensils/>Menü editörü</button>
       <button aria-current={view === 'Laboratuvar'} disabled={busy} onClick={() => setView('Laboratuvar')}><FlaskConical/>Laboratuvar</button>
       <div className="mt-auto px-3 py-5 flex items-center gap-2 text-xs"><Database size={15}/> Yerel çalışma · v0.9.0</div>
@@ -100,9 +132,19 @@ function App() {
         <span className="flex gap-2 items-center muted"><FlaskConical size={17}/> Eğitim modu · Yalnız kurgusal vakalar</span>
         <button className="quiet" onClick={() => setDark(!dark)}>{dark ? <Sun/> : <Moon/>}{dark ? 'Açık tema' : 'Koyu tema'}</button>
       </header>
-      <div hidden={view !== 'Menü editörü'} className="content"><Editor/></div>
-      <div hidden={view !== 'Laboratuvar'} className="content"><Laboratory/></div>
-      <div hidden={view === 'Menü editörü' || view === 'Laboratuvar'} className="content">
+      <OwnerContext.Provider value={form.workspace && form.id && form.revision
+        ? {client:form.id,case:form.revision,name:form.name,blocked:dirty || busy} : undefined}>
+      <div key={workspace}>
+        <div hidden={view !== 'Danışan takibi'} className="content">
+          <FollowUp key={form.revision} active={view === 'Danışan takibi'} form={form}
+            busy={busy} dirty={dirty} drafts={planDirty || labDirty} onBusy={setBusy}
+            onDraft={setVisitDirty} onSaved={visitSaved}/>
+        </div>
+        <div hidden={view !== 'Menü editörü'} className="content"><Editor onDirty={setPlanDirty}/></div>
+        <div hidden={view !== 'Laboratuvar'} className="content"><Laboratory onDirty={setLabDirty}/></div>
+      </div>
+      </OwnerContext.Provider>
+      <div hidden={view === 'Menü editörü' || view === 'Laboratuvar' || view === 'Danışan takibi'} className="content">
         <div className="flex justify-between items-center mb-6">
           <h1>{view}</h1>
           <button disabled={busy} onClick={() => open({name:'', patient:{age:'',gender:'unknown',height_cm:'',weight_kg:''}})}><Plus/>Yeni vaka</button>
@@ -119,8 +161,10 @@ function App() {
         </section> : <div className="columns">
           <section>
             <h3 className="flex gap-2 items-center"><UserRound size={20}/> Vaka bilgileri</h3>
-            <p className="mt-2 muted">{form.day ? 'Görüşme · ' + form.day : 'İsim yerine kurgusal bir etiket kullan.'}</p>
-            <fieldset disabled={busy} className="grid grid-cols-2 gap-5 my-7">
+            <p className="mt-2 muted">{form.id && form.day ? 'Görüşme · ' + form.day : 'İsim yerine kurgusal bir etiket kullan.'}</p>
+            {visitDirty && <p className="muted">Düzenlemeye devam etmek için Danışan takibi bölümündeki taslağı kaydet veya kapat.</p>}
+            <fieldset disabled={busy || visitDirty} className="grid grid-cols-2 gap-5 my-7">
+              {!form.id && <label className="col-span-2">İlk görüşme tarihi (boşsa bugün)<input type="date" value={form.day ?? ''} onChange={e => edit({day:e.target.value})}/></label>}
               <label className="col-span-2">Vaka etiketi<input value={form.name} maxLength={60} placeholder="Örn. Vaka 02" onChange={e => edit({name:e.target.value})}/></label>
               <label>Yaş<input inputMode="numeric" value={form.patient.age} onChange={e => edit({patient:{...form.patient,age:e.target.value}})}/></label>
               <label>Cinsiyet<select value={form.patient.gender} onChange={e => edit({patient:{...form.patient,gender:e.target.value}})}>
@@ -130,9 +174,10 @@ function App() {
                 <input inputMode="decimal" value={form.patient[key]} onChange={e => edit({patient:{...form.patient,[key]:e.target.value.replace(',','.')}})}/>
               </label>)}
             </fieldset>
-            <button className="primary w-full" disabled={!summary || busy || saved} onClick={save}>{saved ? <><Check/>Kaydedildi</> : <><Save/>Kopya kaydet</>}</button>
+            <button className="primary w-full" disabled={!summary || busy || visitDirty || saved} onClick={() => save()}>{saved ? <><Check/>Kaydedildi</> : <><Save/>Kopya kaydet</>}</button>
+            {form.revision && <button disabled={!summary || busy || visitDirty || !dirty} className="mt-3 w-full" onClick={() => save(true)}>Vakayı güncelle</button>}
             <button disabled={busy} className="quiet mt-3 w-full" onClick={() => open(example)}>Örnek vakayı aç<ArrowRight/></button>
-            <p className="muted mt-5 text-xs">Otomatik kayıt kapalı. Kaydetmediğin değişiklikler uygulama kapanınca silinir.</p>
+            <p className="muted mt-5 text-xs">Vaka otomatik kaydedilmez. Kaydetmediğin değişiklikler uygulama kapanınca silinir.</p>
           </section>
           <div aria-live="polite" className="grid gap-4">{summary ? <Result result={summary}/> : <section>{error ? 'Hesaplama için bilgileri kontrol et.' : 'Değerler bekleniyor…'}</section>}</div>
         </div>}

@@ -1,0 +1,69 @@
+import { test, expect } from '@playwright/test'
+
+test('dated measurements, draft protection and owner isolation', async ({page}) => {
+  await page.addInitScript(() => {
+    const patient = {age:45,gender:'male',height_cm:175,weight_kg:90}
+    const a = {id:'a',name:'Vaka A',revision:'a3',patient,day:'2025-03-01'}
+    const b = {...a,id:'b',name:'Vaka B',revision:'b1',patient:{...patient,weight_kg:78}}
+    const rows = [
+      {day:'2025-01-01',values:{weight_kg:'92',Kavrama:'0'},fluid:'clear'},
+      {day:'2025-01-08',values:{weight_kg:'91'},fluid:'clear'},
+      {day:a.day,values:{weight_kg:'90',Kavrama:'21'},fluid:'clear'}
+    ]
+    let attempt = 0
+    Object.assign(window,{__TAURI_INTERNALS__:{invoke:async (_:string,{payload}:any) => {
+      if (payload.action === 'list') return [a,b]
+      if (payload.action === 'summary') return {bmi:'25',category:'Test',low:'50',high:'80',within:false}
+      if (payload.action === 'followup_list') return {today:'2025-04-01',composition:null,
+        rows:payload.client === 'a' ? rows : [{day:b.day,values:{weight_kg:'78'},fluid:'clear'}]}
+      if (payload.action === 'followup_save' && payload.confirmed && payload.case === 'a3' &&
+          payload.client === 'a' && payload.visit.weight_kg === '88.5' && payload.visit.mode === 'new') {
+        if (++attempt === 1) return {error:'Vaka değişti'}
+        rows.push({day:payload.visit.day,values:{weight_kg:'88.5'},fluid:'unknown'})
+        return {...a,revision:'a4',day:payload.visit.day,patient:{...patient,weight_kg:88.5}}
+      }
+      return {error:'Beklenmeyen işlem'}
+    }}})
+  })
+  await page.setViewportSize({width:900,height:680})
+  await page.goto('/')
+  const nav = (name:string) => page.locator('aside').getByText(name,{exact:true}).click()
+  const track = () => nav('Danışan takibi')
+  const button = (name:string) => page.getByRole('button',{name,exact:true})
+  await nav('Kayıtlar')
+  await page.getByRole('button',{name:/^Vaka A /}).click()
+  await track()
+  const points = page.locator('.visit-chart circle')
+  await expect(points).toHaveCount(3)
+  const x = await points.evaluateAll(list => list.map(n => Number(n.getAttribute('cx'))))
+  expect(x[1]-x[0]).toBeLessThan((x[2]-x[1])/2)
+  await page.getByLabel('Grafikte göster').selectOption('Kavrama')
+  await expect(points).toHaveCount(2)
+  await expect(page.locator('.visit-chart line[stroke-width]')).toHaveCount(0)
+  await expect(page.locator('.visits tbody')).toContainText('0Girdi')
+  await button('Yeni görüşme').click()
+  const weight = page.getByLabel('Görüşme ağırlığı (kg)')
+  await expect(weight).toHaveValue('')
+  await weight.fill('88,5')
+  await expect.poll(() => page.evaluate(() => document.body.scrollWidth)).toBe(900)
+  await nav('Değerlendirme')
+  await expect(page.getByLabel('Vaka etiketi')).toBeDisabled()
+  page.once('dialog', dialog => dialog.dismiss())
+  await button('Yeni vaka').click()
+  await track()
+  await expect(weight).toHaveValue('88.5')
+  page.on('dialog', dialog => dialog.accept())
+  await button('Görüşmeyi kaydet').click()
+  await expect(page.getByRole('alert')).toHaveText('Vaka değişti')
+  await expect(weight).toHaveValue('88.5')
+  await button('Görüşmeyi kaydet').click()
+  await expect(points).toHaveCount(4)
+  await expect(button('Yeni görüşme')).toBeDisabled()
+  await expect(page.locator('.visits tbody')).toContainText('88,5')
+  await nav('Kayıtlar')
+  await page.getByRole('button',{name:/^Vaka B /}).click()
+  await track()
+  await expect(points).toHaveCount(1)
+  await expect(page.locator('.visits tbody')).toContainText('78')
+  await expect(page.locator('.visits tbody')).not.toContainText('88,5')
+})

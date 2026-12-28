@@ -4,10 +4,11 @@ import { Diabetes } from './Diabetes'
 import { Optimize } from './Optimize'
 import { PlanReview } from './PlanReview'
 import { Kidney } from './Kidney'
-import { message, request } from './api'
+import { PlanArchive } from './PlanArchive'
+import { message, request, useOwner } from './api'
 
 type Food = {fdc?:string, recipe?:number, revision?:number, name:string, original?:string}
-type Row = Food & {id:number, grams:string}
+type Row = Food & {id:number, grams:string, snapshot?:{id:string,meal:number,line:number}}
 export type Meal = {id:number, name:string, at:string, lines:Row[]}
 type Nutrient = {code:string, name:string, unit:string, value:string|null, gaps:number[]}
 type Report = {nutrients:Nutrient[], meals:Nutrient[][], shares:string[]|null}
@@ -50,7 +51,10 @@ function Totals({report, meals}:{report:Report, meals:Meal[]}) {
   </section>
 }
 
-export function Editor() {
+export function Editor({onDirty}: {onDirty: (dirty:boolean) => void}) {
+  const owner = useOwner()
+  const [generation,setGeneration] = useState(0)
+  const [saving,setSaving] = useState(false)
   const [meals,setMeals] = useState<Meal[]>(() => [meal('Kahvaltı','08:00'),meal('Öğle','12:30'),meal('Akşam','19:00')])
   const [target,setTarget] = useState(meals[0].id)
   const [term,setTerm] = useState('')
@@ -84,15 +88,26 @@ export function Editor() {
     const entries = meals.filter(m => m.lines.length)
     if (!entries.length) return
     const timer = setTimeout(() => {
-      request<Report>('plan',{meals:entries}).then(data => {
+      request<Report>('plan',{...owner,meals:entries}).then(data => {
         if (active) setReport(data)
       }).catch(e => { if (active) setError(message(e)) })
     }, 280)
     return () => { active=false; clearTimeout(timer) }
-  }, [meals])
+  }, [meals,owner?.case])
+
+  function load(entries:Meal[], refreshed:boolean) {
+    onDirty(refreshed)
+    const next = entries.map(m=>({...m,id:++counter,lines:m.lines.map(r=>({...r,id:++counter}))}))
+    setGeneration(x=>x+1)
+    setTarget(next[0].id)
+    setTerm('')
+    setReport(undefined)
+    setMeals(next)
+  }
 
   function update(next:Meal[]) {
     setReport(undefined)
+    onDirty(true)
     setMeals(next)
     if (!next.some(m => m.id===target)) setTarget(next[0].id)
   }
@@ -126,9 +141,11 @@ export function Editor() {
   return <div className="editor">
     <div className="flex justify-between items-center mb-2">
       <h1>Menü editörü</h1>
-      <button onClick={() => { const m=meal('Ara öğün'); update([...meals,m]); setTarget(m.id) }}><Plus/>Öğün ekle</button>
+      <button disabled={saving} onClick={() => { const m=meal('Ara öğün'); update([...meals,m]); setTarget(m.id) }}><Plus/>Öğün ekle</button>
     </div>
-    <p className="muted mb-5">Plan vakadan bağımsızdır. Vaka değişince korunur, uygulama kapanınca silinir.</p>
+    {owner ? <PlanArchive owner={owner} meals={meals} load={load} onEdit={()=>onDirty(true)} busy={saving} lock={setSaving}/>
+      : <p className="muted mb-5">Oturum taslağı · Kalıcı kayıt için v3 danışanı aç. Geçişte taslak silinir.</p>}
+    <fieldset key={generation} disabled={saving} className="min-w-0">
     <section className="mb-5">
       <div className="flex items-end gap-4">
         <label className="grow">Besin veya kayıtlı tarif
@@ -148,10 +165,12 @@ export function Editor() {
         </button>)}
       </div>}
     </section>
+    <div onChangeCapture={()=>onDirty(true)}>
     <Kidney meals={meals} ready={!!report}/>
     <Diabetes meals={meals} ready={!!report}/>
     <PlanReview meals={meals} ready={!!report}/>
     <PlanReview sport meals={meals} ready={!!report}/>
+    </div>
     <div className="plan">
       <div className="grid gap-4 min-w-0">
         {meals.map((m,i) => {
@@ -220,6 +239,9 @@ export function Editor() {
         </section>}
       </div>
     </div>
+    <div onChangeCapture={()=>onDirty(true)}>
     <Optimize key={JSON.stringify(meals)} meals={meals} ready={!!report} update={update}/>
+    </div>
+    </fieldset>
   </div>
 }

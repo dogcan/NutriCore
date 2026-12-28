@@ -1,11 +1,17 @@
 """Tek bir kurgusal görüşme. Güncel kilo yalnızca Patient içinde tutulur."""
+from dataclasses import dataclass, field
 from datetime import date
-from typing import Literal
+from uuid import uuid4
+from typing import TYPE_CHECKING, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.models.patient import Patient
 from app.engine.weight_history import Weight, History, Interval
 from app.engine.circumferences import Circumferences
 from app.engine.composition import Composition, calculate
+
+
+if TYPE_CHECKING:
+    from app.models.workspace import Record
 
 
 class Note(BaseModel):
@@ -92,30 +98,57 @@ class Case(Note):
         return self.revise(clinical=updated)
 
 
+@dataclass
+class Workspace:
+    revision_id: str | None = None
+    opened_plan: "Record | None" = None
+    draft_id: str | None = None
+    autosave: bool = False
+    meal_lines: list = field(default_factory=list)
+    daily_plan: list = field(default_factory=list)
+
+
 class Session:
-    """Oturuma özel bellek. Aynı etiketle sessizce vaka değiştirme."""
+    """Labels select a workspace. Only its UUID owns the in-memory drafts."""
     def __init__(self):
         self.cases = {}
         self.active = None
+        self._workspaces = {None: Workspace()}
 
-    def add(self, case):
-        key = case.name.casefold()
+    def find(self, name):
+        label = name.strip().casefold()
+        return next((key for key, case in self.cases.items()
+                     if case.name.casefold() == label), None)
+
+    def add(self, case, client_id=None):
+        key = client_id or uuid4().hex
         if key in self.cases:
+            raise ValueError("Bu kayıt oturumda zaten açık.")
+        if self.find(case.name) is not None:
             raise ValueError("Bu etiket kullanılıyor. Başka bir vaka etiketi seç.")
         self.cases[key] = case
+        self._workspaces[key] = Workspace()
         self.active = key
 
     def select(self, name):
-        key = name.strip().casefold()
-        if key not in self.cases:
+        key = self.find(name)
+        if key is None:
             raise ValueError("Vaka bulunamadı.")
         self.active = key
+
+    @property
+    def workspace(self):
+        return self._workspaces[self.active]
 
     @property
     def current(self):
         return self.cases.get(self.active)
 
+    def start_visit(self, case, revision):
+        self.save(case)
+        self._workspaces[self.active] = Workspace(revision_id=revision)
+
     def save(self, case):
-        if case.name.casefold() != self.active:
+        if self.current is None or case.name.casefold() != self.current.name.casefold():
             raise ValueError("Aktif vaka eşleşmiyor.")
         self.cases[self.active] = case

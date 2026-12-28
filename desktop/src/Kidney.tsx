@@ -1,3 +1,4 @@
+import { useOwner } from './api'
 import { useEffect, useRef, useState } from 'react'
 import type { Meal } from './Editor'
 import { request, message } from './api'
@@ -7,6 +8,7 @@ type Row = { name:string, unit:string, amount:string, reference:string, differen
 type Result = { profile:string, rows:Row[], sources:string[], note:string }
 
 export function Kidney({meals,ready}:{meals:Meal[],ready:boolean}) {
+  const owner = useOwner()
   const [options,setOptions] = useState<Options>()
   const [scenario,setScenario] = useState<Record<string,string|boolean>>({})
   const [result,setResult] = useState<Result>()
@@ -44,7 +46,7 @@ export function Kidney({meals,ready}:{meals:Meal[],ready:boolean}) {
     setError('')
     setResult(undefined)
     try {
-      const response = await request<Result>('kidney',{scenario,meals:meals.filter(m=>m.lines.length)})
+      const response = await request<Result>('kidney',{...owner,scenario,meals:meals.filter(m=>m.lines.length)})
       if (serial.current===id) setResult(response)
     } catch (e) {
       if (serial.current===id) setError(message(e))

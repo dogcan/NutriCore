@@ -18,6 +18,50 @@ def menu(session, *args):
     client_menu(lambda *_: next(stream), session)
 
 
+def test_workspace_identity_and_isolation():
+    session = Session()
+    session.workspace.meal_lines.append("independent")
+    session.add(example())
+    key = session.active
+    session.workspace.daily_plan.append("A")
+    session.workspace.meal_lines.append("B")
+    menu(session, "7", "e")
+    assert clients.records() == [(key, example())]
+    session.save(example().correct(weight_kg=80))
+    with pytest.raises(ValueError, match="zaten"):
+        menu(session, "7", "e")
+    session.add(example().revise(name="other"))
+    assert not session.workspace.daily_plan and not session.workspace.meal_lines
+    menu(session, "2", "1")
+    assert session.active == key and session.current.patient.weight_kg == 80
+    assert session.workspace.daily_plan == ["A"]
+    assert session.workspace.meal_lines == ["B"]
+    reopened = Session()
+    menu(reopened, "2", "1")
+    assert reopened.active == key and reopened.current == example()
+    assert not reopened.workspace.daily_plan
+
+
+def test_same_label_records_keep_independent_plans():
+    first = clients.save(example())
+    second = clients.save(example())
+    session = Session()
+    menu(session, "2", "1")
+    assert session.active == second
+    session.workspace.daily_plan.append("second")
+    menu(session, "2", "2", "other")
+    assert session.active == first
+    assert not session.workspace.daily_plan
+    menu(session, "2", "1")
+    assert session.workspace.daily_plan == ["second"]
+
+
+def test_non_uuid_cannot_be_used_as_public_key(tmp_path):
+    with pytest.raises(ValueError):
+        clients.save(example(), client_id="label")
+    assert not list(tmp_path.iterdir())
+
+
 def test_persistent_snapshot(tmp_path):
     case = example().revise(name="Kurgusal Örnek")
     key = clients.save(case)

@@ -1,4 +1,5 @@
 """Read-only catalog queries and daily calculations for the visual editor."""
+from contextlib import nullcontext
 from decimal import Decimal, ROUND_FLOOR
 import re
 import sqlite3
@@ -28,11 +29,28 @@ def search(db, term):
     return dishes + list(hits.values())[:20]
 
 
-def line(db, data):
+def line(db, data, saved=None):
     amount = data["grams"]
+    if "snapshot" in data:
+        from app.services.workspace import find
+        ref = data["snapshot"]
+        record = find(saved or [], ref["id"])
+        i, j = ref["meal"], ref["line"]
+        if type(i) is not int or type(j) is not int or min(i, j) < 0:
+            raise ValueError("Geçersiz kayıtlı satır.")
+        original = record.content.entries[i].lines[j]
+        if ref.get("refresh"):
+            from app.database.meal import refreshed_line
+            original = refreshed_line(db, original)
+            if original.item.recipe_revision != ref.get("recipeRevision"):
+                raise ValueError("Tarif tekrar değişti. Güncel katalogla yeniden aç.")
+        if amount == str(original.grams):
+            return original
     if not re.fullmatch(r"[0-9]{1,6}([.,][0-9]{1,4})?", amount):
         raise ValueError("Net gramı en çok dört ondalık basamakla gir.")
-    if "recipe" in data:
+    if "snapshot" in data:
+        item = original.item
+    elif "recipe" in data:
         recipe = recipes.load(db, data["recipe"])
         if recipe.revision != data["revision"]:
             raise ValueError("Tarif sürümü değişti. Satırı kaldırıp tarifi yeniden ekle.")
@@ -52,9 +70,30 @@ def nutrient_row(n):
     return {"code": n.code, "name": n.name, "unit": n.unit, "value": amount, "gaps": v.gaps}
 
 
+def build_entries(db, meals, saved=None):
+    return tuple(Entry(m["name"], m["at"], tuple(line(db, row, saved) for row in m["lines"]))
+                 for m in meals)
+
+
+def resolve_entries(payload):
+    meals = payload["meals"]
+    rows = [r for m in meals for r in m["lines"]]
+    saved = None
+    if any("snapshot" in r for r in rows):
+        from app.services.workspace import records
+        saved = records(payload["client"], payload["case"])
+    live = any("snapshot" not in r or r["snapshot"].get("refresh") for r in rows)
+    with (read_catalog() if live else nullcontext()) as db:
+        if db:
+            db.execute("BEGIN")
+        return build_entries(db, meals, saved)
+
+
 def report(db, meals, scenario=None, *, module=None):
-    entries = tuple(Entry(m["name"], m["at"], tuple(line(db, row) for row in m["lines"]))
-                    for m in meals)
+    return render(build_entries(db, meals), scenario, module=module)
+
+
+def render(entries, scenario=None, *, module=None):
     day = PlanReport(entries).day
     if module == "optimize":
         from app.services.optimization_view import preview
@@ -78,16 +117,16 @@ def report(db, meals, scenario=None, *, module=None):
 
 def plan_request(payload):
     try:
-        with read_catalog() as db:
-            db.execute("BEGIN")
-            if payload["action"] == "search":
+        action = payload["action"]
+        if action == "search":
+            with read_catalog() as db:
+                db.execute("BEGIN")
                 return search(db, payload["term"].strip())
-            if payload["action"] in ("kidney", "diabetes", "review", "sports", "optimize"):
-                if not isinstance(payload.get("scenario"), dict):
-                    raise ValueError("Klinik örnek için bilgi gir.")
-                return report(db, payload["meals"], payload["scenario"], module=payload["action"])
-            return report(db, payload["meals"])
+        if action != "plan" and not isinstance(payload.get("scenario"), dict):
+            raise ValueError("Klinik örnek için bilgi gir.")
+        entries = resolve_entries(payload)
+        return render(entries) if action == "plan" else render(entries, payload["scenario"], module=action)
     except ValueError as exc:
         return {"error": str(exc)}
-    except (KeyError, AttributeError, ArithmeticError, TypeError, sqlite3.Error, OSError):
+    except (IndexError, KeyError, AttributeError, ArithmeticError, TypeError, sqlite3.Error, OSError):
         return {"error": "Katalog ve öğün bilgilerini kontrol et."}

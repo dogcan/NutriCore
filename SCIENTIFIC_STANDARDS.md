@@ -2,6 +2,10 @@
 
 NutriCore eğitim amaçlı karar desteğidir. Bağımsız klinik doğrulama yapılmadı. Tanı koyma, hastalığı dışlama veya kişiye otomatik tedavi önerme.
 
+## v0.9.0 sonrası kayıt doğrulaması
+
+Kurgusal vakalar ve geçici SQLite dosyalarıyla yapılan testler, geçmiş planın katalog değişikliğinden etkilenmemesini, porsiyon hassasiyetini, kısmi ve eksik katkıları, gerçek sıfırı ve rapor koşullarının eşleşmesini kapsar. Güncel katalogla yeniden hesaplama yalnız açık seçimle yapılır. Tarihsel hedefler kayıt günündeki varsayımları yansıtır. Güncel klinik uygunluk yeniden değerlendirilmelidir. Yeni klinik eşik veya tanı kuralı eklenmedi. Bu yazılım kontrolleri bağımsız klinik doğrulama sağlamaz.
+
 ## Kural kabulü
 
 - Her klinik eşik, risk uyarısı ve denklem için kaynak, sürüm, sayfa veya tablo, DOI/PMID ya da URL, kontrol tarihi, hedef nüfus, dışlamalar, birim ve karşılaştırma işaretini kaydet. Düzeltme yayınlarını kontrol et. Kaynaksız klinik eşik ekleme.
@@ -86,3 +90,7 @@ Denetim kodun tablolara ve denklemlere aktarımını kapsar. Klinik geçerlilik,
 ## 0.9.0 · Akıllı menü optimizasyonu
 
 15 Aralık 2026 · [Porsiyon arama yöntemi ve sınırlar](docs/optimization.md). Yalnız kullanıcı girdileri ve mevcut besin değerleri kullanılır. Eşit ağırlıklı göreli kare hata matematiksel seçim ölçütüdür. Klinik başarı veya güvenlik göstergesi olarak yorumlanamaz.
+
+## Tarihli ölçüm gösterimi
+
+[Danışan takibi](docs/followup.md) her görüşmenin boy ve ağırlığıyla mevcut bmi_decimal ve composition.calculate hesaplarını kullanır. Hesaplanmış değerler ile girilen ölçümler ayrı etiketlenir. Masaüstünde sayılar yalnız gösterimde yuvarlanır. Eksik ölçüm sıfıra çevrilmez. Görüşmeler arasındaki çizgiler ek ölçüm, klinik değişim kararı veya karşılaştırılabilirlik güvencesi sağlamaz. Yeni eşik eklenmedi. Testler kurgusal ölçümlerin taşınması ve hesap tutarlılığı ile sınırlıdır.

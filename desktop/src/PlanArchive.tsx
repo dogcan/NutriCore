@@ -1,0 +1,145 @@
+import { useEffect, useRef, useState } from 'react'
+import type { Meal } from './Editor'
+import { message, request, type Owner } from './api'
+
+type Info = {
+  id:string, series:string, version:number, title:string, date:string, note:string,
+  created:string, kind:'plan'|'meal'|'draft', source?:string, case:string
+}
+type Opened = Info & {meals:Meal[]}
+type Props = {
+  owner:Owner, meals:Meal[], load:(rows:Meal[], refreshed:boolean)=>void, onEdit:()=>void, busy:boolean, lock:(busy:boolean)=>void
+}
+const titles = {plan:'Plan',meal:'Öğün',draft:'Taslak'}
+const today = () => new Date().toLocaleDateString('sv-SE')
+
+export function PlanArchive({owner, meals, load, onEdit, busy, lock}:Props) {
+  const [date,setDate] = useState(today)
+  const [title,setTitle] = useState('Günlük plan')
+  const [note,setNote] = useState('')
+  const [list,setList] = useState<Info[]>([])
+  const [selection,setSelection] = useState('')
+  const [opened,setOpened] = useState<Info>()
+  const [error,setError] = useState('')
+  const [status,setStatus] = useState('')
+  const [auto,setAuto] = useState(false)
+  const [writing,setWriting] = useState(false)
+  const lastAuto = useRef<string | undefined>(undefined)
+  const lastSave = useRef<string | undefined>(undefined)
+  const signature = JSON.stringify([date,title,note,meals,owner.case])
+  const [refresh,setRefresh] = useState(0)
+  const selected = list.find(x=>x.id===selection)
+  const latest = selected && list.find(x=>x.series===selected.series)
+  const base = opened?.kind==='draft' ? list.find(x=>x.id===opened.source) : opened
+  const filled = meals.filter(m=>m.lines.length)
+  const disabled = owner.blocked || busy || writing
+
+  useEffect(()=>{
+    let active = true
+    request<Info[]>('plan_list',owner).then(rows=>{
+      if (active) setList(rows)
+    }).catch(e=>{if (active) setError(message(e))})
+    return ()=>{active=false}
+  },[owner.client,owner.case,refresh])
+
+  function payload() {
+    return {...owner,date,title,note,source:base?.id,meals:filled,confirmed:true}
+  }
+
+  useEffect(()=>{
+    if (!auto || disabled || !filled.length || lastSave.current===signature) return
+    const timer = setTimeout(async ()=>{
+      setWriting(true)
+      lastSave.current=signature
+      try {
+        const result = await request<Opened>('plan_save',{...payload(),kind:'draft',clearDraft:lastAuto.current})
+        lastAuto.current=result.id
+        setStatus('Korumalı taslak kaydedildi.')
+        setRefresh(n=>n+1)
+      } catch(e) {
+        setError(message(e))
+        setAuto(false)
+      } finally {setWriting(false)}
+    },1400)
+    return ()=>clearTimeout(timer)
+  },[auto,disabled,signature])
+
+  async function run(mode:'refresh'|'open'|'restore'|'plan'|'draft'|'revise') {
+    if (disabled) return
+    const questions = {
+      refresh:'Seçilen planı güncel katalogla yeniden hesaplayıp taslağa al? Kaydedilmiş plan korunur.',
+      open:'Düzenleyicideki plan ve bağlı formlar seçilen kayıtla değişsin mi?',
+      restore:'Seçili eski sürüm yeni sürüm olarak kaydedilip açık planın yerine açılsın mı?',
+      plan:'Dolu öğünler ayrı bir plan olarak kaydedilsin mi?',
+      draft:'Dolu öğünler kurtarma taslağı olarak saklansın mı?',
+      revise:'Bu plana yeni sürüm eklensin mi?'
+    }
+    const notice = ['plan','draft','revise'].includes(mode)
+      ? ' Kayıttan sonra yalnız dolu öğünler açılır. Bağlı örnek formlar sıfırlanır.' : ''
+    if (!window.confirm(questions[mode] + notice)) return
+    lock(true)
+    setError('')
+    setStatus('')
+    try {
+      let result:Opened
+      if (mode==='open' || mode==='restore' || mode==='refresh') {
+        result=await request<Opened>(mode==='restore'?'plan_restore':'plan_open',
+          {...owner,id:selection,refresh:mode==='refresh',base:latest?.id,confirmed:true})
+      } else {
+        result=await request<Opened>('plan_save',{...payload(),kind:mode==='draft'?'draft':'plan',
+          base:mode==='revise'?base?.id:undefined,
+          clearDraft:opened?.kind==='draft'?opened.id:lastAuto.current})
+      }
+      setAuto(false)
+      lastAuto.current=undefined
+      setOpened(result)
+      setSelection(result.id)
+      setTitle(result.title)
+      setDate(result.date)
+      setNote(result.note)
+      setStatus(mode==='refresh'?'Güncel katalogla hesaplanan taslak açıldı.':mode==='open'?'Kayıt açıldı.':'Kaydedildi.')
+      setRefresh(n=>n+1)
+      load(result.meals, mode==='refresh')
+    } catch(e) {setError(message(e))}
+    finally {lock(false)}
+  }
+
+  return <section className="mb-5">
+    <h3>{owner.name} · Plan arşivi</h3>
+    <p className="muted text-sm mt-2">{opened ? titles[opened.kind]+' · '+opened.series.slice(0,8)+' · v'+opened.version : 'Yeni plan'}
+      {opened && opened.case!==owner.case && ' · Önceki vaka sürümünden'}
+      {' · Yalnız dolu öğünler kaydedilir.'}</p>
+    {owner.blocked && <p role="alert">Önce vaka değişikliklerini kaydet.</p>}
+    <fieldset disabled={disabled} className="min-w-0">
+      <div className="grid gap-3 my-4 sm:grid-cols-3" onChangeCapture={onEdit}>
+        <label>Plan tarihi<input type="date" value={date} onChange={e=>setDate(e.target.value)}/></label>
+        <label>Plan başlığı<input maxLength={100} value={title} onChange={e=>setTitle(e.target.value)}/></label>
+        <label>Sürüm notu<input maxLength={500} value={note} onChange={e=>setNote(e.target.value)}/></label>
+      </div>
+      <div className="flex flex-wrap gap-2 mb-4">
+        <button className="primary" disabled={!filled.length} onClick={()=>run('plan')}>Ayrı plan kaydet</button>
+        <button disabled={!filled.length || base?.kind!=='plan' || base.date!==date}
+          onClick={()=>run('revise')}>Yeni sürüm kaydet</button>
+        <button disabled={!filled.length} onClick={()=>run('draft')}>Taslağı sakla</button>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={auto}
+          onChange={e=>{lastSave.current=undefined;setAuto(e.target.checked)}}/>Otomatik taslak</label>
+      </div>
+      <label>Planlar ve sürümler
+        <select value={selection} onChange={e=>setSelection(e.target.value)}>
+          <option value="">Kayıt seç</option>
+          {list.map(x=><option key={x.id} value={x.id}>
+            {titles[x.kind]} · {x.date} · {x.title} · {x.series.slice(0,8)} v{x.version} · {x.note} · {new Date(x.created).toLocaleString('tr-TR')}
+          </option>)}
+        </select>
+      </label>
+      <div className="flex flex-wrap gap-2 mt-3">
+        <button disabled={!selected} onClick={()=>run('open')}>Seçileni aç</button>
+        <button disabled={selected?.kind!=='plan'} onClick={()=>run('refresh')}>Güncel katalogla aç</button>
+        <button disabled={selected?.kind!=='plan' || latest===selected} onClick={()=>run('restore')}>Eski sürümü geri yükle</button>
+        <button onClick={()=>setRefresh(n=>n+1)}>Listeyi yenile</button>
+      </div>
+    </fieldset>
+    <p role="status" className="muted mt-2 text-sm">{busy || writing?'İşlem sürüyor…':status}</p>
+    {error && <p role="alert">{error}</p>}
+  </section>
+}

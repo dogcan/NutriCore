@@ -1,8 +1,7 @@
 from app.clinical.laboratory import FIELDS, MATCH, SAME, evaluate
 
 
-def menu(ask):
-    print("41 Biyokimyasal değerlendirme • Kurgusal rapor • Aktif vakadan bağımsız")
+def inputs(ask):
     print("Raporda bulunmayan sınırı boş bırak. Yalnız sayısal sonuç gir.")
     data = {key: ask(label) for key, label in FIELDS.items()}
     if data["low"]:
@@ -10,6 +9,12 @@ def menu(ask):
     if data["high"]:
         data["right"] = ask("Üst işaret < veya <=").replace("<=", "≤")
     data["matched"] = ask(MATCH + " e/h", "h").lower() == "e"
+    return data
+
+
+def menu(ask):
+    print("41 Biyokimyasal değerlendirme • Kurgusal rapor • Aktif vakadan bağımsız")
+    data = inputs(ask)
     if ask("Önceki ölçüm de girilsin mi? e/h", "h").lower() == "e":
         data.update(previous=ask("Önceki sonuç"), prior_date=ask("Önceki tarih (YYYY-AA-GG)"),
                     same=ask(SAME + " e/h", "h").lower() == "e")

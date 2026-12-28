@@ -144,6 +144,47 @@ def composition(c):
     return updated
 
 
+def followup_menu(session):
+    from app.database import clients
+    from app.services.followup import Visit, measurement_row, prepare, visits
+
+    token = session.workspace.revision_id
+    if not token:
+        raise ValueError("Önce Menü 37 ile v2 veya v3 danışan kaydı oluştur veya aç.")
+    rows = visits(session.active, token)
+    print("Kayıtlı görüşmeler • Her tarihin son sürümü")
+    for case in rows:
+        row = measurement_row(case)
+        print(case.day, f"{case.patient.weight_kg} kg | BKİ {Decimal(row['values']['bmi']):.2f}",
+              "| Sıvı", row["fluid"])
+        print("Çevre (cm)", " · ".join(f"{label} {row['values'][key]}" for key, label in TAPE.items()
+                                      if key in row["values"]) or "—")
+        if case.composition:
+            print(composition_report(case.patient, case.composition))
+    print("Yöntem, cihaz, ölçüm koşulları ve sıvı durumunu her tarih için ayrıca incele.")
+    if session.current != rows[-1]:
+        print("Önce oturumdaki düzeltmeleri Menü 37 → 8 ile kaydet.")
+        return False
+    if ask("1 Yeni görüşme | Son görüşmeyi düzeltmek için Menü 3–8 ve 37 → 8 | Enter geri") != "1":
+        return False
+    p = session.current.patient
+    print("Etiket, cinsiyet ve anamnez korunur. Yaş ve boyu kontrol et. Yeni ölçümleri gir.")
+    visit = Visit(mode="new", day=ask("Görüşme YYYY-AA-GG", date.today().isoformat()),
+                  age=ask("Yaş", p.age), height_cm=number("Boy cm", p.height_cm),
+                  weight_kg=number("Ağırlık kg"),
+                  fluid=ask("Sıvı (clear/edema/ascites/unknown)", "unknown"),
+                  measures={k: number(label + " cm") for k, label in TAPE.items()})
+    case = composition(prepare(session.current, visit))
+    print(case.day, case.name, case.patient.weight_kg, "kg")
+    print("Oturumdaki öğün, plan, stres ve tercihler temizlenir. Kaydedilmiş sürümler korunur.")
+    if ask("Yeni görüşme kaydedilsin mi? e/h", "h") != "e":
+        return False
+    revision = clients.revise(session.active, token, case)
+    session.start_visit(case, revision)
+    print("Görüşme kaydedildi. Anamnezi yeniden gözden geçir.")
+    return True
+
+
 def example():
     return Case(name="Örnek 01", day=date.today(),
                 patient=Patient(age=45,gender="male",height_cm=175,weight_kg=95),
@@ -206,9 +247,8 @@ def run():
     from app.services.filters_view import filters_menu
     from app.services.extended_view import extended_menu
     from app.services.portion_view import portion_menu
+    import sqlite3
     from app.services.recipe_view import recipe_menu
-    meal_lines = []
-    daily_plan = []
     preferences = {}
     stress = {}
     session = Session()
@@ -216,6 +256,8 @@ def run():
     print("! işlemi iptal eder. Bilinmeyen bilgi, yok anlamına gelmez.")
     while True:
         c = session.current
+        meal_lines = session.workspace.meal_lines
+        daily_plan = session.workspace.daily_plan
         print("\nAktif vaka:", c.name if c else "Yok", "| Oturum:",len(session.cases))
         if session.active in stress:
             print("Klinik stres kaydı etkin • Menü 16")
@@ -224,12 +266,23 @@ def run():
         print("10 Örnek vaka aç   11 Vaka değiştir   12 Enerji karşılaştırması   13 Yöntem seçimi   14 Aktivite ve TEE   15 Ağırlık yönetimi   16 Klinik stres   17 Makrolar   18 Protein   19 Sıvı   20 Mineraller")
         print("21 Merkezi vaka raporu   22 Besin veri tabanı   23 USDA SR Legacy   24 Türkçe ara   25 Filtre ve karşılaştır   26 Genişletilmiş veriler")
         print("27 Porsiyon ve ev ölçüleri   28 Tarifler   29 Pişirme analizi   30 Standart gramajlar")
-        print("31 Reçete ve USDA eşleştirme   32 Bütünleşik analiz   33 Öğün analizi   34 Günlük beslenme planı   35 Hedef karşılaştırması   36 Besin değişimi   37 Danışan kayıtları   38 KBH ve günlük plan   39 Diyabet ve KH sayımı   40 Klinik plan karşılaştırması   41 Biyokimyasal değerlendirme   42 Sporcu beslenmesi   43 Akıllı menü optimizasyonu   0 Çıkış")
+        print("31 Reçete ve USDA eşleştirme   32 Bütünleşik analiz   33 Öğün analizi   34 Günlük beslenme planı   35 Hedef karşılaştırması   36 Besin değişimi   37 Danışan kayıtları   38 KBH ve günlük plan   39 Diyabet ve KH sayımı   40 Klinik plan karşılaştırması   41 Biyokimyasal değerlendirme   42 Sporcu beslenmesi   43 Akıllı menü optimizasyonu   44 Plan arşivi   45 Ölçüm geçmişi   46 Danışan takibi   0 Çıkış")
         try:
+            before = tuple(daily_plan)
             op=ask("Seçim")
             if op=="0":
                 if not (session.cases or meal_lines or daily_plan) or ask("Oturum verileri silinecek. Çık? e/h","h")=="e":
                     return
+            elif op == "46":
+                if followup_menu(session):
+                    preferences.pop(session.active, None)
+                    stress.pop(session.active, None)
+            elif op in ("44", "45"):
+                from app.services.workspace_view import archive_menu, lab_menu
+                if op == "44":
+                    archive_menu(ask, session, preferences.get(session.active), stress.get(session.active))
+                else:
+                    lab_menu(ask, session)
             elif op=="43":
                 from app.services.optimization_view import menu
                 menu(ask, daily_plan)
@@ -297,13 +350,17 @@ def run():
                 session.add(example())
             elif op=="11":
                 print("Etiketler:",", ".join(x.name for x in session.cases.values()))
-                session.select(ask("Vaka etiketi"))
+                label = ask("Vaka etiketi (boş bırak = bağımsız taslak)")
+                if label:
+                    session.select(label)
+                else:
+                    session.active = None
             elif not c:
                 print("Önce 1 veya 10 ile vaka aç.")
             elif op=="21":
-                assessment_menu(c,ask,preferences,stress.get(session.active))
+                assessment_menu(c,ask,preferences,stress.get(session.active), client_id=session.active)
             elif op=="16":
-                stress_menu(c, ask, stress)
+                stress_menu(c, ask, stress, client_id=session.active)
                 if session.active in stress:
                     preferences.pop(session.active,None)
             elif op in ("12","13","14","15","17","18") and session.active in stress:
@@ -334,6 +391,11 @@ def run():
                         print("Vaka değişti. Menü 21 için uygunluğu yeniden doğrula.")
                 if updated != c:
                     print("Oturum güncellendi.")
+            if op in ("34", "36", "43") and session.workspace.autosave and daily_plan and tuple(daily_plan) != before:
+                from app.services.workspace_view import autosave
+                autosave(session)
+        except (OSError, sqlite3.Error):
+            print("Dosya işlemi başarısız. Oturumdaki taslağı kontrol et.")
         except Cancel:
             print("İptal edildi.")
         except ValidationError as exc:

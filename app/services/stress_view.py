@@ -19,8 +19,8 @@ def display(r):
     print("Derleme " + LINKS["stress_review"])
 
 
-def stress_menu(case, ask, records):
-    key = case.name.casefold()
+def stress_menu(case, ask, records, *, client_id=None):
+    key = client_id or case.name.casefold()
     print(case.name, "• Bu kayıt yalnızca oturum boyunca tutulur. Tanı otomatik konulmaz.")
     if key in records:
         display(records[key])

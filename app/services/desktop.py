@@ -15,6 +15,26 @@ def dispatch(payload):
     if not isinstance(payload, dict):
         raise ValueError
     action = payload.get("action")
+    if action in ("plan_list", "plan_open", "plan_save", "plan_restore", "lab_save", "lab_list"):
+        from app.services.desktop_workspace import handle
+        try:
+            return handle(payload)
+        except ValidationError:
+            return {"error": "Plan, tarih veya ölçüm bilgilerini kontrol et."}
+        except ValueError as exc:
+            return {"error": str(exc)}
+        except (IndexError, TypeError, KeyError, AttributeError, ArithmeticError):
+            return {"error": "Çalışma kaydı veya girdi geçersiz."}
+    if action in ("followup_list", "followup_save"):
+        from app.services.followup import handle
+        try:
+            return handle(payload)
+        except ValidationError:
+            return {"error": "Tarih, yaş, boy, ağırlık, çevre ve kompozisyon bilgilerini kontrol et."}
+        except ValueError as exc:
+            return {"error": str(exc)}
+        except (TypeError, KeyError, ArithmeticError):
+            return {"error": "Görüşme bilgileri eksik veya geçersiz."}
     if action == "laboratory":
         from app.clinical.laboratory import evaluate
         try:
@@ -39,25 +59,41 @@ def dispatch(payload):
         from app.services.desktop_plan import plan_request
         return plan_request(payload)
     if action == "list":
-        return [{"id": key, "name": case.name, "day": case.day.isoformat(),
+        workspace = clients.supports_workspace()
+        return [{"id": key, "workspace": workspace, "revision": token, "name": case.name, "day": case.day.isoformat(),
                  "patient": case.patient.model_dump()}
-                for key, case in clients.records() if case]
-    if action not in ("summary", "save"):
+                for key, token, case in clients.entries() if case]
+    if action not in ("summary", "save", "update"):
         raise ValueError
     data = payload["form"]
     if not isinstance(data, dict):
         raise ValueError
-    if action == "save" and data.get("id"):
-        case = next((case for key, case in clients.records() if key == data["id"]), None)
+    if action == "update" and not (data.get("id") and data.get("revision")):
+        raise ValueError
+    if action in ("save", "update") and data.get("id"):
+        # Copy from the exact opened revision so hidden fields cannot drift.
+        case = clients.load_version(data["id"], data.get("revision"))
         if case is None:
-            return {"error": "Kayıt açılamadı. Listeyi yenile."}
+            return {"error": "Kayıt değişti veya açılamadı. Listeyi yenile."}
         case = case.correct(**data["patient"]).revise(name=data["name"])
     else:
-        case = Case(name=data["name"], patient=data["patient"])
-    if action == "save":
+        fields = {}
+        if not data.get("id") and data.get("day"):
+            from app.clinical.laboratory import stamp
+            try:
+                fields["day"] = stamp(data["day"])
+            except ValueError as exc:
+                return {"error": str(exc)}
+        case = Case(name=data["name"], patient=data["patient"], **fields)
+    if action in ("save", "update"):
         if payload.get("confirmed") is not True:
             raise ValueError
-        return {"id": clients.save(case), "day": case.day.isoformat()}
+        if action == "update":
+            key = data["id"]
+            token = clients.revise(key, data["revision"], case)
+        else:
+            key, token = clients.save_versioned(case)
+        return {"id": key, "revision": token, "day": case.day.isoformat(), "workspace": clients.supports_workspace()}
     body = body_summary(case)
     limits = adult_weight_range(case.patient)
     return {"bmi": str(body.bmi), "category": body.category,
@@ -69,7 +105,9 @@ def respond(payload):
     try:
         return dispatch(payload)
     except (ValidationError, TypeError, KeyError, ArithmeticError):
-        return {"error": "Vaka etiketi, yaş (20–120), boy (0–300 cm) ve ağırlığı (0–1000 kg) kontrol et. Boy ve ağırlık pozitif olmalı."}
+        return {"error": "Görüşme tarihi, vaka etiketi, yaş (20–120), boy (0–300 cm) ve ağırlığı (0–1000 kg) kontrol et. Boy ve ağırlık pozitif olmalı."}
+    except clients.RevisionConflict as exc:
+        return {"error": str(exc)}
     except (ValueError, sqlite3.Error, OSError):
         return {"error": "Yerel kayıtlar açılamadı."}
 

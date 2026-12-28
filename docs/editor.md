@@ -6,6 +6,6 @@
 4. Yenilebilir net gramı düzenle. Sürükleme tutamacını başka öğüne bırak veya satırın taşıma listesini kullan. Öğünü kaldırmak içindeki satırları da kaldırır. Planı temizle düğmesi besinleri siler ve öğün başlıklarını korur.
 5. Gün toplamında enerji, toplam karbonhidrat, protein ve yağı incele. Tüm ögeler bölümünde eksik öğünler listelenir. ≥ bilinen katkı, — bilinmeyen değerdir. Enerji eksikse veya toplam sıfırsa yüzdeler gösterilmez. Boş öğünler hesap dışında kalır.
 
-Editör yalnız bu pencerenin belleğinde çalışır. Vaka değişiminde plan aynı kalır. Vaka kaydı planı içermez. Başka bir vaka için önce planı temizle. Uygulamayı kapatınca plan silinir.
+V3 dosyasında [plan arşivini](client-workspace.md) kullanabilirsin. Vaka kaydı planı içermez. Düzenleme varsa vaka geçişi onay ister. Geçişte editör ve laboratuvar sıfırlanır. Uygulamayı kapatınca kaydedilmemiş çalışmalar silinir.
 
 Kayıtlı tarifler son ağırlıkları üzerinden, ek pişirme kaybı uygulanmadan hesaplanır. Tarif sürümü değiştiğinde satırı kaldırıp yeniden ekle. Ayrıntılı pişirme senaryoları, hedef karşılaştırması ve klasik değişim konsolda kalır. Alerjiler otomatik denetlenmez. Klinik uygunluk veya tanı sonucu üretilmez.

@@ -1,5 +1,66 @@
 import { test, expect } from '@playwright/test'
 
+test('switch cancels or resets both drafts', async ({page}) => {
+  await page.addInitScript(() => {
+    Object.assign(window, {__TAURI_INTERNALS__: {
+      invoke: async (_:string, {payload}:any) => payload.action === 'summary'
+        ? {bmi:'24',category:'Test',low:'50',high:'80',within:true}
+        : {error:'Test'}
+    }})
+  })
+  await page.goto('/')
+  const nav = (name:string) => page.locator('aside').getByText(name).click()
+  await nav('Menü editörü')
+  const meal = page.getByLabel('Öğün adı').first()
+  await meal.fill('Taslak A')
+  await nav('Laboratuvar')
+  const field = page.locator('.labs input[name=test]')
+  await field.fill('Ölçüm A')
+  await nav('Değerlendirme')
+  page.once('dialog', dialog => dialog.dismiss())
+  await page.getByText('Yeni vaka').click()
+  await expect(field).toHaveValue('Ölçüm A')
+  await expect(meal).toHaveValue('Taslak A')
+  page.once('dialog', dialog => dialog.accept())
+  await page.getByText('Yeni vaka').click()
+  await expect(field).toHaveValue('')
+  await expect(meal).toHaveValue('Kahvaltı')
+})
+
+test('v2 update retains edits on conflict and advances the revision after success', async ({page}) => {
+  await page.addInitScript(() => {
+    const record = {id:'client-a',revision:'revision-1',name:'Test A',day:'2026-12-15',
+      patient:{age:'45',gender:'male',height_cm:'175',weight_kg:'95'}}
+    let attempts = 0
+    Object.assign(window, {__TAURI_INTERNALS__: {
+      invoke: async (_:string, {payload}:any) => {
+        if (payload.action === 'list') return [record]
+        if (payload.action === 'summary') return {bmi:'31',category:'Test',low:'50',high:'80',within:false}
+        if (payload.action !== 'update' || !payload.confirmed || payload.form.id !== record.id
+            || payload.form.revision !== record.revision) return {error:'Beklenmeyen istek'}
+        if (++attempts === 1) return {error:'Vaka değişti'}
+        record.revision = 'revision-' + attempts
+        return {id:record.id,revision:record.revision,day:record.day}
+      }
+    }})
+  })
+  await page.goto('/')
+  page.on('dialog', dialog => dialog.accept())
+  await page.getByText('Kayıtlar',{exact:true}).click()
+  await page.getByRole('button', {name: /^Test A /}).click()
+  const name = page.getByLabel('Vaka etiketi')
+  const update = page.getByText('Vakayı güncelle')
+  await name.fill('Test B')
+  await update.click()
+  await expect(page.getByRole('alert')).toHaveText('Vaka değişti')
+  await expect(name).toHaveValue('Test B')
+  await update.click()
+  await expect(page.getByText('Kaydedildi')).toBeVisible()
+  await name.fill('Test C')
+  await update.click()
+  await expect(page.getByText('Kaydedildi')).toBeVisible()
+})
+
 test('case workflow and themes', async ({page}) => {
   await page.addInitScript(() => {
     let saved: any[] = []
@@ -224,4 +285,78 @@ test('apply a portion preview only to the selected line', async ({page}) => {
   await expect(page.getByLabel('Net gram').first()).toHaveValue('100')
   await expect(page.getByLabel('Net gram').last()).toHaveValue('120')
   await expect(opt.getByText('Önizlemeyi plana uygula')).toHaveCount(0)
+})
+
+test('v3 client plans, drafts, historical revisions and lab history stay scoped', async ({page}) => {
+  await page.addInitScript(()=>{
+    const plans:any[] = [{id:'p1',series:'day',kind:'plan',version:1,date:'2026-12-10',case:'c1',
+      title:'Plan A',note:'',created:'2026-12-10T10:00Z',meals:[{name:'Öğle',at:'12:00',
+      lines:[{name:'Arşiv besini',grams:'125',snapshot:{id:'p1',meal:0,line:0}}]}]}]
+    const labs:any[] = []
+    Object.assign(window,{__TAURI_INTERNALS__:{invoke:async (_:string,{payload:p}:any)=>{
+      if (p.action==='list') return ['A','B'].map(id=>({id,name:'Vaka '+id,workspace:true,revision:'c1',
+        patient:{age:'45',gender:'male',height_cm:'175',weight_kg:'95'}}))
+      if (p.action==='summary') return {bmi:'25',low:'50',high:'80',within:true}
+      if (p.action==='plan_list') return p.client==='A'?plans:[]
+      if (p.action==='lab_list') return p.client==='A'?labs:[]
+      if (p.client!=='A' || p.case!=='c1') return {error:'Yanlış danışan'}
+      if (p.action==='plan_open') return plans.find(r=>r.id===p.id)
+      if (p.action==='plan') return {meals:[[]],nutrients:[],shares:null}
+      if (!p.confirmed) return {error:'Onay yok'}
+      if (p.action==='lab_save') {
+        const row={...p.scenario,id:'r1',reference:'≤ 5',state:'Referans içinde'}
+        labs.push(row)
+        return row
+      }
+      if (p.action==='plan_save' && (p.kind==='draft' || p.base==='p1')) {
+        const draft=p.kind==='draft'
+        const row={...plans[plans.length-1],version:draft?1:2,kind:p.kind,series:draft?'draft':'day',
+          meals:p.meals,id:draft?'d1':'p2'}
+        plans.unshift(row)
+        return row
+      }
+      if (p.action==='plan_restore' && p.base==='p2' && p.id==='p1') {
+        const row={...plans[plans.length-1],version:3,id:'p3'}
+        plans.unshift(row)
+        return row
+      }
+      return {error:'Beklenmeyen istek'}
+    }}})
+  })
+  await page.goto('/')
+  page.on('dialog', dialog=>dialog.accept())
+  const nav=(name:string)=>page.locator('aside').getByText(name).click()
+  await nav('Kayıtlar')
+  await page.getByRole('button',{name:/^Vaka A/}).click()
+  await nav('Menü editörü')
+  const picker=page.getByLabel('Planlar ve sürümler')
+  await picker.selectOption('p1')
+  await page.getByText('Seçileni aç').click()
+  const grams=page.getByLabel('Net gram')
+  await expect(grams).toHaveValue('125')
+  await grams.fill('175')
+  await page.getByLabel('Otomatik taslak').check()
+  await expect(page.getByText('Korumalı taslak kaydedildi.')).toBeVisible()
+  await page.getByText('Yeni sürüm kaydet').click()
+  await expect(picker).toHaveValue('p2')
+  await picker.selectOption('p1')
+  await page.getByText('Eski sürümü geri yükle').click()
+  await expect(grams).toHaveValue('125')
+  await expect(picker).toHaveValue('p3')
+  await nav('Laboratuvar')
+  const labs=page.locator('.labs')
+  await labs.getByLabel('Ölçümü bu danışana kaydet').check()
+  for (const [k,v] of Object.entries({test:'Test A',unit:'mg/L',lab:'X',sample:'Serum',date:'2026-01-01',value:'3',high:'5'}))
+    await labs.locator('[name='+k+']').fill(v)
+  await labs.locator('[name=right]').selectOption('≤')
+  await labs.locator('[name=matched]').check()
+  await labs.getByText('Karşılaştır ve kaydet').click()
+  await expect(labs.locator('strong').filter({hasText:/Test A · 3 mg/})).toBeVisible()
+  await nav('Kayıtlar')
+  await page.getByRole('button',{name:/^Vaka B/}).click()
+  await nav('Laboratuvar')
+  await expect(labs.getByText(/Test A · 3 mg/)).toHaveCount(0)
+  await nav('Menü editörü')
+  await expect(grams).toHaveCount(0)
+  await expect(picker.locator('option')).toHaveCount(1)
 })

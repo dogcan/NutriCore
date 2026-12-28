@@ -1,6 +1,6 @@
 # Menü 33 · Öğün analizi
 
-Öğün taslağı oturuma aittir. Vaka seçmek gerekmez. Menüden dönünce veya vaka değişince aynı taslak görünür. Başka vaka için kullanmadan önce 7 ile temizle. Program kapanınca silinir. Kataloğa veya hasta kayıtlarına yazılmaz.
+Öğün taslağı oturuma aittir. Vaka seçmek gerekmez. Her açık vakanın ayrı taslağı vardır. Menü 11’de boş etiket bağımsız taslağı açar. Kaydedilmeyen taslak program kapanınca silinir. V3 dosyasında [44 → 5](client-workspace.md) tek öğünü kaydeder.
 
 ## Kullanım
 

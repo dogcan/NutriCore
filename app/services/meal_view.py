@@ -49,7 +49,7 @@ def add_line(op, ask):
             recipe, rows, result, methods, source = selection
             if result is not None:
                 source += f" • kalan yağ {result.oil_kept:f} g • buharlaşma {result.evaporation:f} g"
-            return quantity(cooked_item(recipe, rows, source + " • " + " ".join(methods)), ask)
+            return quantity(cooked_item(recipe, rows, source + " • " + " ".join(methods), db), ask)
 
 
 def display(lines, full=False):
@@ -82,7 +82,7 @@ def meal_menu(ask, lines, *, daily=False):
     if daily:
         print("Günlük plan • 0 ile öğünü plana aktar. ! ile düzenlemeyi iptal et.")
     else:
-        print("33 Öğün analizi • Vakadan bağımsız taslak. Program kapanınca silinir.")
+        print("33 Öğün analizi • Aktif oturum taslağı. Program kapanınca silinir.")
     while True:
         for i, line in enumerate(lines, 1):
             print(f"{i}. {line.item.label} | {line.grams:.2f} g")

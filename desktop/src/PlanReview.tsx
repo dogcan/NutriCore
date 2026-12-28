@@ -1,3 +1,4 @@
+import { useOwner } from './api'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Meal } from './Editor'
 import { message, request } from './api'
@@ -10,6 +11,7 @@ type Report = {
 }
 
 export function PlanReview({meals,ready,sport=false}:{meals:Meal[], ready:boolean,sport?:boolean}) {
+  const owner = useOwner()
   const action = sport ? 'sports' : 'review'
   const [options,setOptions] = useState<Options>()
   const [profile,setProfile] = useState('')
@@ -37,7 +39,7 @@ export function PlanReview({meals,ready,sport=false}:{meals:Meal[], ready:boolea
     const id = serial.current
     setBusy(true)
     try {
-      const response = await request<Report>(action,{scenario,meals:meals.filter(m=>m.lines.length)})
+      const response = await request<Report>(action,{...owner,scenario,meals:meals.filter(m=>m.lines.length)})
       if (serial.current===id) setReport(response)
     } catch (e) {
       if (serial.current===id) setError(message(e))

@@ -4,6 +4,20 @@
 
 Yerel main, origin/main izleme kaydı ve v0.3.1 etiketi inceleme başında aynı commit üzerindeydi. Çalışma ağacı temizdi. Uzak sunucu yeniden sorgulanmadı. README sürüm rozeti inceleme sonrasında güncellendi.
 
+## v0.9.0 sonrası çalışma durumu
+
+Windows kapanışında desktop/src/closeGuard.ts ana pencerenin Tauri onCloseRequested olayını dinler. Önce varsayılan kapanışı durdurur. api.ts üzerinden başlatılan kayıt ve geri yükleme istekleri sürerken çıkışı engeller. Kaydedilmemiş veri varsa kullanıcı onayından sonra destroy çağrılır. Tarayıcıda sayfadan ayrılma için beforeunload korunur. desktop/src-tauri/capabilities/close.json yalnız yerel ana pencereye olay dinleme, dinlemeyi kaldırma ve pencereyi sonlandırma izinleri verir.
+
+Session açık vakaları UUID ile tutar. Etiket konsolda seçim içindir. Menü 37 → 7 ilk kayıtta aynı UUID ile INSERT yapar. 37 → 1 ayrı kopya üretir. Varsayılan v1 dosyasında yalnız kopya oluşturulur. [İsteğe bağlı v2 geçişi](docs/client-migration.md) ile konsol ve masaüstü aynı clients.revise işlemini kullanır. BEGIN IMMEDIATE yazma kilidini aldıktan sonra son sürüm UUID’sini denetler. Eşleşirse yeni sürüm ekler. Çakışma durumunda işlem geri alınır. İsteğe bağlı v3 dosyası [plan ve ölçüm geçmişini](docs/client-workspace.md) ekler.
+
+app/database/client_schema.py üç şemanın tam SQL tanımını ve korumalı içerik doğrulamasını içerir. app/database/protection.py Windows kullanıcı kapsamındaki DPAPI çağrısını paylaşır. app/database/client_migrations.py tam dosya işlemlerini, app/services/client_maintenance.py çevrimdışı komutları yürütür. V2’de danışan ve sürüm kimlikleri, ilişkiler ve sıra numaraları SQLite içinde görünür. Vaka verileri ve bu verilerin hangi sürüme ait olduğu DPAPI içeriğinde tutulur.
+
+Konsolda her kimlik için ayrı öğün ve günlük plan listeleri bulunur. None anahtarı bağımsız taslağa ayrılır. Stres ve rapor tercihleri çalışma oturumunda UUID ile aranır. Masaüstünde geçiş onaylanınca React editör ve laboratuvar bileşenlerini yeni anahtarla oluşturur. Önceki bileşenlerin sonuçları yeni oturuma aktarılmaz. V3 üzerinde günlük plan taslakları elle veya oturuma özel otomatik kayıt seçimiyle saklanabilir.
+
+app/services/workspace.py iki arayüzde sahipliği ve sürüm çakışmasını denetler. app/database/workspace.py içerikleri DPAPI ile korur. workspace_records içinde danışan ve vaka sürümü bileşik yabancı anahtardır. Seri, sıra ve kayıt kimliği açıktır. Şifreli içerikteki bilgiler satırla karşılaştırılır. Sürüm ekleme ve ilişkili taslağı temizleme aynı işlemde yapılır. Bütün danışan yedeği geri yüklenirken sürüm, plan ve ölçüm bağlantıları yeni kimliklere taşınır.
+
+Masaüstü kayıtlı satırları kayıt kimliği ve öğün/satır konumuyla ister. Python satırı ilgili danışanın kaydından çözer. Yeni satırlar ve açıkça istenen güncel hesap için besin kataloğu salt okunur açılır. Klinik modüller ve optimizasyon aynı çözümlemeyi kullanır. Eski sürüm bölümleri yayın tarihindeki davranışı anlatır.
+
 ## İşleyiş
 
 `main.py` → `app/services/case_view.py:run` → konsol menüleri. Vaka ve besin kataloğu iki ayrı akış izler. Vaka raporu henüz öğün tüketiminden günlük alım üretmez.
@@ -46,6 +60,25 @@ Yerel main, origin/main izleme kaydı ve v0.3.1 etiketi inceleme başında aynı
 
 ## Şema geçişi
 
+### Danışan dosyası için v2 → v3 geçiş planı
+
+1. Yazıcıları kapat. Depo dışında ayrı boş hedef ve korumalı yedek konumları seç. İki kopya ve günlük için yeterli alanı kontrol et. V1 kaynağını önce aşağıdaki v2 geçişinden geçir.
+2. V2 kaynağını salt okunur aç. Kimlik, tam şema, bütünlük, yabancı anahtar ve tüm DPAPI içeriklerini denetle. SQLite backup ile ayrı v2 yedeği al ve kaynakla karşılaştır. Var olan hedefleri kullanma.
+3. Doğrulanmış yedeği ayrı çıktıya kopyala. Tek işlemde vaka sürümlerine danışan ve sürüm UUID çiftiyle bağlı workspace_records tablosunu ekle. Plan, öğün, taslak ve ölçüm içerikleri kullanıcı kapsamındaki DPAPI ile korunur. Seri içinde sürüm numarası tektir. Eski kayıtlar ve sürüm kimlikleri değişmez.
+4. Vaka içeriklerini ve yeni tablonun boşluğunu kontrol et. user_version değerini en son 3 yap. Çıktıyı kapatıp yeniden doğrula. Hatalı çıktıyı kullanma. Otomatik etkinleştirme yoktur. Geri dönüşte önce yeni verileri tam v3 yedeğinde doğrula, v2 yedeğini ayrı boş hedefe çıkar. V2 yeni çalışma kayıtlarını içermez.
+
+### Danışan dosyası için v1 → v2 geçiş planı
+
+Kapsam yalnız clients.sqlite3 dosyasıdır. Uygulama kimliği 0x4E434C49 kalır. Yeni dosyalar varsayılan olarak v1 açılır. Geçiş uygulama açılışında çalışmaz.
+
+1. Konsolu, masaüstünü ve yazan diğer süreçleri kapat. Aynı Windows profilinde, depo dışında erişimi sınırlandırılmış yedek ve çalışma dizinleri hazırla. İki kopya ve işlem günlüğü için boş alanı kontrol et. Mevcut dosyaların üzerine yazma.
+2. Kaynağı salt okunur aç. Kimlik, sürüm, tam şema, SQLite bütünlüğü, UUID ve her DPAPI içeriğinin Case doğrulamasını denetle. Hata varsa dur. SQLite backup ile ayrı v1 yedeği oluştur, yeniden aç ve kaynakla karşılaştır.
+3. Yedekten boş hedefe tek işlemde aktar. Her records.id bir clients.id olur. Aynı etiketli kayıtları birleştirme. case_revisions tablosunda her danışana ilk sürüm için yeni UUID ve sıra 1 ver. Danışan UUID, sürüm UUID ve sıra numarasını Case ile birlikte kullanıcı kapsamındaki DPAPI ile koru. Gelecekte planlar bu danışan ve vaka sürümü çiftine bağlanacak. Plan ve ölçüm tablolarını bu aşamada oluşturma.
+4. Kimlikleri, vaka içeriklerini, sayıları, yabancı anahtarları ve bütünlüğü doğrula. user_version değerini en son 2 yap. Hedefi kapatıp salt okunur yeniden denetle. Hata halinde geçişi durdur, kısmi dosyaları kullanma. Yeni yollarla tekrar dene.
+5. Dosya değişimi otomatik değildir. Doğrulanmış hedefi etkinleştirmeden önce özgün dosyayı ve yedeği koru. Geri dönüşte v1 yedeğini ayrı, boş bir hedefe geri yükleyip doğrula. Sonradan eklenmiş v2 kayıtları varsa önce tam v2 yedeğini doğrula. V1 geri yüklemesi yeni değişiklikleri taşımaz.
+
+### Besin kataloğu
+
 Yeni ve mevcut kataloglarda varsayılan user_version 1 korunur. V1 tarif ve kart tablolarını gerekince oluşturur. V2 aynı tabloları baştan eksiksiz bulundurur. Sürüm 2 isteğe bağlıdır. Otomatik geçiş yapılmaz. Eski uygulama v2 dosyasını açamaz.
 
 1. Uygulamayı ve yazan süreçleri kapat. Yeterli alanı ve erişim izinlerini denetle. Depo dışında ayrı, boş bir hedef dizini ve korumalı bir yedek konumu seç.
@@ -62,7 +95,7 @@ Menü 33 → app/services/meal_view.py → app/database/meal.py → app/engine/m
 
 ## v0.3.3 günlük plan
 
-Menü 34, app/services/daily_view.py üzerinden app/engine/daily.py içindeki günlük hesapları çağırır. Her öğün ayrı hesaplanır. Ortak combine işlevi öğünlerde satırları, günlük planda öğünleri birleştirir. Menü 33 taslağı kopyalanır. Günlük plan oturum belleğinde vakadan bağımsız tutulur. [Kullanım kılavuzu](docs/daily.md)
+Menü 34, app/services/daily_view.py üzerinden app/engine/daily.py içindeki günlük hesapları çağırır. Her öğün ayrı hesaplanır. Ortak combine işlevi öğünlerde satırları, günlük planda öğünleri birleştirir. Menü 33 taslağı kopyalanır. Güncel konsolda günlük plan her açık vaka için ayrı tutulur. [Kullanım kılavuzu](docs/daily.md)
 
 ## v0.3.4 hedef karşılaştırması
 
@@ -76,7 +109,7 @@ Menü 36, app/engine/exchange.py ile yeni satırı hesaplar. app/services/exchan
 
 Yalnız kurgusal eğitim vakaları. İlk açık kayıtta kullanıcı profilinde NutriCore/clients.sqlite3 oluşturulur. foods.sqlite3 ve mevcut katalog geçişleri değişmez. Ayrı uygulama kimliği, user_version 1 ve records(id TEXT PRIMARY KEY, payload BLOB) kullanılır. Kimlik rastgele üretilir. Etiket ve Case içeriği Windows DPAPI ile kullanıcı kapsamında birlikte korunur. Her yüklemede Pydantic doğrulaması yapılır. Uygulama içinde hesap ve rol yönetimi yoktur.
 
-Menü 37 ile vaka başına ayrı şifreli yedek alınır. Geri dönüşte önce yedeği doğrula ve oturuma aç. Kontrolden sonra yeni kayıt olarak kaydet. Mevcut kayıtların üstüne yazma. İleride şema değişiminden önce tüm kayıtları ayrı yedekle, boş hedefte yeni sürümü kur, kayıtları doğrulayarak aktar, sayıları ve içerikleri karşılaştır. Sorun halinde eski dosyaya ve eski uygulamaya dön. Bilinmeyen sürüm ve kimlikte otomatik geçiş yoktur.
+Menü 37 ile vaka başına ayrı şifreli yedek alınır. Geri dönüşte önce yedeği doğrula ve oturuma aç. Kontrolden sonra yeni kayıt olarak kaydet. Mevcut kayıtların üstüne yazma. V2 geçişi için [danışan dosyası planını](#şema-geçişi) uygula. Sorun halinde eski dosyaya ve eski uygulamaya dön. Bilinmeyen sürüm ve kimlikte otomatik geçiş yoktur.
 
 Kayıt ve yedek kullanıcı silene kadar ayrı tutulur. Silme oturuma ve diğer kopyalara yayılmaz. Windows profil kaybı yedeklerin açılmasını engelleyebilir. Gerçek danışan verileri için yetkilendirme, saklama ve kurtarma politikaları ayrıca belirlenmelidir.
 
@@ -123,3 +156,9 @@ Menü 42 ve masaüstü editöründe dört antrenman yükü, ağırlığa göre g
 ## v0.9.0 Akıllı menü optimizasyonu
 
 Menü 43 ve masaüstü editöründe app/engine/optimization.py mevcut besin ve tariflerin kullanıcı tarafından izin verilen gramaj kombinasyonlarını karşılaştırır. Önizleme ayrı hesaplanır. Yalnız onaylanan değişiklik oturumdaki plana uygulanır. SQLite yazımı veya şema değişikliği yoktur.
+
+## Tarihli danışan takibi
+
+Menü 46 ve desktop/src/FollowUp.tsx, app/services/followup.py üzerinden aynı görüşme geçmişini okur. V2 ve v3 için clients.versions tek okuma işleminde danışan kimliğini, korumalı sürüm zincirini ve beklenen son sürümü doğrular. Her Case.day için son sürüm alınır ve gün sırasına dizilir. Gün bilgisi DPAPI korumalı içerikte kalır. Ayrı görüşme tablosu, şema geçişi ve otomatik veri dönüşümü yoktur.
+
+Yeni kayıt clients.revise içinde BEGIN IMMEDIATE sonrasında güncellik tekrar sınanarak eklenir. Çakışmada eski sürüm, plan ve laboratuvar bağlantıları korunur. Başarılı kayıttan sonra yeni sürüm kimliğiyle çalışılır. Kayıt geçmişi büyüdükçe her okumada tüm vaka zincirinin çözülme maliyeti ve sürümlerde yinelenen geçmiş ağırlıkların boyutu izlenmelidir. [Kullanım ve kabul kapsamı](docs/followup.md).

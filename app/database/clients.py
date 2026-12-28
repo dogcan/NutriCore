@@ -1,49 +1,24 @@
-"""Explicit snapshots of fictional cases, separate from the food catalog."""
-from contextlib import closing, contextmanager
-import ctypes as ct
-import sqlite3
+"""Explicit storage for fictional clients, separate from the food catalog."""
+from contextlib import contextmanager
 from uuid import uuid4
 
+from pydantic import TypeAdapter
+
 from app.database import catalog
+from app.database.client_schema import (
+    APP_ID, PREFIX, SCHEMA, append_revision, check_schema, connection, create_tables,
+    decode, history, validate_id,
+)
+from app.database.protection import protect
 from app.models.case import Case
 
-APP_ID = 0x4E434C49
-SCHEMA = "CREATE TABLE records(id TEXT PRIMARY KEY NOT NULL, payload BLOB NOT NULL)"
-PREFIX = b"NutriCore.case.v1:"
+FULL = b"NutriCore.client.v3:"
+ARCHIVE = b"NutriCore.history.v2:"
+CASES = TypeAdapter(list[Case])
 
 
-class Blob(ct.Structure):
-    _fields_ = [("size", ct.c_uint32), ("data", ct.c_void_p)]
-
-
-def protect(data, *, decrypt=False):
-    """Windows current-user DPAPI, no UI and no machine-wide fallback."""
-    if not hasattr(ct, "WinDLL"):
-        raise ValueError("Kayıtlar Windows kullanıcı profili gerektirir.")
-    api = ct.WinDLL("crypt32", use_last_error=True)
-    call = api.CryptUnprotectData if decrypt else api.CryptProtectData
-    call.argtypes = [ct.POINTER(Blob), ct.c_void_p, ct.POINTER(Blob), ct.c_void_p,
-                     ct.c_void_p, ct.c_uint32, ct.POINTER(Blob)]
-    call.restype = ct.c_int
-    free = ct.WinDLL("kernel32").LocalFree
-    free.argtypes = [ct.c_void_p]
-    free.restype = ct.c_void_p
-    raw = ct.create_string_buffer(data)
-    source = Blob(len(data), ct.addressof(raw))
-    result = Blob()
-    if not call(ct.byref(source), None, None, None, None, 1, ct.byref(result)):
-        raise ValueError("Kayıt korunamadı veya bu Windows profilinde açılamadı.")
-    try:
-        return ct.string_at(result.data, result.size)
-    finally:
-        free(result.data)
-
-
-def decode(payload):
-    raw = protect(payload, decrypt=True)
-    if not raw.startswith(PREFIX):
-        raise ValueError("Bilinmeyen vaka biçimi.")
-    return Case.model_validate_json(raw[len(PREFIX):])
+class RevisionConflict(ValueError):
+    """The active form no longer represents the latest stored revision."""
 
 
 @contextmanager
@@ -57,31 +32,56 @@ def database(create=False, writable=False):
             fresh = True
         except FileExistsError:
             pass
-    mode = "rw" if writable else "ro"
-    with closing(sqlite3.connect(path.as_uri() + "?mode=" + mode, uri=True)) as db, db:
-        db.execute("PRAGMA trusted_schema=OFF")
-        if writable:
-            db.execute("BEGIN IMMEDIATE")
+    with connection(path, writable=writable) as db:
         if fresh:
-            db.execute(SCHEMA)
-            db.execute(f"PRAGMA application_id={APP_ID}")
+            create_tables(db, 1)
             db.execute("PRAGMA user_version=1")
-        if (db.execute("PRAGMA application_id").fetchone() != (APP_ID,)
-                or db.execute("PRAGMA user_version").fetchone() != (1,)
-                or db.execute("SELECT sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%'").fetchall()
-                != [(SCHEMA,)]):
-            raise ValueError("Danışan dosyasının kimliği, sürümü veya şeması uyumsuz.")
+        check_schema(db)
         yield db
 
 
-def save(case):
+def _version(db):
+    return db.execute("PRAGMA user_version").fetchone()[0]
+
+
+def save_versioned(case, *, client_id=None):
+    key = uuid4().hex if client_id is None else client_id
+    validate_id(key)
     raw = case.model_dump_json().encode()
     Case.model_validate_json(raw)
-    payload = protect(PREFIX + raw)
-    key = uuid4().hex
+    # A first DPAPI failure must not leave an empty, unversioned file behind.
+    initial = None if (catalog.ROOT / "clients.sqlite3").exists() else protect(PREFIX + raw)
     with database(create=True, writable=True) as db:
-        db.execute("INSERT INTO records VALUES(?, ?)", (key, payload))
-    return key
+        if _version(db) == 1:
+            db.execute("INSERT INTO records VALUES(?, ?)", (key, initial or protect(PREFIX + raw)))
+            return key, None
+        db.execute("INSERT INTO clients(id) VALUES(?)", (key,))
+        return key, append_revision(db, key, 1, case)
+
+
+def save(case, *, client_id=None):
+    return save_versioned(case, client_id=client_id)[0]
+
+
+def versions(key, expected):
+    """Read one consistent history, only for the client and revision on screen."""
+    with database() as db:
+        if _version(db) < 2:
+            raise ValueError("Danışan takibi için v2 veya v3 gerekli.")
+        rows = history(db, key)
+        if rows[-1][0] != expected:
+            raise RevisionConflict("Vaka değişti. Taslağı koru ve kaydı yeniden aç.")
+        return [case for _, case in rows]
+
+
+def revise(key, expected, case):
+    with database(writable=True) as db:
+        if _version(db) < 2:
+            raise ValueError("Vaka güncelleme için danışan şeması v2 gerekli.")
+        previous = history(db, key)
+        if previous[-1][0] != expected:
+            raise RevisionConflict("Vaka değişti. Taslağı koru ve kaydı yeniden aç.")
+        return append_revision(db, key, len(previous) + 1, case)
 
 
 def readable(payload):
@@ -91,31 +91,101 @@ def readable(payload):
         return None
 
 
-def records():
+def entries():
+    """Latest (client ID, revision ID, case). V1 snapshots have no revision ID."""
     if not (catalog.ROOT / "clients.sqlite3").exists():
         return []
     with database() as db:
-        return [(key, readable(payload)) for key, payload in
-                db.execute("SELECT id, payload FROM records ORDER BY rowid DESC")]
+        if _version(db) == 1:
+            return [(key, None, readable(payload)) for key, payload in
+                    db.execute("SELECT id, payload FROM records ORDER BY rowid DESC")]
+        rows = []
+        for key, in db.execute("SELECT id FROM clients ORDER BY rowid DESC"):
+            try:
+                token, case = history(db, key)[-1]
+            except (ValueError, TypeError, OSError):
+                token, case = None, None
+            rows.append((key, token, case))
+        return rows
 
 
-def remove(key):
+def load_version(key, token):
+    """Read the exact source of an edit, including for a separate copy after a conflict."""
+    validate_id(key)
+    with database() as db:
+        if _version(db) == 1:
+            row = db.execute("SELECT payload FROM records WHERE id=?", (key,)).fetchone()
+            return decode(row[0]) if row and token is None else None
+        return next((case for revision, case in history(db, key) if revision == token), None)
+
+
+def records():
+    return [(key, case) for key, _, case in entries()]
+
+
+def remove(key, *, expected=None):
     with database(writable=True) as db:
-        if db.execute("DELETE FROM records WHERE id=?", (key,)).rowcount != 1:
+        if _version(db) == 1:
+            count = db.execute("DELETE FROM records WHERE id=?", (key,)).rowcount
+        else:
+            if history(db, key)[-1][0] != expected:
+                raise RevisionConflict("Vaka değişti. Silmeden önce listeyi yenile.")
+            if _version(db) == 3:
+                db.execute("DELETE FROM workspace_records WHERE client_id=?", (key,))
+            db.execute("DELETE FROM case_revisions WHERE client_id=?", (key,))
+            count = db.execute("DELETE FROM clients WHERE id=?", (key,)).rowcount
+        if count != 1:
             raise ValueError("Kayıt bulunamadı.")
 
 
-def backup(key):
+def supports_workspace():
+    if not (catalog.ROOT / "clients.sqlite3").is_file():
+        return False
     with database() as db:
-        row = db.execute("SELECT payload FROM records WHERE id=?", (key,)).fetchone()
-    if not row:
-        raise ValueError("Kayıt bulunamadı.")
-    decode(row[0])
+        return _version(db) == 3
+
+
+def _archive(payload):
+    raw = protect(payload, decrypt=True)
+    if raw.startswith(FULL):
+        from app.models.workspace import Archive
+        archive = Archive.model_validate_json(raw[len(FULL):])
+        return archive.cases, archive
+    if raw.startswith(ARCHIVE):
+        cases = CASES.validate_json(raw[len(ARCHIVE):])
+        if cases:
+            return cases, None
+    elif raw.startswith(PREFIX):
+        return [Case.model_validate_json(raw[len(PREFIX):])], None
+    raise ValueError("Geçersiz vaka yedeği.")
+
+
+def backup(key):
+    archive = None
+    with database() as db:
+        if _version(db) == 1:
+            row = db.execute("SELECT payload FROM records WHERE id=?", (key,)).fetchone()
+            if not row:
+                raise ValueError("Kayıt bulunamadı.")
+            payload = row[0]
+            cases = [decode(payload)]
+        else:
+            versions = history(db, key)
+            cases = [case for _, case in versions]
+            if _version(db) == 3:
+                from app.database.workspace import read_all
+                from app.models.workspace import Archive
+                archive = Archive(cases=cases, tokens=[v[0] for v in versions], records=read_all(db, key))
+                payload = protect(FULL + archive.model_dump_json().encode())
+            else:
+                payload = protect(ARCHIVE + CASES.dump_json(cases))
     root = catalog.ROOT / "case_backups"
     root.mkdir(exist_ok=True)
     path = root / (uuid4().hex + ".backup")
     with path.open("xb") as stream:
-        stream.write(row[0])
+        stream.write(payload)
+    if _archive(path.read_bytes()) != (cases, archive):
+        raise ValueError("Yedek doğrulanamadı.")
     return path
 
 
@@ -124,8 +194,29 @@ def backups():
     for path in sorted((catalog.ROOT / "case_backups").glob("*.backup")):
         if path.is_file() and not path.is_symlink():
             try:
-                case = readable(path.read_bytes())
-            except OSError:
+                case = _archive(path.read_bytes())[0][-1]
+            except (ValueError, TypeError, OSError):
                 case = None
             rows.append((path, case))
     return rows
+
+
+def restore_history(path):
+    """Import one protected archive into v2 or v3 with fresh owner and revision IDs."""
+    if path.parent != catalog.ROOT / "case_backups" or path.is_symlink():
+        raise ValueError("Geçersiz yedek yolu.")
+    cases, archive = _archive(path.read_bytes())
+    key = uuid4().hex
+    with database(writable=True) as db:
+        if _version(db) < 2:
+            raise ValueError("Geçmişi geri yüklemek için danışan şeması v2 gerekli.")
+        db.execute("INSERT INTO clients(id) VALUES(?)", (key,))
+        tokens = [append_revision(db, key, number, case) for number, case in enumerate(cases, 1)]
+        if archive:
+            if _version(db) != 3:
+                raise ValueError("Bu yedek için v3 dosyası gerekli.")
+            from app.database.workspace import import_records
+            import_records(db, key, archive, tokens)
+        if [case for _, case in history(db, key)] != cases:
+            raise ValueError("Yüklenen geçmiş yedekle eşleşmiyor.")
+    return key

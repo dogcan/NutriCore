@@ -85,7 +85,7 @@ def target_menu(ask, plan, case, pref, stress):
     if mode == "1":
         targets = case_targets(case, pref, stress=stress)
         print(f"Vaka • {case.name} | Menü 21 • {PROFILES[pref.profile][0]} | KH = toplam karbonhidrat")
-        if ask("Plan vakadan bağımsız. Bu planı gösterilen vaka ile karşılaştır? e/h", "h").lower() != "e":
+        if ask("Bu planı gösterilen vaka ile karşılaştır? e/h", "h").lower() != "e":
             return
     elif mode == "2":
         print("Manuel hedefler yalnız bu karşılaştırmada kullanılır. Vaka tercihleri değişmez.")

@@ -2,6 +2,14 @@
 
 Yerel Git etiketlerinden derlenen özet. İlk dönemler sürüm aralıklarıyla gösterilmiştir.
 
+## Yayınlanmamış bütünleştirme çalışması
+
+[Danışan takibi](docs/followup.md) için konsola Menü 46, masaüstüne tarihli görüşmeler, son görüşme düzeltmesi ve ölçüm grafikleri eklendi. Mevcut v2 ve v3 vaka sürümleri kullanılır.
+
+Windows penceresi kaydedilmemiş düzenlemeler varken artık çıkış onayı ister. Kayıt işlemleri sürerken kapanış engellenir. Vaka, menü ve laboratuvar düzenlemeleri ayrı izlenir.
+
+Danışan UUID’siyle oturum ayrımı, isteğe bağlı v2 vaka sürümleri ve v3 çalışma kayıtları eklendi. Konsolda 44 ve 45, masaüstünde plan arşivi ve laboratuvar geçmişi kullanılır. [Geçiş ve geri dönüş](docs/client-migration.md) ayrı dosyalar üzerinde yapılır. Uygulama sürümü v0.9.0 kalır.
+
 ## v0.9.0 · 15 Aralık 2026 · Akıllı menü optimizasyonu
 
 Menü 43 ve masaüstü editöründe app/engine/optimization.py mevcut besin ve tariflerin kullanıcı tarafından izin verilen gramaj kombinasyonlarını karşılaştırır. Önizleme ayrı hesaplanır. Yalnız onaylanan değişiklik oturumdaki plana uygulanır. SQLite yazımı veya şema değişikliği yoktur.

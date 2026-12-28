@@ -111,8 +111,8 @@ def configure(ask):
     return Preferences(method,activity,pal,goal,amount,profile,shares,protein,percent)
 
 
-def assessment_menu(case,ask,store,stress):
-    key = case.name.casefold()
+def assessment_menu(case,ask,store,stress, *, client_id=None):
+    key = client_id or case.name.casefold()
     if restricted(case,stress is not None):
         store.pop(key,None)
         report(case,stress=stress)
@@ -127,7 +127,7 @@ def assessment_menu(case,ask,store,stress):
         if choice!="1":
             return
     print("1 Sadece mevcut kayıtlar   2 Hesaplamayı yapılandır")
-    demo = key=="örnek 01" and case.patient.weight_kg==95 and case.patient.age==45
+    demo = case.name.casefold()=="örnek 01" and case.patient.weight_kg==95 and case.patient.age==45
     if demo:
         print("3 Ders örneği • Mifflin ×1,2 • enerji −%10 • KH/protein/yağ 55/17/28")
         print("4 Aynı ders örneği + ayrıca %10 vücut ağırlığı kaybı senaryosu")

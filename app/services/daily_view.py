@@ -44,7 +44,7 @@ def edit(ask, lines, previous=None):
 
 
 def daily_menu(ask, plan, draft):
-    print("34 Günlük beslenme planı • Vakadan bağımsızdır. Çıkışta silinir.")
+    print("34 Günlük beslenme planı • Aktif oturum taslağı. Çıkışta silinir.")
     while True:
         for i, entry in enumerate(plan, 1):
             print(f"{i}. {entry.at or '--:--'} {entry.name}")

@@ -1,0 +1,10 @@
+{
+  "identifier": "main-close",
+  "description": "Allow the main window to handle native close requests and finish an approved exit.",
+  "windows": ["main"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:window:allow-destroy"
+  ]
+}
