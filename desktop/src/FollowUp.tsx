@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { useEffect, useState } from 'react'
 import { CalendarPlus, Pencil } from 'lucide-react'
 import { Form, message, request } from './api'
@@ -72,6 +73,8 @@ function origin(row: Row, key: string) {
 }
 
 export function FollowUp({active, form, busy, dirty, drafts, onBusy, onDraft, onSaved}: Props) {
+  const [report, setReport] = useState<Report>()
+  useEffect(() => { if (!active) setReport(undefined) }, [active])
   const [history, setHistory] = useState<History>()
   const [error, setError] = useState('')
   const [metric, setMetric] = useState('weight_kg')
@@ -93,6 +96,16 @@ export function FollowUp({active, form, busy, dirty, drafts, onBusy, onDraft, on
   const {rows, today, composition} = history
   const last = rows[rows.length-1]
   const correct = fields?.mode === 'correct'
+
+  async function preview() {
+    onBusy(true)
+    setError('')
+    try { setReport(await request<Report>('progress_report', {client:id, case:revision})) }
+    catch (e) { setError(message(e)) }
+    finally { onBusy(false) }
+  }
+  if (active && report) return createPortal(
+    <ProgressReport data={report} close={() => setReport(undefined)}/>, document.body)
 
   function begin(mode: string) {
     setError('')
@@ -131,10 +144,12 @@ export function FollowUp({active, form, busy, dirty, drafts, onBusy, onDraft, on
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h1>Danışan takibi</h1><p className="muted">{form.name} · {id.slice(0,8)} · {rows.length} görüşme</p></div>
       {!fields && <div className="flex flex-wrap gap-2">
+        <button disabled={dirty || busy} onClick={preview}>Gelişim raporu</button>
         <button disabled={dirty || busy} onClick={() => begin('correct')}><Pencil/>Son görüşmeyi düzelt</button>
         <button className="primary" disabled={dirty || busy || last.day >= today} onClick={() => begin('new')}><CalendarPlus/>Yeni görüşme</button>
       </div>}
     </div>
+    {!fields && error && <p role="alert">{error}</p>}
     {dirty && <p role="alert">Önce Değerlendirme bölümünde vaka değişikliklerini kaydet. Geçmiş kayıtlı değerleri gösteriyor.</p>}
     {!fields && last.day >= today && <p className="muted">Bugünün görüşmesi kayıtlı. Yeni görüşme için sonraki günü bekle.</p>}
     {fields && <section>
@@ -188,5 +203,80 @@ export function FollowUp({active, form, busy, dirty, drafts, onBusy, onDraft, on
         </tr>)}</tbody>
       </table></div>
     </section>
+  </div>
+}
+
+type Link = {visit:string, revision:number, date:string}
+type Report = {
+  name:string, client:string, workspace:boolean, rows:(Row & {revision:number})[],
+  plans:(Link & {title:string, version:number,
+    nutrients:{name:string, code:string, unit:string, value:string|null, gaps:number[]}[],
+    targets:{code:string, low:string, high:string, unit:string, status:string,
+      difference:string|null, percent:string|null}[]})[],
+  labs:(Link & {test:string, value:string, unit:string, reference:string, lab:string, sample:string, note:string})[]
+}
+
+function ProgressReport({data, close}:{data:Report, close:()=>void}) {
+  const {rows, plans, labs} = data
+  useEffect(() => {
+    const root = document.getElementById('root')!
+    root.inert = true
+    return () => { root.inert = false }
+  }, [])
+  const link = (item:Link) => dateText(item.visit)+' görüşmesi · vaka sürümü '+item.revision
+  return <div className="progress-report visits" role="dialog" aria-modal="true" aria-label="Gelişim raporu"
+      onKeyDown={e => {if (e.key === 'Escape') close()}}>
+    <article>
+      <div className="flex gap-2 justify-end print:hidden">
+        <button autoFocus onClick={close}>Takibe dön</button>
+        <button className="primary" onClick={() => window.print()}>Yazdır / PDF kaydet</button>
+      </div>
+      <h1>NutriCore · Gelişim raporu</h1>
+      <p>{data.name} · {data.client.slice(0,8)} · {rows.length} görüşme</p>
+      <p className="muted">Eğitim ve karar desteği içindir. Tanı koymaz. Yalnız kayıtlı verileri içerir.</p>
+      <h2>Görüşmeler</h2>
+      {rows.map(r => <div className="report-entry" key={r.day}>
+        <strong>{dateText(r.day)} · vaka sürümü {r.revision}</strong>
+        <p>{[fluids[r.fluid],r.method,r.device].filter(Boolean).join(' · ')}</p>
+        <p>{Object.keys(metrics).filter(k => r.values[k] != null).map(k =>
+          metrics[k]+' '+display(Number(r.values[k]))+' ('+origin(r,k)+')').join(' · ')}</p>
+      </div>)}
+      <h2>Ölçüm grafikleri</h2>
+      <p>Eksik ölçümler boş bırakılır. Sıvı durumunu, yöntemi ve cihazı karşılaştırmadan önce kontrol et.</p>
+      {Object.keys(metrics).filter(k => rows.some(r => r.values[k] != null)).map(k =>
+        <figure key={k}><figcaption>{metrics[k]}</figcaption><Chart rows={rows} metric={k}/></figure>)}
+      {!data.workspace ? <p>Plan ve laboratuvar arşivi için v3 gerekir.</p> : <>
+        <h2>Beslenme planları · son sürümler</h2>
+        {plans.some(p => p.targets.length > 0) && <p className="muted">
+          Karşılaştırma, plan kaydedildiğindeki hedeflere dayanır. Fark aralık içinde sıfırdır,
+          dışında en yakın sınıra göre hesaplanır. Yüzde yalnız pozitif tek değerli hedeflerde gösterilir.
+        </p>}
+        {!plans.length && <p>Kayıtlı günlük plan yok.</p>}
+        {plans.map((p,i) => <div className="report-entry" key={i}>
+          <strong>{dateText(p.date)} · {p.title} · plan sürümü {p.version}</strong>
+          <p>{link(p)}</p>
+          <table><thead><tr><th>Besin ögesi</th><th>Toplam</th><th>Kayıtlı hedef</th>{p.targets.length > 0 && <th>Hedefe göre</th>}</tr></thead>
+            <tbody>{p.nutrients.filter(n => ['energy','protein','fat','carb_total'].includes(n.code) ||
+              p.targets.some(t => t.code === n.code)).map(n => {
+              const t = p.targets.find(t => t.code === n.code)
+              return <tr key={n.code}><td>{n.name}</td>
+                <td>{n.value == null ? '—' : (n.gaps.length ? 'Kısmi ≥ ' : '')+n.value.replace('.',',')+' '+n.unit}</td>
+                <td>{t ? (t.low === t.high ? t.low : t.low+'–'+t.high).replaceAll('.',',')+' '+t.unit : '—'}</td>
+                {p.targets.length > 0 && <td>{t ? <>
+                  {t.status}
+                  {t.difference != null && <span> · {t.difference.replace('.',',')} {t.unit}</span>}
+                  {t.percent != null && <span> · %{display(Number(t.percent))}</span>}
+                </> : '—'}</td>}</tr>
+            })}</tbody></table>
+        </div>)}
+        <h2>Laboratuvar sonuçları</h2>
+        {labs.length ? <p>{labs[0].note}</p> : <p>Kayıtlı sonuç yok.</p>}
+        {labs.map((l,i) => <div className="report-entry" key={i}>
+          <strong>{dateText(l.date)} · {l.test} · {l.value} {l.unit}</strong>
+          <p>Referans {l.reference} {l.unit} · {l.lab} · {l.sample}</p>
+          <p>{link(l)}</p>
+        </div>)}
+      </>}
+    </article>
   </div>
 }

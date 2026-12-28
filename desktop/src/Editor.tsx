@@ -11,7 +11,11 @@ type Food = {fdc?:string, recipe?:number, revision?:number, name:string, origina
 type Row = Food & {id:number, grams:string, snapshot?:{id:string,meal:number,line:number}}
 export type Meal = {id:number, name:string, at:string, lines:Row[]}
 type Nutrient = {code:string, name:string, unit:string, value:string|null, gaps:number[]}
-type Report = {nutrients:Nutrient[], meals:Nutrient[][], shares:string[]|null}
+type Report = {
+  nutrients:Nutrient[], meals:Nutrient[][], shares:string[]|null, targetError?:string,
+  targets?:{code:string, unit:string, low:string, high:string, status:string,
+    difference:string|null, percent:string|null}[]
+}
 
 let counter = 0
 function meal(name:string, at=''):Meal {
@@ -35,6 +39,21 @@ function Totals({report, meals}:{report:Report, meals:Meal[]}) {
         return <div className="metric" key={code}><span>{name}</span><strong>{amount(n)} {n?.unit}</strong></div>
       })}
     </div>
+    {report.targetError && <p role="alert">Hedef karşılaştırılamadı. {report.targetError}</p>}
+    {!!report.targets?.length && <div className="mb-4">
+      <h4 className="font-semibold">Kayıtlı hedeflerle karşılaştırma</h4>
+      <p className="muted text-xs">Düzenlenen porsiyonlar açık kaydın hedefleriyle karşılaştırılır.</p>
+      {report.targets.map(t => {
+        const n = report.nutrients.find(item => item.code === t.code)
+        const goal = t.low === t.high ? t.low : t.low+'–'+t.high
+        return <div key={t.code} className="my-3 text-sm wrap-anywhere">
+          <strong>{n?.name ?? t.code} · {amount(n)} {t.unit}</strong>
+          <p>Hedef {goal.replaceAll('.',',')} {t.unit} · {t.status}</p>
+          {t.difference != null && <p>Fark {t.difference.replace('.',',')} {t.unit}
+            {t.percent != null && ' · %'+Number(t.percent).toLocaleString('tr-TR',{maximumFractionDigits:4})}</p>}
+        </div>
+      })}
+    </div>}
     <h4 className="font-semibold">Enerji dağılımı</h4>
     {report.shares ? report.shares.map((share,i) =>
       <div key={meals[i].id} className="my-3">
@@ -53,6 +72,7 @@ function Totals({report, meals}:{report:Report, meals:Meal[]}) {
 
 export function Editor({onDirty}: {onDirty: (dirty:boolean) => void}) {
   const owner = useOwner()
+  const [targetSource,setTargetSource] = useState<string>()
   const [generation,setGeneration] = useState(0)
   const [saving,setSaving] = useState(false)
   const [meals,setMeals] = useState<Meal[]>(() => [meal('Kahvaltı','08:00'),meal('Öğle','12:30'),meal('Akşam','19:00')])
@@ -88,14 +108,15 @@ export function Editor({onDirty}: {onDirty: (dirty:boolean) => void}) {
     const entries = meals.filter(m => m.lines.length)
     if (!entries.length) return
     const timer = setTimeout(() => {
-      request<Report>('plan',{...owner,meals:entries}).then(data => {
+      request<Report>('plan',{...owner,meals:entries,targetSource}).then(data => {
         if (active) setReport(data)
       }).catch(e => { if (active) setError(message(e)) })
     }, 280)
     return () => { active=false; clearTimeout(timer) }
-  }, [meals,owner?.case])
+  }, [meals,owner?.case,owner?.client,targetSource])
 
-  function load(entries:Meal[], refreshed:boolean) {
+  function load(entries:Meal[], refreshed:boolean, source:string) {
+    setTargetSource(source)
     onDirty(refreshed)
     const next = entries.map(m=>({...m,id:++counter,lines:m.lines.map(r=>({...r,id:++counter}))}))
     setGeneration(x=>x+1)

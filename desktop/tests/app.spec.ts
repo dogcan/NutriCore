@@ -300,8 +300,15 @@ test('v3 client plans, drafts, historical revisions and lab history stay scoped'
       if (p.action==='plan_list') return p.client==='A'?plans:[]
       if (p.action==='lab_list') return p.client==='A'?labs:[]
       if (p.client!=='A' || p.case!=='c1') return {error:'Yanlış danışan'}
+      if (p.action==='plan_changes' && p.id==='p2') return [
+        {meal:'Öğle',at:'12:00',occurrence:1,food:'Arşiv besini',before:'125',after:'175'}]
       if (p.action==='plan_open') return plans.find(r=>r.id===p.id)
-      if (p.action==='plan') return {meals:[[]],nutrients:[],shares:null}
+      if (p.action==='plan') {
+        const kcal=Number(p.meals[0].lines[0].grams)*2
+        return {meals:[[]],shares:null,nutrients:[{code:'energy',name:'Enerji',unit:'kcal',value:String(kcal),gaps:[]}],
+          targets:p.targetSource==='p1'?[{code:'energy',unit:'kcal',low:'500',high:'500',
+            status:'altında',difference:String(kcal-500),percent:String(kcal/5)}]:[]}
+      }
       if (!p.confirmed) return {error:'Onay yok'}
       if (p.action==='lab_save') {
         const row={...p.scenario,id:'r1',reference:'≤ 5',state:'Referans içinde'}
@@ -334,15 +341,27 @@ test('v3 client plans, drafts, historical revisions and lab history stay scoped'
   await page.getByText('Seçileni aç').click()
   const grams=page.getByLabel('Net gram')
   await expect(grams).toHaveValue('125')
+  await expect(page.getByText('Fark -250 kcal · %50')).toBeVisible()
   await grams.fill('175')
+  await expect(page.getByText('Fark -150 kcal · %70')).toBeVisible()
   await page.getByLabel('Otomatik taslak').check()
   await expect(page.getByText('Korumalı taslak kaydedildi.')).toBeVisible()
   await page.getByText('Yeni sürüm kaydet').click()
   await expect(picker).toHaveValue('p2')
+  await grams.fill('190')
+  await page.getByText('Önceki sürümle karşılaştır').click()
+  const difference=page.getByText('Gramaj değişti · 125 g → 175 g')
+  await expect(difference).toBeVisible()
+  await expect(grams).toHaveValue('190')
   await picker.selectOption('p1')
+  await expect(difference).toHaveCount(0)
   await page.getByText('Eski sürümü geri yükle').click()
   await expect(grams).toHaveValue('125')
   await expect(picker).toHaveValue('p3')
+  await picker.selectOption('p2')
+  await page.getByText('Önceki sürümle karşılaştır').click()
+  await expect(difference).toBeVisible()
+  await expect(grams).toHaveValue('125')
   await nav('Laboratuvar')
   const labs=page.locator('.labs')
   await labs.getByLabel('Ölçümü bu danışana kaydet').check()
@@ -357,6 +376,8 @@ test('v3 client plans, drafts, historical revisions and lab history stay scoped'
   await nav('Laboratuvar')
   await expect(labs.getByText(/Test A · 3 mg/)).toHaveCount(0)
   await nav('Menü editörü')
+  await expect(difference).toHaveCount(0)
+  await expect(page.getByText('Önceki sürümle karşılaştır')).toHaveCount(0)
   await expect(grams).toHaveCount(0)
   await expect(picker.locator('option')).toHaveCount(1)
 })

@@ -123,6 +123,15 @@ def test_console_restart_desktop_revision_and_offline_recovery(profile, tmp_path
     plan = desktop(profile, "plan_open", **owner, id=first["id"])
     assert plan["meals"][0]["lines"][0]["grams"] == "125"
     plan["meals"][0]["lines"][0]["grams"] = "150"
+    preview = desktop(profile, "plan", **owner, meals=plan["meals"], targetSource=first["id"])
+    energy = next(t for t in preview["targets"] if t["code"] == "energy")
+    assert Decimal(energy["difference"]) == Decimal("-1729.65")
+    assert energy["low"] == energy["high"] == "1969.65"
+    assert energy["difference"] == "-1729.65"
+    carb = next(t for t in preview["targets"] if t["code"] == "carb_total")
+    assert carb["low"] == "270.826875"
+    assert "error" in desktop(profile, "plan", **other, meals=[], targetSource=first["id"])
+    assert workspace.records(a["id"], a["revision"]) == records
     update = dict(**owner, date=plan["date"], title=plan["title"], meals=plan["meals"],
                   source=plan["id"], base=plan["id"], confirmed=True)
     revised = desktop(profile, "plan_save", **update)
@@ -138,11 +147,25 @@ def test_console_restart_desktop_revision_and_offline_recovery(profile, tmp_path
     assert desktop(recovered, "list") == [b, a]
     assert desktop(recovered, "lab_list", **owner) == [lab]
     assert desktop(recovered, "plan_list", **other) == []
+    change, = desktop(recovered, "plan_changes", **owner, id=revised["id"])
+    assert change["meal"] == "Sabah" and change["food"] == "Kurgusal besin"
+    assert (Decimal(change["before"]), Decimal(change["after"])) == (125, 150)
+    assert "error" in desktop(recovered, "plan_changes", **other, id=revised["id"])
+    assert "error" in desktop(recovered, "plan_changes", **owner, id=first["id"])
     for row, expected in ((first, 200), (revised, 240)):
         saved = desktop(recovered, "plan_open", **owner, id=row["id"])
         report = desktop(recovered, "plan", **owner, meals=saved["meals"])
         energy = next(n for n in report["nutrients"] if n["code"] == "energy")
         assert Decimal(energy["value"]) == expected
+    report = desktop(recovered, "progress_report", **owner)
+    plan, = report["plans"]
+    assert plan["version"] == 2
+    energy_target = next(t for t in plan["targets"] if t["code"] == "energy")
+    assert energy_target["status"] == "altında"
+    assert Decimal(energy_target["difference"]) == Decimal("-1729.65")
+    assert Decimal(energy_target["percent"]) == Decimal(24000) / targets["energy"]
+    assert Decimal(next(n["value"] for n in plan["nutrients"] if n["code"] == "energy")) == 240
+    assert desktop(recovered, "progress_report", **other)["labs"] == []
     assert not (recovered / "NutriCore" / "foods.sqlite3").exists()
     output = console(recovered, ["37", "2", "2", "44", "8", "1", "45", "0"])
     assert "240.00" in output and "Ölçüm A" in output
@@ -169,3 +192,11 @@ def test_new_visit_keeps_plan_and_lab_bound_to_original_revision(profile):
     output = console(profile, ["37", "2", "1", "46", ""])
     assert "2025-01-01 95.0 kg" in output and "2025-02-01 90.0 kg" in output
     assert "Bel 98.4" in output
+    assert "error" in desktop(profile, "progress_report", client=key, case=original)
+    token = clients.revise(key, saved["revision"], clients.versions(key, saved["revision"])[-1])
+    workspace.store_plan(key, token, before[0].content)
+    report = desktop(profile, "progress_report", client=key, case=token)
+    assert [r["revision"] for r in report["rows"]] == [1, 3]
+    assert [p["revision"] for p in report["plans"]] == [1, 3]
+    assert report["labs"][0]["visit"] == "2025-01-01"
+    assert report["labs"][0]["revision"] == 1

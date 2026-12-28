@@ -6,9 +6,39 @@ type Info = {
   id:string, series:string, version:number, title:string, date:string, note:string,
   created:string, kind:'plan'|'meal'|'draft', source?:string, case:string
 }
+type Change = {
+  meal:string, at:string, occurrence:number, food:string, fdc:string|null,
+  recipe:number|null, revision:number|null, before:string|null, after:string|null
+}
+
+function Changes({owner, selected}:{owner:Owner, selected:Info}) {
+  const [rows,setRows] = useState<Change[]>()
+  const [error,setError] = useState('')
+  useEffect(()=>{
+    let active = true
+    request<Change[]>('plan_changes',{...owner,id:selected.id})
+      .then(data=>{if(active) setRows(data)})
+      .catch(e=>{if(active) setError(message(e))})
+    return ()=>{active=false}
+  },[owner.client,owner.case,selected.id])
+
+  if (error) return <p role="alert">{error}</p>
+  if (!rows) return <p role="status">Sürümler karşılaştırılıyor…</p>
+  return <div className="mt-4 text-sm" aria-live="polite">
+    <h4 className="font-semibold">{selected.title} · v{selected.version-1} → v{selected.version}</h4>
+    {!rows.length && <p>Öğünlerde besin veya gramaj değişikliği yok.</p>}
+    {rows.map((r,i)=><div key={i} className="nutrient wrap-anywhere">
+      <span>{r.meal} {r.at}{r.occurrence>1 && ' ('+r.occurrence+')'} · {r.food}
+        {r.fdc && ' · FDC '+r.fdc}{r.recipe != null && ' · Tarif '+r.recipe+' v'+r.revision}</span>
+      <strong className="block">{r.before == null ? 'Eklendi' : r.after == null ? 'Çıkarıldı' : 'Gramaj değişti'}
+        {' · '}{[r.before,r.after].filter(g=>g!=null).map(g=>g!.replace('.',',')+' g').join(' → ')}</strong>
+    </div>)}
+  </div>
+}
+
 type Opened = Info & {meals:Meal[]}
 type Props = {
-  owner:Owner, meals:Meal[], load:(rows:Meal[], refreshed:boolean)=>void, onEdit:()=>void, busy:boolean, lock:(busy:boolean)=>void
+  owner:Owner, meals:Meal[], load:(rows:Meal[], refreshed:boolean, source:string)=>void, onEdit:()=>void, busy:boolean, lock:(busy:boolean)=>void
 }
 const titles = {plan:'Plan',meal:'Öğün',draft:'Taslak'}
 const today = () => new Date().toLocaleDateString('sv-SE')
@@ -18,6 +48,7 @@ export function PlanArchive({owner, meals, load, onEdit, busy, lock}:Props) {
   const [title,setTitle] = useState('Günlük plan')
   const [note,setNote] = useState('')
   const [list,setList] = useState<Info[]>([])
+  const [showChanges,setShowChanges] = useState(false)
   const [selection,setSelection] = useState('')
   const [opened,setOpened] = useState<Info>()
   const [error,setError] = useState('')
@@ -92,6 +123,7 @@ export function PlanArchive({owner, meals, load, onEdit, busy, lock}:Props) {
       }
       setAuto(false)
       lastAuto.current=undefined
+      setShowChanges(false)
       setOpened(result)
       setSelection(result.id)
       setTitle(result.title)
@@ -99,7 +131,7 @@ export function PlanArchive({owner, meals, load, onEdit, busy, lock}:Props) {
       setNote(result.note)
       setStatus(mode==='refresh'?'Güncel katalogla hesaplanan taslak açıldı.':mode==='open'?'Kayıt açıldı.':'Kaydedildi.')
       setRefresh(n=>n+1)
-      load(result.meals, mode==='refresh')
+      load(result.meals, mode==='refresh', result.id)
     } catch(e) {setError(message(e))}
     finally {lock(false)}
   }
@@ -125,7 +157,7 @@ export function PlanArchive({owner, meals, load, onEdit, busy, lock}:Props) {
           onChange={e=>{lastSave.current=undefined;setAuto(e.target.checked)}}/>Otomatik taslak</label>
       </div>
       <label>Planlar ve sürümler
-        <select value={selection} onChange={e=>setSelection(e.target.value)}>
+        <select value={selection} onChange={e=>{setShowChanges(false); setSelection(e.target.value)}}>
           <option value="">Kayıt seç</option>
           {list.map(x=><option key={x.id} value={x.id}>
             {titles[x.kind]} · {x.date} · {x.title} · {x.series.slice(0,8)} v{x.version} · {x.note} · {new Date(x.created).toLocaleString('tr-TR')}
@@ -136,9 +168,15 @@ export function PlanArchive({owner, meals, load, onEdit, busy, lock}:Props) {
         <button disabled={!selected} onClick={()=>run('open')}>Seçileni aç</button>
         <button disabled={selected?.kind!=='plan'} onClick={()=>run('refresh')}>Güncel katalogla aç</button>
         <button disabled={selected?.kind!=='plan' || latest===selected} onClick={()=>run('restore')}>Eski sürümü geri yükle</button>
+        {selected?.kind==='plan' && selected.version>1 &&
+          <button aria-expanded={showChanges} onClick={()=>setShowChanges(v=>!v)}>
+            {showChanges?'Değişiklikleri gizle':'Önceki sürümle karşılaştır'}
+          </button>}
         <button onClick={()=>setRefresh(n=>n+1)}>Listeyi yenile</button>
       </div>
     </fieldset>
+    {showChanges && selected?.kind==='plan' && selected.version>1 &&
+      <Changes key={owner.client+owner.case+selected.id} owner={owner} selected={selected}/>}
     <p role="status" className="muted mt-2 text-sm">{busy || writing?'İşlem sürüyor…':status}</p>
     {error && <p role="alert">{error}</p>}
   </section>

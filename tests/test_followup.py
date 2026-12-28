@@ -104,6 +104,7 @@ def test_first_visit_date_and_v1_compatibility(tmp_path, monkeypatch):
     form = dict(name="Örnek", patient=example().patient.model_dump(), day="2025-01-15")
     first = respond(dict(action="save", confirmed=True, form=form))
     assert first["day"] == form["day"] and first["revision"] is None
+    assert "error" in respond(dict(action="progress_report", client=first["id"], case=None))
     assert "error" in save(first["id"], None)
     assert clients.records()[0][1].day == date(2025, 1, 15)
 
@@ -130,3 +131,11 @@ def test_console_cancel_unsaved_case_and_reset_only_after_save(record, monkeypat
     data = respond(dict(action="followup_list", client=key, case=session.workspace.revision_id))
     assert data["rows"][-1]["values"]["weight_kg"] == "88.5"
     assert data["rows"][-1]["values"]["waist_cm"] == "90"
+
+
+def test_progress_without_workspace(record):
+    key, token, old = record
+    result = respond(dict(action="progress_report", client=key, case=token))
+    assert result["workspace"] is False
+    assert result["plans"] == result["labs"] == []
+    assert result["rows"] == [dict(followup.measurement_row(old), revision=1)]

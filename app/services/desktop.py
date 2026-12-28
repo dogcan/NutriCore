@@ -15,7 +15,7 @@ def dispatch(payload):
     if not isinstance(payload, dict):
         raise ValueError
     action = payload.get("action")
-    if action in ("plan_list", "plan_open", "plan_save", "plan_restore", "lab_save", "lab_list"):
+    if action in ("plan_list", "plan_open", "plan_changes", "plan_save", "plan_restore", "lab_save", "lab_list"):
         from app.services.desktop_workspace import handle
         try:
             return handle(payload)
@@ -25,6 +25,9 @@ def dispatch(payload):
             return {"error": str(exc)}
         except (IndexError, TypeError, KeyError, AttributeError, ArithmeticError):
             return {"error": "Çalışma kaydı veya girdi geçersiz."}
+    if action == "progress_report":
+        from app.services.progress_report import build
+        return build(payload["client"], payload["case"])
     if action in ("followup_list", "followup_save"):
         from app.services.followup import handle
         try:

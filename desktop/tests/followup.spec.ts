@@ -14,6 +14,14 @@ test('dated measurements, draft protection and owner isolation', async ({page}) 
     Object.assign(window,{__TAURI_INTERNALS__:{invoke:async (_:string,{payload}:any) => {
       if (payload.action === 'list') return [a,b]
       if (payload.action === 'summary') return {bmi:'25',category:'Test',low:'50',high:'80',within:false}
+      if (payload.action === 'progress_report' && payload.client === 'a' && payload.case === 'a3') {
+        const link = {date:a.day, visit:rows[0].day, revision:1}
+        return {name:a.name,client:a.id,workspace:true,rows:rows.map((row,i)=>({...row,revision:i+1})),
+          plans:[{...link,title:'Örnek plan',version:2,targets:[
+            {code:'energy',unit:'kcal',low:'300',high:'300',status:'altında',difference:'-60',percent:'80'}],
+            nutrients:[{code:'energy',name:'Enerji',unit:'kcal',value:'240',gaps:[]}]}],
+          labs:[{...link,test:'Ölçüm A',unit:'mg/L',value:'2,05001',lab:'X',sample:'Serum',reference:'≥ 0'}]}
+      }
       if (payload.action === 'followup_list') return {today:'2025-04-01',composition:null,
         rows:payload.client === 'a' ? rows : [{day:b.day,values:{weight_kg:'78'},fluid:'clear'}]}
       if (payload.action === 'followup_save' && payload.confirmed && payload.case === 'a3' &&
@@ -33,6 +41,20 @@ test('dated measurements, draft protection and owner isolation', async ({page}) 
   await nav('Kayıtlar')
   await page.getByRole('button',{name:/^Vaka A /}).click()
   await track()
+  await button('Gelişim raporu').click()
+  const report = page.getByRole('dialog')
+  await expect(report).toContainText('240 kcal')
+  await expect(report).toContainText('altında · -60 kcal · %80')
+  await expect(report).toContainText('Ölçüm A · 2,05001')
+  await expect(report.locator('circle')).toHaveCount(5)
+  await page.emulateMedia({media:'print'})
+  await expect(page.locator('#root')).toBeHidden()
+  await expect(report.locator('button').first()).toBeHidden()
+  await expect(report).toBeVisible()
+  const pdf = await page.pdf({format:'A4'})
+  expect(pdf.toString('ascii',0,5)).toBe('%PDF-')
+  await page.emulateMedia({media:'screen'})
+  await button('Takibe dön').click()
   const points = page.locator('.visit-chart circle')
   await expect(points).toHaveCount(3)
   const x = await points.evaluateAll(list => list.map(n => Number(n.getAttribute('cx'))))

@@ -9,6 +9,7 @@ from app.database.catalog import read_catalog
 from app.database.meal import food_item, recipe_item
 from app.engine.daily import Entry
 from app.engine.meal import Line
+from app.engine.targets import compare
 from app.services.calculations import PlanReport
 
 
@@ -75,11 +76,10 @@ def build_entries(db, meals, saved=None):
                  for m in meals)
 
 
-def resolve_entries(payload):
+def resolve_entries(payload, saved=None):
     meals = payload["meals"]
     rows = [r for m in meals for r in m["lines"]]
-    saved = None
-    if any("snapshot" in r for r in rows):
+    if saved is None and any("snapshot" in r for r in rows):
         from app.services.workspace import records
         saved = records(payload["client"], payload["case"])
     live = any("snapshot" not in r or r["snapshot"].get("refresh") for r in rows)
@@ -93,7 +93,23 @@ def report(db, meals, scenario=None, *, module=None):
     return render(build_entries(db, meals), scenario, module=module)
 
 
-def render(entries, scenario=None, *, module=None):
+def target_decimal(value):
+    """Drop fractional padding without rounding the stored Decimal."""
+    text = format(value, "f")
+    return text.rstrip("0").rstrip(".") if "." in text else text
+
+
+def target_rows(day, targets):
+    comparisons = compare(day, targets) if targets else ()
+    return [dict(code=c.target.code, unit=c.target.unit,
+                 low=target_decimal(c.target.low), high=target_decimal(c.target.high),
+                 status=c.status,
+                 difference=None if c.difference is None else target_decimal(c.difference),
+                 percent=None if c.percent is None else str(c.percent))
+            for c in comparisons]
+
+
+def render(entries, scenario=None, *, module=None, targets=()):
     day = PlanReport(entries).day
     if module == "optimize":
         from app.services.optimization_view import preview
@@ -110,9 +126,15 @@ def render(entries, scenario=None, *, module=None):
     if scenario is not None:
         from app.services.kidney_view import kidney_result
         return kidney_result(day, scenario)
-    return {"nutrients": [nutrient_row(n) for n in day.nutrients],
+    result = {"nutrients": [nutrient_row(n) for n in day.nutrients],
             "meals": [[nutrient_row(n) for n in meal.nutrients] for meal in day.meals],
             "shares": None if day.energy_shares is None else [str(x) for x in day.energy_shares]}
+    if targets:
+        try:
+            result["targets"] = target_rows(day, targets)
+        except ValueError as exc:
+            result["targetError"] = str(exc)
+    return result
 
 
 def plan_request(payload):
@@ -124,6 +146,11 @@ def plan_request(payload):
                 return search(db, payload["term"].strip())
         if action != "plan" and not isinstance(payload.get("scenario"), dict):
             raise ValueError("Klinik örnek için bilgi gir.")
+        if action == "plan" and payload.get("targetSource"):
+            from app.services.workspace import find, records
+            saved = records(payload["client"], payload["case"])
+            source = find(saved, payload["targetSource"])
+            return render(resolve_entries(payload, saved), targets=source.content.targets)
         entries = resolve_entries(payload)
         return render(entries) if action == "plan" else render(entries, payload["scenario"], module=action)
     except ValueError as exc:

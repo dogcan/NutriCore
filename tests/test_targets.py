@@ -21,6 +21,26 @@ def entry(name, *values):
     return Entry(name, "", (Line(Item("Test", D(100), (n,)), D(100)),))
 
 
+@pytest.mark.parametrize("values,low,high,status,diff,pct", [
+    ((None,), 40, 40, "veri yok", None, None),
+    ((0, None), 40, 40, "eksik veri", None, None),
+    ((0,), 40, 40, "altında", "-40", "0"),
+    ((0,), 0, 0, "eşit", "0", None),
+    ((35,), 30, 40, "aralıkta", "0", None),
+    ((42,), 30, 40, "üstünde", "2", None),
+])
+def test_saved_target_report(values, low, high, status, diff, pct):
+    from datetime import date
+    from app.models.workspace import Plan, Record
+    from app.services.progress_report import plan_summary
+
+    plan = Plan(day=date(2025, 1, 1), title="Test", entries=(entry("Test", *values),),
+                targets=(Target("protein", "g", D(low), D(high)),))
+    row = Record(case_id="test", content=plan)
+    result, = plan_summary(row, {})["targets"]
+    assert (result["status"], result["difference"], result["percent"]) == (status, diff, pct)
+
+
 def answers(*values):
     it = iter(values)
     return lambda *_: next(it)

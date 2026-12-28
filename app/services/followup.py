@@ -32,7 +32,10 @@ class Visit(BaseModel):
 
 
 def visits(key, token):
-    versions = clients.versions(key, token)
+    return daily_visits(clients.versions(key, token))
+
+
+def daily_visits(versions):
     latest = {case.day: case for case in versions}
     if versions[-1].day != max(latest):
         raise ValueError("Son vaka sürümü en güncel görüşmeye ait değil. Tarihleri kontrol et.")

@@ -32,3 +32,21 @@ Laboratuvar bölümünde **Ölçümü bu danışana kaydet** seçimini yap ve ka
 Plan günü ile UTC kayıt zamanı ayrı tutulur. Geçmiş hesaplar kaydedilmiş değerler üzerinden mevcut Python motoruyla üretilir. Eski hesap motorunun çalıştırılabilir kopyası tutulmaz. Eksik katkı ve sıfır ayrımı korunur. Klinik sonuç, tanı veya tedavi önerisi üretilmez.
 
 V3 tek danışan yedeği bütün vaka sürümlerini ve ilişkili çalışma kayıtlarını içerir. **37 → 9** bu geçmişi yeni kimliklere aktarır. **37 → 4** yalnız son vakayı oturuma alır. **37 → 5** ilgili danışanı tüm sürüm, plan, taslak ve ölçümleriyle birlikte siler. Yedekler ayrıca yönetilir.
+
+## Uzun geçmiş denemesi · 28 Aralık 2026
+
+`tests/test_workspace.py::test_long_history_round_trip` geçici v3 dosyasında aynı etiketli iki kurgusal danışan kullanır. Birinde 100 ardışık görüşme, her görüşmede tek öğünlü bir planın dokuz sürümü ve bir laboratuvar sonucu bulunur. Diğer danışanın arşivi boştur. Görüşmeler geçmiş ağırlıkları da taşır.
+
+Windows üzerinde üç ayrı test çalışmasında yaklaşık 2,5 MiB SQLite dosyalarıyla ölçülen Python servis süreleri aşağıdadır. Test verisi üretimi ölçüm dışındadır.
+
+| İşlem | Ortanca (s) | En kısa–en uzun (s) |
+|---|---:|---:|
+| Gelişim raporu | 0,586 | 0,565–0,610 |
+| Doğrulamalı yedekleme | 1,160 | 1,117–1,165 |
+| Yeni dosyaya geri yükleme | 1,159 | 1,135–1,216 |
+| Geri yüklenen 1.000 arşiv kaydını okuma | 0,553 | 0,549–0,579 |
+| Geri yüklenen rapor | 0,547 | 0,534–0,554 |
+
+Rapor her tarihte dokuzuncu plan sürümünü ve ilgili laboratuvar sonucunu gösterdi. Geri yüklemeden sonra 100 vaka sürümü ve 1.000 arşiv kaydı oluşturulan nesnelerle, rapor ise ilk raporla karşılaştırıldı. Üç denemede de eşleştiler.
+
+Süreleri yeniden görmek için AGENTS.md içindeki korumalı test komutunun pytest argümanlarına `-s` ve `tests/test_workspace.py::test_long_history_round_trip` ekle. Süreler yerel ölçümdür. Test başarı ölçütü veri bütünlüğüdür. Büyük öğünler, arayüz çizimi, PDF üretimi ve farklı Windows profiline kurtarma bu denemeye dahil değildir.

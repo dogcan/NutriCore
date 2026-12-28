@@ -27,8 +27,11 @@ def opened(row, refresh=False):
 def handle(payload):
     action = payload["action"]
     owner, case = payload["client"], payload["case"]
-    if action in ("lab_list", "plan_list", "plan_open"):
+    if action in ("lab_list", "plan_list", "plan_open", "plan_changes"):
         rows = workspace.records(owner, case)
+        if action == "plan_changes":
+            from app.services.plan_changes import previous_changes
+            return previous_changes(rows, workspace.find(rows, payload["id"], ("plan",)))
         if action == "lab_list":
             return [dict(id=r.id, **evaluate(r.content.data)) for r in reversed(rows)
                     if r.content.kind == "lab"]

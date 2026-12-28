@@ -1,5 +1,6 @@
 """Synthetic v3 round trips through console, desktop and offline copies."""
-from datetime import date
+from datetime import date, timedelta
+from time import perf_counter
 from decimal import Decimal as D
 import sqlite3
 
@@ -240,3 +241,121 @@ def test_workspace_migration_failure(tmp_path, monkeypatch):
         migration.migrate_v2_to_v3(v2, tmp_path / "saved", tmp_path / "v3")
     assert v2.read_bytes() == before
     assert migration.verify(tmp_path / "saved") == migration.verify(tmp_path / "v3") == (2, 1, 1)
+
+
+def test_long_history_round_trip(active, tmp_path, monkeypatch):
+    """Measure full reads independently of synthetic fixture construction."""
+    from app.database.workspace import insert
+    from app.models.workspace import Measurement, Record, identifier
+    from app.services.followup import Visit, prepare
+    from app.services.progress_report import build
+
+    start = date(2025, 1, 1)
+    case = example().revise(day=start)
+    owner, token = clients.save_versioned(case)
+    expected, cases = [], []
+    with clients.database(writable=True) as db:
+        for i in range(100):
+            day = start + timedelta(days=i)
+            if i:
+                case = prepare(case, Visit(mode="new", day=day, age=45, height_cm=175,
+                                           weight_kg=95 - i / 10, fluid="clear"))
+                token = client_schema.append_revision(db, owner, i + 1, case)
+            cases.append((token, case))
+            series = identifier()
+            for version in range(1, 10):
+                content = plan(day=day, title=f"Plan {i}", note=f"Sürüm {version}")
+                row = Record(case_id=token, series=series, revision=version, content=content)
+                insert(db, owner, row)
+                expected.append(row)
+            lab = Measurement(data={**LAB, "date": day.isoformat(), "test": f"Test {i}"})
+            row = Record(case_id=token, content=lab)
+            insert(db, owner, row)
+            expected.append(row)
+
+    def timed(label, function, *args):
+        begin = perf_counter()
+        result = function(*args)
+        print(f"{label}: {perf_counter() - begin:.3f} s")
+        return result
+
+    source = catalog.ROOT / "clients.sqlite3"
+    print(f"SQLite: {source.stat().st_size} bytes")
+    report = timed("report", build, owner, token)
+    dates = [c.day.isoformat() for _, c in cases]
+    for key in ("rows", "plans", "labs"):
+        assert [r["revision"] for r in report[key]] == list(range(1, 101))
+    assert [r["day"] for r in report["rows"]] == dates
+    assert [(r["visit"], r["date"], r["version"], r["title"]) for r in report["plans"]] == [
+        (day, day, 9, f"Plan {i}") for i, day in enumerate(dates)]
+    assert [(r["visit"], r["date"], r["test"]) for r in report["labs"]] == [
+        (day, day, f"Test {i}") for i, day in enumerate(dates)]
+    other = build(*active)
+    assert other["plans"] == other["labs"] == []
+    saved = timed("backup", migration.backup_database, source, tmp_path / "history.backup")
+    destination = tmp_path / "restored"
+    destination.mkdir()
+    timed("restore", migration.restore_database, saved, destination / "clients.sqlite3")
+    monkeypatch.setattr(catalog, "ROOT", destination)
+    with clients.database() as db:
+        assert client_schema.history(db, owner) == cases
+    assert timed("archive", workspace.records, owner, token) == expected
+    assert timed("restored report", build, owner, token) == report
+    assert not (destination / "foods.sqlite3").exists()
+
+
+@pytest.mark.parametrize("blocked", ["case", "plan"])
+def test_unreadable_backup_stops_before_restore(active, tmp_path, monkeypatch, blocked):
+    from app.database import workspace as archive
+
+    record = workspace.store_plan(*active, plan())
+    source = catalog.ROOT / "clients.sqlite3"
+    backup = migration.backup_database(source, tmp_path / "protected.backup")
+    destination = tmp_path / "recovered.sqlite3"
+    original = source.read_bytes(), backup.read_bytes()
+
+    def unavailable(data, *, decrypt=False):
+        assert decrypt
+        raise ValueError("Simulated DPAPI read failure")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(client_schema if blocked == "case" else archive, "protect", unavailable)
+        with pytest.raises(ValueError, match="DPAPI read"):
+            migration.verify(backup)
+        with pytest.raises(ValueError, match="DPAPI read"):
+            migration.restore_database(backup, destination)
+        assert not destination.exists()
+        assert (source.read_bytes(), backup.read_bytes()) == original
+
+    migration.restore_database(backup, destination)
+    with client_schema.connection(destination) as db:
+        assert archive.read_all(db, active[0]) == [record]
+
+
+def test_single_client_backup_unavailable_then_readable(active, monkeypatch):
+    plan_row = workspace.store_plan(*active, plan())
+    lab_row, _ = workspace.store_lab(*active, LAB)
+    backup = clients.backup(active[0])
+    source = catalog.ROOT / "clients.sqlite3"
+    original = source.read_bytes(), backup.read_bytes()
+
+    def unavailable(data, *, decrypt=False):
+        assert decrypt
+        raise ValueError("Simulated DPAPI read failure")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(clients, "protect", unavailable)
+        assert clients.backups() == [(backup, None)]
+        with pytest.raises(ValueError, match="DPAPI read"):
+            clients.restore_history(backup)
+        assert (source.read_bytes(), backup.read_bytes()) == original
+
+    assert migration.verify(source) == (3, 1, 1)
+    restored = clients.restore_history(backup)
+    assert restored != active[0]
+    token, = [t for key, t, _ in clients.entries() if key == restored]
+    rows = workspace.records(restored, token)
+    assert [r.content for r in rows] == [plan_row.content, lab_row.content]
+    assert all(r.case_id == token for r in rows)
+    assert workspace.records(*active) == [plan_row, lab_row]
+    assert backup.read_bytes() == original[1]
