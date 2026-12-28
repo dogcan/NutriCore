@@ -1,0 +1,19 @@
+# Dağıtım kararları
+
+29 Aralık 2026 · Yerel Windows denemesi. Genel dağıtım kararı bekliyor.
+
+## Lisans
+
+Proje sahibi kaynak kodun yeniden kullanım ve dağıtım koşullarını henüz seçmedi. Karar öncesinde hedef kitleyi, kaynak kodunun hangi koşullarda paylaşılacağını ve ticari dağıtım planını netleştir. Kararı ve kapsanan dosyaları kaydet, onaylanan metni depoya ekle. Proje için otomatik lisans seçilmez.
+
+## Paket içeriği
+
+Deneme paketinde CPython lisans metni ve çalışma zamanı paketlerinin dağıtım bilgileri bulunur. Yerel paketlerin bildirdiği lisanslar Pydantic, pydantic_core, annotated-types ve typing-inspection için MIT, typing_extensions için PSF-2.0'dır. Bu liste tam bir dağıtım denetimi değildir.
+
+Dağıtım öncesinde Python, Rust, web arayüzü, simgeler, besin tabloları ve diğer veri kaynakları için köken, sürüm, lisans metni ve bildirimleri tek tek kontrol et. Konsoldaki isteğe bağlı PyNaCl ve yerel kitaplıkları masaüstü paketine eklenecekse ayrıca incele.
+
+## Yayın kontrolü
+
+- İmzalama kimliği ve anahtar yönetimini proje sahibiyle belirle. Anahtarları depoya koyma. Kurulum dosyasının imzasını ayrı bir makinede doğrula.
+- Windows iş akışının başarılı çalışmasını, kullanıcı hesabıyla açılışı, kayıt kalıcılığını, yükseltmeyi, kaldırmayı ve ayrı hesapta geri yüklemeyi kaydet.
+- Gerçek danışan verileri için bağımsız güvenlik ve bilimsel doğrulama tamamlanmadı. Denemelerde yalnız kurgusal kayıt kullan.
