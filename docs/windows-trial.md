@@ -1,5 +1,11 @@
 # Windows deneme paketi
 
+## Otomatik denetim
+
+[Windows iş akışı](../.github/workflows/windows.yml) push ve pull request olaylarında çalışır. Kod yayımlamaz. Python testleri geçici profil ve SQLite yol korumasıyla çalışır. Depo kökünde `.\.venv\Scripts\python.exe -B scripts/guarded_tests.py` aynı korumayla ana paketi çalıştırır. Korumayı alt süreçlere ayrıca uygulamak gerekir.
+
+Masaüstü işi arayüzü derler, Playwright ve Rust testlerini çalıştırır, imzasız deneme paketini üretir ve taşınmış kopyayı denetler. [Kurulum testi](../prototypes/check_installer.py) yalnız geçici GitHub Windows makinesinde çalışır. İki kurulumda da güncel Tauri kabuğu kullanılır. İlk paket Git geçmişindeki 0.8.0 Python kodunu içerir. Test kurgusal kayıt oluşturur, güncel paketi aynı dizine kurar, kayıtları karşılaştırır ve kaldırma sonrasında SQLite dosyasının değişmediğini sınar. Bu kontrol, yayımlanmış bir 0.8.0 kurulum dosyasından geçişi veya kullanıcının grafik ekranındaki işlemleri kapsamaz.
+
 Yalnız kurgusal kayıtlarla yerel deneme içindir. Geliştirme sırasında kullanılan Python ortamı ve varsayılan Tauri ayarları korunur. Deneme derlemesi kendi dizinindeki `runtime/python.exe` dosyasını çağırır. Python işleminin veri kökü `%LOCALAPPDATA%\NutriCoreTrial\NutriCore` olur. Uygulamaya gerçek kayıt aktarma.
 
 ## Hazırlama
