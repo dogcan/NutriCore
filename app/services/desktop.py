@@ -26,8 +26,11 @@ def dispatch(payload):
         except (IndexError, TypeError, KeyError, AttributeError, ArithmeticError):
             return {"error": "Çalışma kaydı veya girdi geçersiz."}
     if action == "progress_report":
-        from app.services.progress_report import build
-        return build(payload["client"], payload["case"])
+        from app.services.progress_report import ReportError, build
+        try:
+            return build(payload["client"], payload["case"])
+        except ReportError as exc:
+            return {"error": str(exc)}
     if action in ("followup_list", "followup_save"):
         from app.services.followup import handle
         try:

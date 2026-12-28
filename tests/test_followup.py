@@ -133,6 +133,24 @@ def test_console_cancel_unsaved_case_and_reset_only_after_save(record, monkeypat
     assert data["rows"][-1]["values"]["waist_cm"] == "90"
 
 
+def test_report_v1_message(tmp_path, monkeypatch):
+    monkeypatch.setattr(catalog, "ROOT", tmp_path)
+    key = clients.save(example())
+    assert respond(dict(action="progress_report", client=key, case=None)) == {
+        "error": "Gelişim raporu için v2 veya v3 gerekli."}
+
+
+def test_report_hides_unexpected_details(monkeypatch):
+    from app.services import progress_report
+
+    def fail(*args):
+        raise ValueError("private record details")
+
+    monkeypatch.setattr(progress_report, "build", fail)
+    assert respond(dict(action="progress_report", client="example", case=None)) == {
+        "error": "Yerel kayıtlar açılamadı."}
+
+
 def test_progress_without_workspace(record):
     key, token, old = record
     result = respond(dict(action="progress_report", client=key, case=token))

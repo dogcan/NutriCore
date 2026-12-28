@@ -8,11 +8,15 @@ from app.services.desktop_plan import nutrient_row, target_rows
 from app.services.followup import daily_visits, measurement_row
 
 
+class ReportError(ValueError):
+    """Report-specific messages safe to display in the desktop client."""
+
+
 def build(owner, expected):
     with clients.database() as db:
         version, = db.execute("PRAGMA user_version").fetchone()
         if version < 2:
-            raise ValueError("Gelişim raporu için v2 veya v3 gerekli.")
+            raise ReportError("Gelişim raporu için v2 veya v3 gerekli.")
         revisions = history(db, owner)
         if revisions[-1][0] != expected:
             raise clients.RevisionConflict("Vaka değişti. Kaydı yeniden aç.")
@@ -25,7 +29,7 @@ def build(owner, expected):
     plans, labs = {}, []
     for row in records:
         if row.case_id not in links:
-            raise ValueError("Arşiv kaydının vaka sürümü bulunamadı.")
+            raise ReportError("Arşiv kaydının vaka sürümü bulunamadı.")
         link = links[row.case_id]
         content = row.content
         if content.kind == "plan":
