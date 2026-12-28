@@ -1,0 +1,10 @@
+{
+  "productName": "NutriCoreTrial",
+  "identifier": "com.dogcan.nutricore.trial",
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "resources": { "target/trial/runtime/": "runtime/" },
+    "windows": { "nsis": { "installMode": "currentUser" } }
+  }
+}
