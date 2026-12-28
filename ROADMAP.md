@@ -19,7 +19,7 @@ Geliştirici Mehmet Doğcan Gündeş. Amaç bilimsel kaynakları izlenebilen, ki
 |---|---|---|
 | Hata yönetimi | Gelişim raporunda beklenen mesaj gösterilir | İç hata ve kayıt ayrıntıları gizli kalır |
 | Windows testleri | [İş akışı](.github/workflows/windows.yml) hazır | GitHub üzerinde temiz makinede tüm işler geçer |
-| Kurulum | İlk açılış kullanıcı tarafından doğrulandı | Kayıt yeniden açılır, yükseltme ve kaldırma sonrasında korunur |
+| Kurulum | [Windows provasında](https://github.com/dogcan/NutriCore/actions/runs/52389359565/job/162049701358) yükseltme ve kaldırma sonrası kayıt korundu | Kurulu arayüzde ilk kaydı kapatıp yeniden açma doğrulanır |
 | [Taşınabilir yedek](docs/portable-backup.md) | Konsolda v3 için deneysel | Yeni menüyle ikinci hesapta dönüş, kesinti ve bağımsız güvenlik incelemesi tamamlanır |
 | Dağıtım | [Lisans ve dağıtım kararları](docs/distribution.md) açık | Lisans, üçüncü taraf bildirimleri ve imzalama kararı kaydedilir |
 

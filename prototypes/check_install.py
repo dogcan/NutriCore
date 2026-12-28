@@ -146,6 +146,32 @@ def install_pins(tmp_path, packages):
                    env={**os.environ, "LOCALAPPDATA": str(tmp_path)})
 
 
+def check_inheritance(folder):
+    # Windows PowerShell 5.1 runs on .NET Framework. Avoid loading Get-Acl
+    # through a PSModulePath inherited from a different PowerShell edition.
+    shell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+    subprocess.run([shell, "-NoProfile", "-NonInteractive", "-Command",
+                    "$ErrorActionPreference='Stop'; "
+                    "foreach($item in Get-ChildItem -Recurse -Force) {"
+                    "if($item.GetAccessControl().AreAccessRulesProtected)"
+                    "{throw $item.FullName}}"], cwd=folder, check=True, timeout=90)
+
+
+def test_inheritance_without_security_module(tmp_path, monkeypatch, capfd):
+    import pytest
+
+    monkeypatch.setenv("PSModulePath", str(tmp_path / "no-modules"))
+    nested = tmp_path / "packages"
+    nested.mkdir()
+    marker = nested / "sample.py"
+    marker.touch()
+    check_inheritance(tmp_path)
+    subprocess.run(["icacls.exe", str(marker), "/inheritance:d"], check=True)
+    with pytest.raises(subprocess.CalledProcessError):
+        check_inheritance(tmp_path)
+    assert "sample.py" in capfd.readouterr().err
+
+
 def test_clean_install_and_reinstall(tmp_path):
     packages = tmp_path / "download"
     install_pins(tmp_path, packages)
@@ -154,11 +180,7 @@ def test_clean_install_and_reinstall(tmp_path):
     (profile / ".synthetic-install-test").touch()
     first, second = tmp_path / "first", tmp_path / "second"
     stage(packages, first)
-    subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
-                    "$ErrorActionPreference='Stop'; "
-                    "foreach($item in Get-ChildItem -Recurse -Force) {"
-                    "if((Get-Acl -LiteralPath $item.FullName).AreAccessRulesProtected)"
-                    "{throw $item.FullName}}"], cwd=first, check=True, timeout=90)
+    check_inheritance(first)
     created = run(first, profile, "create")
     assert created.returncode == 0, created.stderr
     records = json.loads(created.stdout)
