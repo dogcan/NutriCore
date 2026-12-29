@@ -6,7 +6,7 @@ from uuid import uuid4
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.clinical.laboratory import evaluate
-from app.engine.daily import Entry, analyze_day
+from app.engine.daily import Entry, analyze_day, validate_details
 from app.engine.targets import Target, compare
 from app.models.case import Case
 
@@ -19,6 +19,17 @@ class Stored(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
 
 
+class EmptyMeal(Stored):
+    position: int = Field(ge=0, strict=True)
+    name: str
+    at: str
+
+    @model_validator(mode="after")
+    def check(self):
+        validate_details(self.name, self.at)
+        return self
+
+
 class Plan(Stored):
     kind: Literal["plan", "draft", "meal"] = "plan"
     day: date
@@ -27,6 +38,7 @@ class Plan(Stored):
     entries: tuple[Entry, ...]
     targets: tuple[Target, ...] = ()
     source_id: str | None = None
+    empty_meals: tuple[EmptyMeal, ...] = Field(default=(), exclude_if=lambda value: not value)
 
     @model_validator(mode="after")
     def check(self):
@@ -34,6 +46,13 @@ class Plan(Stored):
             raise ValueError("Plan başlığı veya açıklaması geçersiz.")
         if self.kind == "meal" and len(self.entries) != 1:
             raise ValueError("Tek bir öğün seç.")
+        if self.empty_meals:
+            positions = [meal.position for meal in self.empty_meals]
+            if (self.kind != "draft" or positions != sorted(set(positions))
+                    or positions[-1] >= len(self.entries) + len(positions)):
+                raise ValueError("Boş öğünlerin konumları geçersiz.")
+            if not self.entries and not self.targets:
+                return self
         day = analyze_day(self.entries)
         if self.targets:
             compare(day, self.targets)

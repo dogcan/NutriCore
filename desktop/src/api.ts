@@ -2,7 +2,8 @@ import { createContext, useContext } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 
 const writeActions = new Set(['save', 'update', 'plan_save', 'plan_restore', 'lab_save', 'followup_save',
-  'backup_export', 'backup_restore', 'backup_policy', 'backup_extract'])
+  'backup_export', 'backup_restore', 'backup_policy', 'backup_extract', 'backup_prepare_v3',
+  'case_draft_save', 'case_draft_delete'])
 let writes = 0
 export const hasPendingWrites = () => writes > 0
 
@@ -43,6 +44,7 @@ export function message(error: unknown) {
 }
 
 export type Form = {
+  hasDraft?: boolean, visitDraft?: boolean, labDraft?: boolean,
   name: string, workspace?: boolean, id?: string, revision?: string | null, day?: string,
   patient: { age: string, gender: string, height_cm: string, weight_kg: string }
 }

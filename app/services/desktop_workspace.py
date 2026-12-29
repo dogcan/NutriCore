@@ -1,6 +1,6 @@
 """Desktop DTOs. Client-supplied totals and nutrients are never persisted."""
 from app.clinical.laboratory import evaluate, stamp
-from app.models.workspace import Plan
+from app.models.workspace import EmptyMeal, Plan
 from app.services import workspace
 from app.services.desktop_plan import resolve_entries
 
@@ -21,6 +21,9 @@ def opened(row, refresh=False):
                                     recipeRevision=line.item.recipe_revision))
                  for j, line in enumerate(entry.lines)]
         meals.append(dict(name=entry.name, at=entry.at, lines=lines))
+    # Snapshot indices always refer to the compact list of populated entries.
+    for empty in plan.empty_meals:
+        meals.insert(empty.position, dict(name=empty.name, at=empty.at, lines=[]))
     return {**summary(row), "meals": meals}
 
 
@@ -49,9 +52,20 @@ def handle(payload):
     targets = ()
     if source:
         targets = workspace.find(workspace.records(owner, case), source).content.targets
+    kind = payload.get("kind", "plan")
+    empty = []
+    if kind == "draft":
+        filled = []
+        for index, meal in enumerate(payload["meals"]):
+            if meal["lines"] == []:
+                empty.append(EmptyMeal(position=index, name=meal["name"], at=meal["at"]))
+            else:
+                filled.append(meal)
+        payload = {**payload, "meals": filled}
+    entries = resolve_entries(payload)
     plan = Plan(day=stamp(payload["date"]), title=payload["title"].strip(),
-                note=payload.get("note", ""), kind=payload.get("kind", "plan"),
-                entries=resolve_entries(payload), source_id=source, targets=targets)
+                note=payload.get("note", ""), kind=kind, empty_meals=tuple(empty),
+                entries=entries, source_id=source, targets=targets if entries else ())
     record = workspace.store_plan(owner, case, plan, base=payload.get("base"),
                                   clear_draft=payload.get("clearDraft"))
     return opened(record)

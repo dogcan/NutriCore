@@ -64,6 +64,14 @@ def archive_menu(ask, session, pref=None, stress=None):
             if plan.kind != "plan":
                 raise ValueError("Kayıtlı bir plan seç.")
             plan = workspace.refresh_plan(plan)
+        if plan.empty_meals:
+            for empty in plan.empty_meals:
+                print(f"{empty.position + 1}. {empty.name} {empty.at} · Boş öğün")
+            if not plan.entries:
+                print("Bu taslak yalnız boş öğünlerden oluşuyor. Düzenlemek için masaüstünde aç.")
+                return
+            if op == "2":
+                print("Konsolda yalnız dolu öğünler açılır. Özgün taslak arşivde korunur.")
         report(plan.entries)
         if plan.targets:
             display(PlanReport(plan.entries).compare_targets(plan.targets), plan.entries)
@@ -85,9 +93,9 @@ def archive_menu(ask, session, pref=None, stress=None):
                 return
             row = workspace.restore(*owner, row.id, workspace.latest(rows, row).id)
         state.daily_plan[:] = row.content.entries
-        state.draft_id = row.id if plan.kind == "draft" else None
+        state.draft_id = row.id if plan.kind == "draft" and not plan.empty_meals else None
         state.opened_plan = row
-        if state.draft_id:
+        if plan.kind == "draft":
             state.opened_plan = workspace.find(rows, plan.source_id) if plan.source_id else None
         return
     if op not in ("1", "3", "5"):

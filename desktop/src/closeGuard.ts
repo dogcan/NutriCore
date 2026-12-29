@@ -27,7 +27,7 @@ export function useCloseGuard(dirty:boolean) {
         window.alert('Kayıt sürüyor. İşlem tamamlanınca yeniden kapatmayı dene.')
         return
       }
-      if (unsaved() && !window.confirm('Kaydedilmemiş değişiklikler silinecek. Kaydetmeden çıkılsın mı?')) return
+      if (unsaved() && !window.confirm('Kaydedilmemiş değişiklikler silinecek. Korumalı taslaklar saklanır. Kaydetmeden çıkılsın mı?')) return
       closing = true
       try {
         await getCurrentWindow().destroy()

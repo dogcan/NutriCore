@@ -15,6 +15,12 @@ def dispatch(payload):
     if not isinstance(payload, dict):
         raise ValueError
     action = payload.get("action")
+    if action in ("case_draft_read", "case_draft_save", "case_draft_delete"):
+        from app.database.case_drafts import operate
+        try:
+            return operate(payload)
+        except (OSError, sqlite3.Error, ValueError, TypeError, KeyError):
+            return {"error": "Taslak doğrulanamadı. Açık düzenlemelerini koru ve kayıt sürümünü kontrol et."}
     if isinstance(action, str) and action.startswith("backup_"):
         from app.services.desktop_backup import handle
         return handle(payload)
@@ -69,9 +75,16 @@ def dispatch(payload):
         return plan_request(payload)
     if action == "list":
         workspace = clients.supports_workspace()
-        return [{"id": key, "workspace": workspace, "revision": token, "name": case.name, "day": case.day.isoformat(),
-                 "patient": case.patient.model_dump()}
-                for key, token, case in clients.entries() if case]
+        entries = clients.entries()
+        records = [{"id": key, "workspace": workspace, "revision": token, "name": case.name,
+                    "day": case.day.isoformat(), "patient": case.patient.model_dump()}
+                   for key, token, case in entries if case is not None]
+        if payload.get("includeStatus") is True:
+            if workspace:
+                from app.database.case_drafts import mark_available
+                mark_available(records)
+            return {"records": records, "unreadable": len(entries) - len(records)}
+        return records
     if action not in ("summary", "save", "update"):
         raise ValueError
     data = payload["form"]

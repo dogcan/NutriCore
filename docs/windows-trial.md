@@ -28,6 +28,10 @@ try {
 
 ## Doğrulama
 
+Paket denetimi yeni profilde v3 kaydının danışan ve sürüm kimliklerini yeniden okuyup parolalı yedekte v3 şemasını doğrular. Ayrıca `check_workspace_switch` beş ayrı paketli Python sürecinde v1 dosyasını hazırlar, v3'ü etkinleştirir, yeniden açıp boş öğünlü taslak kaydeder, tam v3 yedeğiyle v1'e döner ve iki dosyayı denetler. Aynı sınama geçici Windows kurulum işinde kurulan Python ile ayrı bir test profilinde çalıştırılır.
+
+29 Aralık 2026 yerel denemesinde güncel Tauri yürütülebilir dosyası ve çalışma ortamı geçici dizine kopyalandı. Test kopyasına SQLite yol koruması eklendi. Gerçek WebView2 arayüzünde kurgusal ilk vaka kaydedildi, pencere kapatıldı ve ikinci süreçte kayıt yeniden açıldı. İki açılışta da bütünlük denetimi v3, bir danışan ve bir vaka sürümü gösterdi. Yerel denemede NSIS kurulumu veya kaldırma yapılmadı.
+
 AGENTS.md içindeki korumalı pytest komutuna `prototypes/check_install.py` ekle. Git geçmişinde `31ca2d1917a31eecf16168edbae838056951498d` bulunmalıdır. Test yalnız o sürümün uygulama dizinini ve bağımlılık listesini geçici dizine çıkarır. Sürüm 0.8.0 ile yazılan v1 kaydının kimliğini, alanlarını ve SQLite dosyasının tüm baytlarını güncel ve eski kodla yeniden okuduktan sonra karşılaştırır.
 
 Deneme derlemesi tamamlandığında korumalı pytest komutuna `prototypes/check_bundle.py` ekle. Test yürütülebilir dosyayı ve Python ortamını farklı bir konuma kopyalar. `--check-install` grafik ekran açmadan kurgusal özet isteği gönderir. Başarıda çıkış kodu 0, bağımlılık eksikse 1 beklenir. Ek kontrol paket içindeki Python yorumlayıcısıyla ayrı süreçlerde kurgusal kayıt oluşturur, yeniden listeler, günlük kopyayı kontrol eder ve parolalı yedekten ayrı dosyaya döner.

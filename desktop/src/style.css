@@ -33,6 +33,7 @@ h3 { font-size:18px; font-weight:640 }
 .columns { display:grid; grid-template-columns:1.12fr 1fr; align-items:start; gap:22px }
 section,.result { min-width:0; padding:clamp(20px,2.2vw,32px); background:var(--surface); border:1px solid var(--border); border-radius:18px; box-shadow:0 3px 8px #12332104 }
 label { font-weight:600; font-size:14px; min-width:0 }
+.case-recovery input[type=checkbox] { flex:none; width:18px; height:18px; margin:0; accent-color:var(--accent) }
 input,select { display:block; margin-top:8px; border:1px solid var(--border); padding:10px 12px; height:46px; width:100%; border-radius:9px; font-size:16px; font-weight:400; background:var(--bg) }
 :focus-visible { outline:3px solid #44af98; outline-offset:2px }
 .primary { background:#176955; color:white; border-color:transparent }
@@ -69,6 +70,9 @@ input,select { display:block; margin-top:8px; border:1px solid var(--border); pa
 .metric strong { display:block; color:var(--accent); margin-top:3px; font-size:15px }
 .track { margin-top:5px; height:7px; background:var(--border); overflow:hidden; border-radius:6px }
 .track div { background:var(--accent); height:100% }
+.goal-scale { position:relative; margin:10px 7px; height:6px; border-radius:6px; background:var(--border) }
+.goal-band { position:absolute; top:-3px; height:12px; min-width:3px; background:var(--accent); border-radius:3px; transform:translateX(-1px) }
+.goal-value { position:absolute; top:50%; transform:translate(-50%,-50%); width:13px; height:13px; border-radius:50%; background:var(--ink); border:2px solid var(--surface) }
 summary { cursor:pointer; font-weight:600 }
 .nutrient { border-top:1px solid var(--border); padding:9px 0; font-size:13px }
 @media(max-width:980px) {

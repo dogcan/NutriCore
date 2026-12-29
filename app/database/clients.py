@@ -1,13 +1,19 @@
 """Explicit storage for fictional clients, separate from the food catalog."""
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
+from itertools import batched, groupby
+from operator import itemgetter
+import os
+from pathlib import Path
+from tempfile import NamedTemporaryFile
 from uuid import uuid4
 
 from pydantic import TypeAdapter
 
-from app.database import catalog
+from app.database import catalog, case_drafts
+from app.database.client_migrations import publish_new as _publish_new
 from app.database.client_schema import (
     APP_ID, PREFIX, SCHEMA, append_revision, check_schema, connection, create_tables,
-    decode, history, validate_id,
+    decode, history, revision_prefix, validate_id, verify_contents,
 )
 from app.database.protection import protect
 from app.models.case import Case
@@ -44,16 +50,56 @@ def _version(db):
     return db.execute("PRAGMA user_version").fetchone()[0]
 
 
+def _check_new_target(path):
+    for suffix in ("-journal", "-wal", "-shm"):
+        if os.path.lexists(path.with_name(path.name + suffix)):
+            raise ValueError("SQLite yardımcı dosyası bulundu. İlk kayıt durduruldu.")
+
+
+def _first_record(path, key, raw, case):
+    _check_new_target(path)
+    token = uuid4().hex
+    payload = protect(revision_prefix(key, token, 1) + raw)
+    expected = ({key: [(token, case)]}, {key: []})
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile(dir=path.parent, prefix=".first-", suffix=".sqlite3", delete=False) as stream:
+        staged = Path(stream.name)
+    try:
+        with connection(staged, writable=True) as db:
+            create_tables(db, 3)
+            db.execute("INSERT INTO clients(id) VALUES(?)", (key,))
+            db.execute("INSERT INTO case_revisions(id, client_id, revision, payload) VALUES(?,?,1,?)",
+                       (token, key, payload))
+            if verify_contents(db, 3) != expected:
+                raise ValueError("İlk vaka doğrulanamadı.")
+            db.execute("PRAGMA user_version=3")
+        with connection(staged) as db:
+            if check_schema(db) != 3 or verify_contents(db, 3) != expected:
+                raise ValueError("Yeni danışan dosyası doğrulanamadı.")
+        _check_new_target(path)
+        try:
+            _publish_new(staged, path)
+        except FileExistsError as exc:
+            raise RevisionConflict("Başka bir işlem ilk kaydı oluşturdu. Listeyi yenile.") from exc
+    finally:
+        with suppress(OSError):
+            staged.unlink()
+    return key, token
+
+
 def save_versioned(case, *, client_id=None):
     key = uuid4().hex if client_id is None else client_id
     validate_id(key)
     raw = case.model_dump_json().encode()
-    Case.model_validate_json(raw)
-    # A first DPAPI failure must not leave an empty, unversioned file behind.
-    initial = None if (catalog.ROOT / "clients.sqlite3").exists() else protect(PREFIX + raw)
-    with database(create=True, writable=True) as db:
+    validated = Case.model_validate_json(raw)
+    path = catalog.ROOT / "clients.sqlite3"
+    if not path.exists():
+        if path.is_symlink():
+            raise ValueError("Danışan dosyası bağlantısı geçersiz.")
+        return _first_record(path, key, raw, validated)
+    with database(writable=True) as db:
         if _version(db) == 1:
-            db.execute("INSERT INTO records VALUES(?, ?)", (key, initial or protect(PREFIX + raw)))
+            db.execute("INSERT INTO records VALUES(?, ?)", (key, protect(PREFIX + raw)))
             return key, None
         db.execute("INSERT INTO clients(id) VALUES(?)", (key,))
         return key, append_revision(db, key, 1, case)
@@ -81,7 +127,9 @@ def revise(key, expected, case):
         previous = history(db, key)
         if previous[-1][0] != expected:
             raise RevisionConflict("Vaka değişti. Taslağı koru ve kaydı yeniden aç.")
-        return append_revision(db, key, len(previous) + 1, case)
+        token = append_revision(db, key, len(previous) + 1, case)
+    case_drafts.retire(key, expected)
+    return token
 
 
 def readable(payload):
@@ -89,6 +137,48 @@ def readable(payload):
         return decode(payload)
     except (ValueError, TypeError, OSError):
         return None
+
+
+def _decode_batch(rows):
+    result = []
+    for key, token, number, payload in rows:
+        try:
+            case = decode(payload, revision_prefix(key, token, number))
+        except (ValueError, TypeError, OSError):
+            case = None
+        result.append((key, token, number, case))
+    return result
+
+
+def _decoded_rows(cursor):
+    # SQLite stays on the caller thread. Bound work in flight even for long histories.
+    rows = cursor.fetchmany(128)
+    if len(rows) < 32:
+        yield from _decode_batch(rows)
+        return
+    from concurrent.futures import ThreadPoolExecutor
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        while rows:
+            for chunk in pool.map(_decode_batch, batched(rows, 8)):
+                yield from chunk
+            rows = cursor.fetchmany(128)
+
+
+def _latest_entries(db):
+    cursor = db.execute("""
+        SELECT c.id, r.id, r.revision, r.payload
+        FROM clients AS c LEFT JOIN case_revisions AS r ON r.client_id = c.id
+        ORDER BY c.rowid DESC, r.revision
+    """)
+    for key, rows in groupby(_decoded_rows(cursor), itemgetter(0)):
+        # Keep the existing all-or-nothing history check, even across batch boundaries.
+        for expected, (_, token, number, case) in enumerate(rows, 1):
+            if case is None or number != expected:
+                yield key, None, None
+                break
+        else:
+            yield key, token, case
 
 
 def entries():
@@ -99,14 +189,7 @@ def entries():
         if _version(db) == 1:
             return [(key, None, readable(payload)) for key, payload in
                     db.execute("SELECT id, payload FROM records ORDER BY rowid DESC")]
-        rows = []
-        for key, in db.execute("SELECT id FROM clients ORDER BY rowid DESC"):
-            try:
-                token, case = history(db, key)[-1]
-            except (ValueError, TypeError, OSError):
-                token, case = None, None
-            rows.append((key, token, case))
-        return rows
+        return list(_latest_entries(db))
 
 
 def load_version(key, token):
@@ -136,6 +219,8 @@ def remove(key, *, expected=None):
             count = db.execute("DELETE FROM clients WHERE id=?", (key,)).rowcount
         if count != 1:
             raise ValueError("Kayıt bulunamadı.")
+    if expected:
+        case_drafts.retire(key, expected)
 
 
 def supports_workspace():

@@ -26,7 +26,11 @@ def enable(enabled=True):
 
 
 @pytest.mark.windows_profile
-def test_opt_in_and_first_daily_save(tmp_path):
+@pytest.mark.parametrize("version", [1, 3])
+def test_opt_in_and_first_daily_save(tmp_path, version):
+    if version == 1:
+        with clients.database(create=True, writable=True):
+            pass
     assert not respond({"action": "backup_status"})["enabled"]
     assert "error" in respond({"action": "backup_policy", "enabled": True})
     assert "id" in save()
@@ -42,7 +46,7 @@ def test_opt_in_and_first_daily_save(tmp_path):
     target = tmp_path / "restored.sqlite3"
     request = dict(action="backup_extract", id=copy["id"], target=str(target), confirmed=True)
     assert respond(request) == {"restored": True}
-    assert client_migrations.verify(target) == (1, 2, 2)
+    assert client_migrations.verify(target) == (version, 2, 2)
     assert len(clients.records()) == 3
     before = target.read_bytes()
     assert "error" in respond(request)

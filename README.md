@@ -1,5 +1,7 @@
 # NutriCore
 
+**Birinci geliştirme hedefi** · [Hastalık profillerine göre otomatik menü oluşturma ana planı](docs/automatic-menu.md). Bu özellik planlama aşamasında. Mevcut [gramaj optimizasyonu](docs/optimization.md) açık menü üzerinde çalışır.
+
 [Windows testleri](docs/windows-trial.md) · [Deneysel parolalı yedekleme](docs/portable-backup.md) · [Lisans ve dağıtım durumu](docs/distribution.md)
 
 **v0.9.0 sonrası bütünleştirme** · Yalnız kurgusal eğitim vakaları kullan. Bir prototip temel akışı gösterir. Profesyonel kullanım için güvenlik, veri kurtarma, kullanılabilirlik ve bilimsel doğrulama ayrıca belgelenmelidir. [Özelliklerin güncel kapsamı](ROADMAP.md) · [Danışan takibi](docs/followup.md) · [V3 plan ve ölçüm arşivi](docs/client-workspace.md) · [Çevrimdışı geçiş](docs/client-migration.md).

@@ -79,9 +79,9 @@ def totals(db,items,code):
 
 
 @contextmanager
-def read_catalog():
+def read_catalog(root=None):
     """Open an existing food catalog without initializing or upgrading it."""
-    path = ROOT / "foods.sqlite3"
+    path = (ROOT if root is None else Path(root)) / "foods.sqlite3"
     if not path.is_file():
         raise ValueError("Önce Menü 23 ile USDA verilerini aktar.")
     with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:

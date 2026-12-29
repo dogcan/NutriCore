@@ -1,5 +1,7 @@
 # Modül durumları
 
+[Otomatik menü araştırması](automatic-menu.md) · Kurgusal katalogda kural kesişimi, bileşen incelemesi ve tek günlük tam tarama prototipi. [Sodyum araştırması](menu-sodium.md) klinik kullanıma açılmadı.
+
 | Sürüm | Kapsam | Durum | Kalan iş örneği |
 |---|---|---|---|
 | v0.3.2 | Öğün analiz motoru | Bütünleşik (v3) | Pişirme senaryolarının bağımsız denetimi |
@@ -9,7 +11,7 @@
 | v0.3.6 | [Kalıcı danışan kayıtları](clients.md) | Bütünleşik (v3) | Erişim ve saklama politikaları |
 | v0.3.7 | [Ortak hesaplama servisleri](calculations.md) | Bütünleşik | Büyük dosyalarda performans |
 | v0.4.0 | [İlk grafik kullanıcı arayüzü](desktop.md) | İşlevsel | Uçtan uca oturum kurtarma |
-| v0.5.0 | [Görsel diyet ve menü editörü](editor.md) | Bütünleşik (v3) | Boş öğün taslakları |
+| v0.5.0 | [Görsel diyet ve menü editörü](editor.md) | Bütünleşik (v3) | Geri alma ve yineleme |
 | v0.6.0 | [Hastalıklara özgü klinik modüller](profiles.md) | İşlevsel | Bağımsız bilimsel doğrulama |
 | v0.7.0 | [Biyokimyasal değerlendirme](laboratory.md) | Bütünleşik (v3) | Bağımsız doğrulama |
 | v0.8.0 | [Gelişmiş sporcu beslenmesi](sports.md) | İşlevsel | Tarihli takip |

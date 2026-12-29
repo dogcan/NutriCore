@@ -29,6 +29,8 @@ def test_desktop_portable_roundtrip(tmp_path, monkeypatch, version):
     if version == 3:
         seed(profile, 2)
     else:
+        with clients.database(create=True, writable=True):
+            pass
         owner = clients.save(example())
         if version == 2:
             new = tmp_path / "history"

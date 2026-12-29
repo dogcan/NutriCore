@@ -8,7 +8,7 @@ Yerel main, origin/main izleme kaydı ve v0.3.1 etiketi inceleme başında aynı
 
 Windows kapanışında desktop/src/closeGuard.ts ana pencerenin Tauri onCloseRequested olayını dinler. Önce varsayılan kapanışı durdurur. api.ts üzerinden başlatılan kayıt ve geri yükleme istekleri sürerken çıkışı engeller. Kaydedilmemiş veri varsa kullanıcı onayından sonra destroy çağrılır. Tarayıcıda sayfadan ayrılma için beforeunload korunur. desktop/src-tauri/capabilities/close.json yalnız yerel ana pencereye olay dinleme, dinlemeyi kaldırma ve pencereyi sonlandırma izinleri verir.
 
-Session açık vakaları UUID ile tutar. Etiket konsolda seçim içindir. Menü 37 → 7 ilk kayıtta aynı UUID ile INSERT yapar. 37 → 1 ayrı kopya üretir. Varsayılan v1 dosyasında yalnız kopya oluşturulur. [İsteğe bağlı v2 geçişi](docs/client-migration.md) ile konsol ve masaüstü aynı clients.revise işlemini kullanır. BEGIN IMMEDIATE yazma kilidini aldıktan sonra son sürüm UUID’sini denetler. Eşleşirse yeni sürüm ekler. Çakışma durumunda işlem geri alınır. İsteğe bağlı v3 dosyası [plan ve ölçüm geçmişini](docs/client-workspace.md) ekler.
+Session açık vakaları UUID ile tutar. Etiket konsolda seçim içindir. Menü 37 → 7 ilk kayıtta aynı UUID ile INSERT yapar. 37 → 1 ayrı kopya üretir. Eski v1 dosyasında yalnız kopya oluşturulur. [İsteğe bağlı v2 geçişi](docs/client-migration.md) ile konsol ve masaüstü aynı clients.revise işlemini kullanır. BEGIN IMMEDIATE yazma kilidini aldıktan sonra son sürüm UUID’sini denetler. Eşleşirse yeni sürüm ekler. Çakışma durumunda işlem geri alınır. V3 dosyası [plan ve ölçüm geçmişini](docs/client-workspace.md) ekler.
 
 app/database/client_schema.py üç şemanın tam SQL tanımını ve korumalı içerik doğrulamasını içerir. app/database/protection.py Windows kullanıcı kapsamındaki DPAPI çağrısını paylaşır. app/database/client_migrations.py tam dosya işlemlerini, app/services/client_maintenance.py çevrimdışı komutları yürütür. V2’de danışan ve sürüm kimlikleri, ilişkiler ve sıra numaraları SQLite içinde görünür. Vaka verileri ve bu verilerin hangi sürüme ait olduğu DPAPI içeriğinde tutulur.
 
@@ -58,9 +58,49 @@ Masaüstü kayıtlı satırları kayıt kimliği ve öğün/satır konumuyla ist
 - Enerji katsayıları ondalık veya tam sayı sabitleridir. Besin miktarı contribution içinde metin üzerinden Decimal değerine çevrilir. Kaynak ve porsiyon sütunları SQLite REAL olarak kalır. Önceden depolanmış ikili sayıların kaybettiği hassasiyet geri kazanılamaz.
 - .gitignore yaygın yerel veritabanı ve yedek uzantılarını dışlar. Dışa aktarılan raporları ve klinik verileri proje dışında tut.
 
+## Danışan listesi
+
+V2 ve v3 için `clients.entries` danışan ve sürüm satırlarını tek bir LEFT JOIN ile okur. Sıralama danışan ekleme sırasının tersi ve her danışan içinde artan sürüm numarasıdır. Sürümü olmayan danışan da listede açılamayan kayıtlara sayılır. Python, SQLite imlecini ana iş parçacığında tutar ve en fazla 128 satır alır. İlk grup 32 satırdan küçükse doğrulama sıralı yapılır. Büyük listelerde en fazla dört iş parçacığı sekizer satırlık grupları açıp doğrular. Sonuçlar sorgu sırasıyla tüketilir. Sürüm zincirinde boşluk veya doğrulanamayan tek bir eski kayıt bile varsa o danışanın son sürümü gösterilmez.
+
+Windows işlev bağlantıları süreç içinde yeniden kullanılır. DPAPI tamponları her çağrıya özeldir. Açılmış vaka içerikleri istekler arasında önbelleğe alınmaz. [Listeleme ölçümleri](docs/client-workspace.md) Python ve arayüz maliyetlerini ayrı gösterir.
+
+## Masaüstü menü taslağında boş öğünler
+
+SQLite tabloları ve v3 sürümü değişmez. Yalnız boş öğün içeren taslakların korumalı Plan içeriğine isteğe bağlı `empty_meals` alanı eklenir. Her öğünün sıfırdan başlayan konumu, adı ve saati saklanır. `entries` yalnız dolu öğünleri içerir. Besin satırı referansları bu diziyi indeksler. Yeni alan boşsa serileştirilmez. Eski kayıtların yeniden yazılması gerekmez.
+
+Önceki paketlerin katı doğrulaması yeni alanı içeren çalışma arşivini reddedebilir. Geçişten önce tam yedek al ve kullanılan tüm istemcileri güncelle. Geri dönüş için eski yedeği ayrı bir dosyada doğrula. Sonraki değişiklikleri korumak için önce yeni uygulamayla ayrı güncel yedek al. Eski yedeğin üzerine yazma.
+
+## Yerel vaka, görüşme ve laboratuvar taslakları
+
+Masaüstünde kayıtlı v3 vakasının isteğe bağlı kurtarma kopyaları `case_drafts` dizininde tutulur. Vaka dosyasının adı danışan ve sürüm UUID çiftinden oluşur. Görüşme ve laboratuvar dosyaları sırasıyla `-visit` ve `-lab` eklerini kullanır. DPAPI ile korunan başlık UUID çiftini ve form türünü taşır. Her taslak yalnız izin verilen form alanlarını, zamanını ve her yazmada yenilenen kimliğini içerir. Klinik onaylar ve hesaplanan sonuçlar aktarılmaz. Tamamlanmamış alanlar hesaplama veya kayda geçmeden önce olağan doğrulamadan geçer.
+
+Okuma güncel sürümü kontrol eder. Yazma ve silme sırasında BEGIN IMMEDIATE ile diğer vaka yazmaları sıralanır. Beklenen taslak kimliği farklıysa işlem reddedilir. Geçici dosya aynı dizinde diske yazıldıktan sonra os.replace ile yayımlanır. Danışan silindiğinde veya sürüm değiştiğinde önceki dosya işlem tamamlandıktan sonra kaldırılır. Temizleme engellenirse eski kopya diskte kalabilir. Sürüm denetimi eski taslağın yeni sürümle açılmasını engeller. Dosyalar SQLite yedeklerine girmez.
+
 ## Şema geçişi
 
+### Hazırlanmış dosyayı etkinleştirme ve geri dönüş
+
+1. Çevrimdışı bakımda etkin `clients.sqlite3`, aday ve yeni tam yedek hedefi ayrı yollardır. Kaynak ve adayın kimliği, şeması, tüm içerikleri ve yardımcı dosyaları denetlenir. Önizleme yazmaz.
+2. V1 veya v2 → v3 için çalışma geçmişi boş olmalı. Danışan kimlikleri, vaka içerikleri ve varsa sürüm kimlikleri eşleşmeli. V3 → eski sürüm için aynı koşullar geçerlidir. Sonraki kayıtlar yalnız açık arşivleme seçimiyle tam v3 yedeğinde bırakılabilir. Eski danışanların geçmişi v3 geçmişinin başıyla eşleşmelidir.
+3. Uygulama öncesinde etkin dosyayı yeni hedefe SQLite backup ile kopyala. Doğrulanmış yedeği ve adayı salt okunur işlemlerde açık tut. Etkin dosyada yazma kilidini alıp yedekle tekrar karşılaştır. Şemayı ve korumalı satırları aynı SQLite işlemi içinde aktar. Tablo sırası yabancı anahtarları korur. İçerikleri doğrula, user_version değerini en son değiştir ve şemayı yeniden kontrol et. Hata olursa işlemi geri al.
+4. Başarılı işlemden sonra bakım komutu dosyayı yeniden açıp doğrular. Yeni yedek ve aday korunur. Başarısız son denetim ayrı bildirilir. Yerel form taslakları veritabanının dışında kalır. Kurulu paketteki deneme ayrıca yapılır.
+5. Kesintide kalan rollback journal için yalnız açık kurtarma komutu, geçerli işlem öncesi yedekle ve WAL/SHM yoksa çalışır. Etkin dosya ve günlük birlikte korunur. SQLite gerektiğinde kendi kurtarma işlemini yürütür. Kilit altında içerik yedekle eşleşiyorsa user_version aynı değerle yeniden yazılarak SQLite işlemi tamamlanır. Yardımcı dosyalar elle silinmez.
+
+### Yeni danışan dosyalarında v3 planı
+
+Konsol ve masaüstü ilk kayıtta aynı save_versioned işlemini kullanır. Etkin dosya yoksa v3 oluşturulur. Windows üzerinde os.rename hedef zaten varsa işlemi reddeder. Windows dışındaki yayınlama yolu os.link kullanır. Profil koruması olmadan kayıt oluşturulamaz.
+
+1. Yalnız etkin dosya bulunmadığında yeni dosya hazırla. Boş, okunamayan veya şeması uyumsuz mevcut dosyayı yeni kurulum sayma. Mevcut v1, v2 ve v3 dosyalarının yazma davranışını koru. Yardımcı SQLite dosyaları veya bozuk bağlantı varsa dur.
+2. İlk vaka için danışan ve sürüm kimliklerini hazırla. Model doğrulaması ve Windows profil koruması başarılı olmadan dosya oluşturma. Etkin dosyayla aynı dizinde yalnız bu işleme ait benzersiz bir geçici dosya aç.
+3. Tek yazma işleminde mevcut v3 şemasını kur, danışanı ve ilk vaka sürümünü ekle. Bütünlük, yabancı anahtarlar, ilk vakanın eşitliği ve boş çalışma geçmişini denetle. Sürümü en son 3 yap. Dosyayı kapatıp salt okunur doğrulamayı tekrarla.
+4. Doğrulanmış dosyayı mevcut hedefin üzerine yazmayan atomik bir işlemle etkinleştir. Eşzamanlı ilk kayıt hedefi oluşturmuşsa işlemi iptal et ve listeyi yenilet. Hata durumunda yalnız bu işlemde oluşturulduğu bilinen geçici dosyayı temizle. Etkinleştirme sonrasındaki yedek uyarısı kayıt hatası sayılmaz.
+5. İlk kaydı yeniden açıp aynı kimlik ve sürümle plan ve ölçüm kaydet. Geçici profillerde eksik izin, profil koruması hatası, kesinti, eşzamanlı oluşturma ve eski dosyaların değişmeden açılması için sınamalar ekle. V1 ve v2 testlerinde başlangıç şemasını açıkça kur. Kurulu paket ve hesap aktarımını ayrıca doğrula.
+
+Mevcut dosyaların yükseltilmesi ayrı bir çevrimdışı işlemdir. Aşağıdaki geçiş ve geri dönüş adımları uygulanır. Yeni kayıtlar eklenmiş bir v3 dosyasını eski sürümle değiştirmek veri kaybettirebilir.
+
 ### Danışan dosyası için v2 → v3 geçiş planı
+
+Masaüstünde **Yedekler → Kayıt bütünlüğü** üzerinden ayrı v3 kopyası hazırlanır. Önce etkin dosyanın sürümü ve sayıları denetlenir. Onaydan sonra kaynak yeniden doğrulanır. İki yeni hedef de veri klasörünün dışında olmalıdır. V1 için aşağıdaki iki geçiş sırayla çalışır. Ara v2 dosyası ve ara yedeği çıktı dizininde geçici bir klasörde tutulur. V2 doğrudan v3 adımına girer. Kaynak ve özgün sürüm yedeği yeniden karşılaştırılır. Yalnız doğrulanmış v3 çıktısı hedef adıyla yayımlanır. Kaynak ve açık oturum değişmez. İşlem yarıda kalırsa özgün yedek kalabilir. Yeniden denemede boş hedefler seçilir.
 
 1. Yazıcıları kapat. Depo dışında ayrı boş hedef ve korumalı yedek konumları seç. İki kopya ve günlük için yeterli alanı kontrol et. V1 kaynağını önce aşağıdaki v2 geçişinden geçir.
 2. V2 kaynağını salt okunur aç. Kimlik, tam şema, bütünlük, yabancı anahtar ve tüm DPAPI içeriklerini denetle. SQLite backup ile ayrı v2 yedeği al ve kaynakla karşılaştır. Var olan hedefleri kullanma.
@@ -69,7 +109,7 @@ Masaüstü kayıtlı satırları kayıt kimliği ve öğün/satır konumuyla ist
 
 ### Danışan dosyası için v1 → v2 geçiş planı
 
-Kapsam yalnız clients.sqlite3 dosyasıdır. Uygulama kimliği 0x4E434C49 kalır. Yeni dosyalar varsayılan olarak v1 açılır. Geçiş uygulama açılışında çalışmaz.
+Kapsam yalnız clients.sqlite3 dosyasıdır. Uygulama kimliği 0x4E434C49 kalır. Bu geçiş yalnız mevcut v1 dosyalarına uygulanır. Geçiş uygulama açılışında çalışmaz.
 
 1. Konsolu, masaüstünü ve yazan diğer süreçleri kapat. Aynı Windows profilinde, depo dışında erişimi sınırlandırılmış yedek ve çalışma dizinleri hazırla. İki kopya ve işlem günlüğü için boş alanı kontrol et. Mevcut dosyaların üzerine yazma.
 2. Kaynağı salt okunur aç. Kimlik, sürüm, tam şema, SQLite bütünlüğü, UUID ve her DPAPI içeriğinin Case doğrulamasını denetle. Hata varsa dur. SQLite backup ile ayrı v1 yedeği oluştur, yeniden aç ve kaynakla karşılaştır.

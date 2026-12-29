@@ -15,6 +15,8 @@ from app.services.desktop import respond
 @pytest.fixture
 def paths(tmp_path, monkeypatch):
     monkeypatch.setattr(catalog, "ROOT", tmp_path)
+    with clients.database(create=True, writable=True):
+        pass
     folder = tmp_path / "yeni #1"
     folder.mkdir()
     return tmp_path / "clients.sqlite3", tmp_path / "original.backup", folder / "clients.sqlite3"
@@ -31,6 +33,71 @@ def migrated(paths, monkeypatch):
 def menu(session, *values):
     answers = iter(values)
     client_menu(lambda *_: next(answers), session)
+
+
+@pytest.mark.windows_profile
+@pytest.mark.parametrize("version", [1, 2])
+def test_desktop_prepare_v3_keeps_source_and_backup(tmp_path, monkeypatch, version):
+    folder = tmp_path / "profile"
+    monkeypatch.setattr(catalog, "ROOT", folder)
+    with clients.database(create=True, writable=True):
+        pass
+    source = folder / "clients.sqlite3"
+    owner = clients.save(example())
+    clients.save(example())
+    if version == 2:
+        folder = tmp_path / "v2"
+        folder.mkdir()
+        source = migration.migrate_v1_to_v2(source, tmp_path / "legacy", folder / source.name)
+        monkeypatch.setattr(catalog, "ROOT", folder)
+        token = clients.entries()[1][1]
+        clients.revise(owner, token, example().correct(weight_kg=81))
+    original = source.read_bytes()
+    backup, target = tmp_path / "copy.sqlite3", tmp_path / "v3.sqlite3"
+    check = respond({"action": "backup_verify_active"})
+    request = dict(check, action="backup_prepare_v3", backup=str(backup), target=str(target))
+    assert "error" in respond(request)
+    request["confirmed"] = True
+    for change in (dict(target=str(backup)), dict(backup=str(folder / "bad.sqlite3")),
+                   dict(stamp="stale"), dict(clients=9), dict(schema=3)):
+        assert "error" in respond(request | change)
+        assert not backup.exists() and not target.exists()
+    assert respond(request) == {"schema": 3, "clients": 2, "revisions": version + 1}
+    assert source.read_bytes() == original
+    assert migration._read(backup) == migration._read(source)
+    _, (cases, workspace) = migration._read(target)
+    assert not any(workspace.values())
+    assert set(cases) == set(migration._read(source)[1])
+    if version == 2:
+        assert cases == migration._read(source)[1]
+    else:
+        assert cases[owner][0][1] == example()
+    before = target.read_bytes()
+    assert "error" in respond(request)
+    assert target.read_bytes() == before
+
+
+@pytest.mark.windows_profile
+def test_upgrade_rejects_changed_source_and_interrupted_second_stage(paths, monkeypatch):
+    source, backup, output = paths
+    clients.save(example())
+    stale = migration.inspect_active(source)
+    with clients.database(writable=True) as db:
+        db.execute("UPDATE records SET id=?", (uuid4().hex,))
+    with pytest.raises(ValueError):
+        migration.prepare_workspace(source, backup, output, (1, 1, 1), stale["stamp"])
+    assert not backup.exists()
+    original = source.read_bytes()
+
+    def fail(*args):
+        raise OSError("interrupted")
+
+    monkeypatch.setattr(migration, "migrate_v2_to_v3", fail)
+    with pytest.raises(OSError):
+        migration.prepare_workspace(source, backup, output, (1, 1, 1), migration.file_stamp(source))
+    assert source.read_bytes() == original
+    assert migration.verify(backup) == (1, 1, 1)
+    assert not list(output.parent.iterdir())
 
 
 @pytest.mark.windows_profile
@@ -209,14 +276,15 @@ def test_foreign_key_and_swapped_payload(migrated, paths, tmp_path):
         migration.backup_database(paths[2], tmp_path / "bad.backup")
 
 
-def test_first_protection_failure_creates_no_file(paths, monkeypatch):
+def test_first_protection_failure_creates_no_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(catalog, "ROOT", tmp_path)
     def unavailable(_):
         raise ValueError("DPAPI")
 
     monkeypatch.setattr(clients, "protect", unavailable)
     with pytest.raises(ValueError, match="DPAPI"):
         clients.save(example())
-    assert not paths[0].exists()
+    assert not list(tmp_path.iterdir())
 
 
 @pytest.mark.windows_profile

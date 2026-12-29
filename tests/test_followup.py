@@ -14,6 +14,8 @@ from app.services.desktop import respond
 @pytest.fixture
 def record(tmp_path, monkeypatch):
     monkeypatch.setattr(catalog, "ROOT", tmp_path)
+    with clients.database(create=True, writable=True):
+        pass
     old = example().revise(day=date(2025, 1, 1), previous=[
         dict(previous=dict(day=date(2024, 12, 1), kg=96), intent="planned")])
     key = clients.save(old)
@@ -106,6 +108,8 @@ def test_confirmation_owner_and_concurrent_update(record):
 @pytest.mark.windows_profile
 def test_first_visit_date_and_v1_compatibility(tmp_path, monkeypatch):
     monkeypatch.setattr(catalog, "ROOT", tmp_path)
+    with clients.database(create=True, writable=True):
+        pass
     form = dict(name="Örnek", patient=example().patient.model_dump(), day="2025-01-15")
     first = respond(dict(action="save", confirmed=True, form=form))
     assert first["day"] == form["day"] and first["revision"] is None
@@ -142,6 +146,8 @@ def test_console_cancel_unsaved_case_and_reset_only_after_save(record, monkeypat
 @pytest.mark.windows_profile
 def test_report_v1_message(tmp_path, monkeypatch):
     monkeypatch.setattr(catalog, "ROOT", tmp_path)
+    with clients.database(create=True, writable=True):
+        pass
     key = clients.save(example())
     assert respond(dict(action="progress_report", client=key, case=None)) == {
         "error": "Gelişim raporu için v2 veya v3 gerekli."}

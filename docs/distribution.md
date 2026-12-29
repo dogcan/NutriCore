@@ -4,6 +4,10 @@
 
 ## Lisans
 
+30 Aralık 2026 · S10–S13 menü denemeleri depodaki `data/sr2018.zip` arşivini kullanır. [USDA FoodData Central, SR Legacy Nisan 2018](https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_sr_legacy_food_csv_2018-04.zip) verileri [USDA tarafından CC0 1.0 altında yayımlanır](https://fdc.nal.usda.gov/). Aktarımda dosya özeti kontrol edilir. Tarifler kurgusal ders örnekleridir. Türkçe açıklamalar yerel etiketlerdir. Bu veri lisansı proje kodunun lisansını belirlemez.
+
+Bu denemelerde TürKomp verisi kullanılmadı. [TürKomp kullanım koşulları](https://turkomp.tarimorman.gov.tr/useofdata) ticari kullanım için ayrı sözleşme öngörüyor. [Ücret açıklaması](https://turkomp.tarimorman.gov.tr/about) ticari yazılımda yıllık ücreti belirtiyor. İleride bu kaynak değerlendirilirse verileri içe aktarmadan önce kullanım kapsamını ve izinleri ayrıca doğrula.
+
 Proje sahibi kaynak kodun yeniden kullanım ve dağıtım koşullarını henüz seçmedi. Karar öncesinde hedef kitleyi, kaynak kodunun hangi koşullarda paylaşılacağını ve ticari dağıtım planını netleştir. Kararı ve kapsanan dosyaları kaydet, onaylanan metni depoya ekle. Proje için otomatik lisans seçilmez.
 
 ## Paket içeriği

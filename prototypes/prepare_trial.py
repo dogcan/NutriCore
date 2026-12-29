@@ -33,6 +33,9 @@ def prepare(destination):
                             ignore=shutil.ignore_patterns("site-packages", "__pycache__", "*.pyc",
                                                          "test", "tests", "ensurepip", "idlelib"))
         (runtime / "python313._pth").write_text("DLLs\nLib\npackages\n.\n", encoding="ascii")
+        subprocess.run([str(runtime / "python.exe"), "-I", "-B",
+                        str(ROOT / "prototypes" / "trial_cache.py")],
+                       cwd=runtime, check=True, timeout=60)
         subprocess.run([str(runtime / "python.exe"), "-I", "-B", "-c",
                         "from app.services.desktop import main, respond; from app.services import portable_v3"],
                        cwd=runtime, check=True, timeout=60)

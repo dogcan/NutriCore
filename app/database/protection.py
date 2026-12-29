@@ -1,9 +1,24 @@
 """Current-user Windows DPAPI without a machine-wide fallback."""
 import ctypes as ct
+from functools import cache
 
 
 class Blob(ct.Structure):
     _fields_ = [("size", ct.c_uint32), ("data", ct.c_void_p)]
+
+
+@cache
+def _bindings(loader):
+    """Reuse only native functions. All input and output buffers remain per call."""
+    api = loader("crypt32", use_last_error=True)
+    for call in (api.CryptProtectData, api.CryptUnprotectData):
+        call.argtypes = [ct.POINTER(Blob), ct.c_void_p, ct.POINTER(Blob), ct.c_void_p,
+                         ct.c_void_p, ct.c_uint32, ct.POINTER(Blob)]
+        call.restype = ct.c_int
+    free = loader("kernel32").LocalFree
+    free.argtypes = [ct.c_void_p]
+    free.restype = ct.c_void_p
+    return api, free
 
 
 def protect(data, *, decrypt=False):
@@ -12,14 +27,8 @@ def protect(data, *, decrypt=False):
         raise ValueError("Geçersiz korumalı veri.")
     if not hasattr(ct, "WinDLL"):
         raise ValueError("Kayıtlar Windows kullanıcı profili gerektirir.")
-    api = ct.WinDLL("crypt32", use_last_error=True)
+    api, free = _bindings(ct.WinDLL)
     call = api.CryptUnprotectData if decrypt else api.CryptProtectData
-    call.argtypes = [ct.POINTER(Blob), ct.c_void_p, ct.POINTER(Blob), ct.c_void_p,
-                     ct.c_void_p, ct.c_uint32, ct.POINTER(Blob)]
-    call.restype = ct.c_int
-    free = ct.WinDLL("kernel32").LocalFree
-    free.argtypes = [ct.c_void_p]
-    free.restype = ct.c_void_p
     raw = ct.create_string_buffer(data)
     source = Blob(len(data), ct.addressof(raw))
     result = Blob()

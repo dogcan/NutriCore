@@ -34,6 +34,26 @@ def test_exclusions(invalid):
         evaluate(analyze_day(plan()), given(**invalid))
 
 
+@pytest.mark.parametrize("na,salt,expected,status", [
+    ("1500", "1,25", "2000", "Sınırda veya üzerinde"),
+    ("1999.99", "0", "1999.99", "Sınırın altında"),
+    ("1600", "0", "1600", "Sınırın altında"),
+])
+def test_teaching_menu_external_salt(na, salt, expected, status):
+    rows, _ = evaluate(analyze_day(plan(na=na)), given(salt=salt))
+    assert rows[1][1:] == (D(expected), "< 2000", status)
+
+
+def test_teaching_menu_partial_sodium_and_unknown_salt():
+    day = analyze_day(plan(na="600") + plan(na=None))
+    rows, _ = evaluate(day, given(salt="0"))
+    assert rows[1][1] is None and rows[1][3] == "Eksik veri"
+    with pytest.raises(ValueError):
+        evaluate(analyze_day(plan(na="1200")), given(salt=""))
+    with pytest.raises(ValueError, match="mg"):
+        evaluate(analyze_day(plan(na="1.5", unit="g")), given(salt="0"))
+
+
 def test_sodium_boundary_and_extra_salt():
     day = analyze_day(plan())
     rows,_ = evaluate(day, given(limit="2100"))

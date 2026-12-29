@@ -1,11 +1,22 @@
 """Offline copies only. No command replaces the active database."""
 from contextlib import closing
+from hashlib import file_digest
+import os
 from pathlib import Path
 import sqlite3
+from tempfile import TemporaryDirectory
 
 from app.database.client_schema import (
     append_revision, check_schema, connection, create_tables, verify_contents,
 )
+
+
+def publish_new(staged, path):
+    # Windows rename refuses an existing destination. POSIX rename would replace it.
+    if os.name == "nt":
+        os.rename(staged, path)
+    else:
+        os.link(staged, path)
 
 
 def _paths(source, *targets):
@@ -40,6 +51,57 @@ def verify(path):
     if version == 3:
         entries = entries[0]
     return version, len(entries), sum(map(len, entries.values()))
+
+
+def file_stamp(path):
+    with Path(path).open("rb") as stream:
+        return file_digest(stream, "sha256").hexdigest()
+
+
+def inspect_active(path):
+    source, = _paths(path)
+    with connection(source) as db:
+        version = check_schema(db)
+        contents = verify_contents(db, version)
+        entries = contents[0] if version == 3 else contents
+        result = {"schema": version, "clients": len(entries), "revisions": sum(map(len, entries.values()))}
+        if version in (1, 2):
+            result["stamp"] = file_stamp(source)
+        return result
+
+
+def prepare_workspace(source, backup, output, expected, stamp):
+    """Stage a verified v3 copy without switching the active profile."""
+    source, backup, output = _paths(source, backup, output)
+    if file_stamp(source) != stamp:
+        raise ValueError("Denetimden sonra dosya değişti.")
+    version, original = _read(source)
+    if version not in (1, 2) or expected != (version, len(original), sum(map(len, original.values()))):
+        raise ValueError("Kaynak değişti veya geçiş gerekmiyor.")
+    with TemporaryDirectory(dir=output.parent, prefix=".upgrade-") as folder:
+        staged = Path(folder) / "v3.sqlite3"
+        if version == 1:
+            intermediate = migrate_v1_to_v2(source, backup, Path(folder) / "v2.sqlite3")
+            migrate_v2_to_v3(intermediate, Path(folder) / "v2.backup", staged)
+        else:
+            migrate_v2_to_v3(source, backup, staged)
+        staged_version, contents = _read(staged)
+        if staged_version != 3:
+            raise ValueError("V3 çıktısı doğrulanamadı.")
+        cases, workspace = contents
+        if cases.keys() != original.keys() or any(workspace.values()):
+            raise ValueError("Danışanlar veya çalışma kayıtları değişti.")
+        for key, rows in original.items():
+            if version == 2 and cases[key] != rows:
+                raise ValueError("Vaka sürümleri değişti.")
+            if version == 1 and [case for _, case in cases[key]] != [rows[0][1]]:
+                raise ValueError("Vaka içeriği değişti.")
+        _paths(source, output)
+        _paths(backup)
+        if file_stamp(source) != stamp or _read(backup) != (version, original):
+            raise ValueError("Kaynak veya yedek değişti.")
+        publish_new(staged, output)
+    return 3, len(cases), sum(map(len, cases.values()))
 
 
 def _copy(source, target, *, expected_version=None):

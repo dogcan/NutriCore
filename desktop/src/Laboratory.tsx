@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { request, message, useOwner } from './api'
+import { Recovery } from './CaseDraft'
 
 type Row = Record<string,string>
 const fields = {test:'Test adı', unit:'Birim', lab:'Laboratuvar / yöntem kodu', sample:'Örnek ve hazırlık koşulu',
@@ -8,6 +9,9 @@ const fields = {test:'Test adı', unit:'Birim', lab:'Laboratuvar / yöntem kodu'
 export function Laboratory({onDirty}:{onDirty:(dirty:boolean)=>void}) {
   const [edited,setEdited] = useState(false)
   const owner = useOwner()
+  const formRef = useRef<HTMLFormElement>(null)
+  const [values,setValues] = useState<Row>({})
+  const [completed,setCompleted] = useState<{values:Row}>()
   const [prior,setPrior] = useState('')
   const [history,setHistory] = useState<Row[]>([])
   const [persist,setPersist] = useState(false)
@@ -31,6 +35,30 @@ export function Laboratory({onDirty}:{onDirty:(dirty:boolean)=>void}) {
     setError('')
     setBusy(false)
   }
+  function capture(form:HTMLFormElement) {
+    const data:Row = {}
+    for (const [key,value] of new FormData(form)) {
+      if (key!=='matched' && key!=='same') data[key]=String(value)
+    }
+    setValues(data)
+    setEdited(true)
+    cancel()
+  }
+  function recover(data:Row) {
+    const form = formRef.current
+    if (!form) return
+    cancel()
+    form.reset()
+    setPersist(false)
+    setPrior('')
+    for (const [key,value] of Object.entries(data)) {
+      const control = form.elements.namedItem(key)
+      if (control instanceof HTMLSelectElement || (control instanceof HTMLInputElement && control.type!=='checkbox'))
+        control.value = value
+    }
+    setValues(data)
+    setEdited(true)
+  }
   async function submit(e:FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (busy || (persist && (!owner || owner.blocked))) return
@@ -47,6 +75,7 @@ export function Laboratory({onDirty}:{onDirty:(dirty:boolean)=>void}) {
         : await request<Row>('laboratory',{scenario})
       if (revision.current === id) {
         if (persist) {
+          setCompleted({values})
           setRefresh(x=>x+1)
           setPrior('')
         } else setRows(old=>[row,...old])
@@ -60,6 +89,9 @@ export function Laboratory({onDirty}:{onDirty:(dirty:boolean)=>void}) {
   return <div className="labs">
     <h1>Biyokimyasal değerlendirme</h1>
     <p className="muted mt-2 mb-5">Kurgusal rapor · Açık kayıt onayı olmadan sonuçlar yalnız bu oturumda kalır.</p>
+    {owner && <Recovery key={owner.client+':'+owner.case} kind="lab" id={owner.client} revision={owner.case}
+      fields={{values}} dirty={edited} blocked={busy || owner.blocked} completed={completed}
+      restore={data=>recover(data.values)}/>}
     {owner && <section className="mb-5">
       <h3>{owner.name} · Ölçüm geçmişi ({history.length})</h3>
       {history.map(r=><div className="my-3" key={r.id}>
@@ -74,7 +106,8 @@ export function Laboratory({onDirty}:{onDirty:(dirty:boolean)=>void}) {
       </label>
       {owner.blocked && <p>Önce vaka değişikliklerini kaydet.</p>}
     </section>}
-    <section><form onSubmit={submit} onReset={()=>setEdited(false)} onChange={()=>{setEdited(true);cancel()}} autoComplete="off"><fieldset disabled={busy} className="min-w-0">
+    <section><form ref={formRef} onSubmit={submit} onReset={()=>{setEdited(false);setValues({})}}
+      onChange={event=>capture(event.currentTarget)} autoComplete="off"><fieldset disabled={busy} className="min-w-0">
       <div className="grid grid-cols-2 xl:grid-cols-3 gap-4">
         {Object.entries(fields).map(([id,label])=><label key={id}>{label}
           <input name={id} type={id==='date'?'date':'text'} maxLength={80} required/>

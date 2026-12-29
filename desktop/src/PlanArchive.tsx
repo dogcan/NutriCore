@@ -43,7 +43,7 @@ function Changes({owner, selected}:{owner:Owner, selected:Info}) {
 
 type Opened = Info & {meals:Meal[]}
 type Props = {
-  owner:Owner, meals:Meal[], load:(rows:Meal[], refreshed:boolean, source:string)=>void, onEdit:()=>void, busy:boolean, lock:(busy:boolean)=>void
+  owner:Owner, meals:Meal[], load:(rows:Meal[], dirty:boolean, source?:string)=>void, onEdit:()=>void, busy:boolean, lock:(busy:boolean)=>void
 }
 const titles = {plan:'Plan',meal:'Öğün',draft:'Taslak'}
 const today = () => new Date().toLocaleDateString('sv-SE')
@@ -101,17 +101,18 @@ export function PlanArchive({owner, meals, load, onEdit, busy, lock}:Props) {
     return ()=>{active=false}
   },[owner.client,owner.case,refresh])
 
-  function payload() {
-    return {...owner,date,title,note,source:base?.id,meals:filled,confirmed:true}
+  function payload(draft:boolean) {
+    return {...owner,date,title,note,source:base?.id,meals:draft ? meals : filled,confirmed:true}
   }
 
   useEffect(()=>{
-    if (!auto || disabled || !filled.length || lastSave.current===signature) return
+    if (!auto || disabled || !meals.length || lastSave.current===signature) return
+    setStatus('Son düzenlemeler henüz korunmadı.')
     const timer = setTimeout(async ()=>{
       setWriting(true)
-      lastSave.current=signature
       try {
-        const result = await request<Opened>('plan_save',{...payload(),kind:'draft',clearDraft:lastAuto.current})
+        const result = await request<Opened>('plan_save',{...payload(true),kind:'draft',clearDraft:lastAuto.current})
+        lastSave.current=signature
         lastAuto.current=result.id
         setStatus('Korumalı taslak kaydedildi.')
         setRefresh(n=>n+1)
@@ -123,17 +124,18 @@ export function PlanArchive({owner, meals, load, onEdit, busy, lock}:Props) {
     return ()=>clearTimeout(timer)
   },[auto,disabled,signature])
 
-  async function run(mode:'refresh'|'open'|'restore'|'plan'|'draft'|'revise') {
+  async function run(mode:'refresh'|'open'|'template'|'restore'|'plan'|'draft'|'revise') {
     if (disabled) return
     const questions = {
+      template:'Açık menü ve bağlı formlar değişecek. Seçilen öğünler kayıtlı besin değerleriyle bugüne kopyalansın mı? Eski hedefler ve not aktarılmaz. Otomatik taslak kapanır.',
       refresh:'Seçilen planı güncel katalogla yeniden hesaplayıp taslağa al? Kaydedilmiş plan korunur.',
       open:'Düzenleyicideki plan ve bağlı formlar seçilen kayıtla değişsin mi?',
       restore:'Seçili eski sürüm yeni sürüm olarak kaydedilip açık planın yerine açılsın mı?',
       plan:'Dolu öğünler ayrı bir plan olarak kaydedilsin mi?',
-      draft:'Dolu öğünler kurtarma taslağı olarak saklansın mı?',
+      draft:'Boş öğünler dahil tüm öğünler kurtarma taslağı olarak saklansın mı?',
       revise:'Bu plana yeni sürüm eklensin mi?'
     }
-    const notice = ['plan','draft','revise'].includes(mode)
+    const notice = mode==='draft' ? ' Bağlı örnek formlar sıfırlanır.' : ['plan','revise'].includes(mode)
       ? ' Kayıttan sonra yalnız dolu öğünler açılır. Bağlı örnek formlar sıfırlanır.' : ''
     if (!window.confirm(questions[mode] + notice)) return
     lock(true)
@@ -141,17 +143,27 @@ export function PlanArchive({owner, meals, load, onEdit, busy, lock}:Props) {
     setStatus('')
     try {
       let result:Opened
-      if (mode==='open' || mode==='restore' || mode==='refresh') {
+      if (mode==='open' || mode==='restore' || mode==='refresh' || mode==='template') {
         result=await request<Opened>(mode==='restore'?'plan_restore':'plan_open',
           {...owner,id:selection,refresh:mode==='refresh',base:latest?.id,confirmed:true})
       } else {
-        result=await request<Opened>('plan_save',{...payload(),kind:mode==='draft'?'draft':'plan',
+        result=await request<Opened>('plan_save',{...payload(mode==='draft'),kind:mode==='draft'?'draft':'plan',
           base:mode==='revise'?base?.id:undefined,
           clearDraft:opened?.kind==='draft'?opened.id:lastAuto.current})
       }
       setAuto(false)
       lastAuto.current=undefined
       setShowChanges(false)
+      if (mode==='template') {
+        setOpened(undefined)
+        setSelection('')
+        setTitle('Günlük plan')
+        setDate(today())
+        setNote('')
+        load(result.meals,true)
+        setStatus('Şablon uygulandı. Kayıtlı besin değerleri kullanıldı. Yeni plan henüz kaydedilmedi.')
+        return
+      }
       setOpened(result)
       setQuery('')
       setFilter('all')
@@ -170,7 +182,10 @@ export function PlanArchive({owner, meals, load, onEdit, busy, lock}:Props) {
     <h3>{owner.name} · Plan arşivi</h3>
     <p className="muted text-sm mt-2">{opened ? titles[opened.kind]+' · '+opened.series.slice(0,8)+' · v'+opened.version : 'Yeni plan'}
       {opened && opened.case!==owner.case && ' · Önceki vaka sürümünden'}
-      {' · Yalnız dolu öğünler kaydedilir.'}</p>
+      {' · Planlarda yalnız dolu öğünler, taslaklarda tüm öğünler saklanır.'}</p>
+    {filled.length<meals.length && <p className="muted text-sm mt-2">
+      Boş öğün içeren taslaklar için güncel NutriCore gerekir. Eski paketler arşivi açamayabilir.
+    </p>}
     {owner.blocked && <p role="alert">Önce vaka değişikliklerini kaydet.</p>}
     <fieldset disabled={disabled} className="min-w-0">
       <div className="grid gap-3 my-4 sm:grid-cols-3" onChangeCapture={onEdit}>
@@ -182,7 +197,7 @@ export function PlanArchive({owner, meals, load, onEdit, busy, lock}:Props) {
         <button className="primary" disabled={!filled.length} onClick={()=>run('plan')}>Ayrı plan kaydet</button>
         <button disabled={!filled.length || base?.kind!=='plan' || base.date!==date}
           onClick={()=>run('revise')}>Yeni sürüm kaydet</button>
-        <button disabled={!filled.length} onClick={()=>run('draft')}>Taslağı sakla</button>
+        <button disabled={!meals.length} onClick={()=>run('draft')}>Taslağı sakla</button>
         <label className="flex items-center gap-2"><input type="checkbox" checked={auto}
           onChange={e=>{lastSave.current=undefined;setAuto(e.target.checked)}}/>Otomatik taslak</label>
       </div>
@@ -211,6 +226,7 @@ export function PlanArchive({owner, meals, load, onEdit, busy, lock}:Props) {
       </label>
       <div className="flex flex-wrap gap-2 mt-3">
         <button disabled={!selected} onClick={()=>run('open')}>Seçileni aç</button>
+        <button disabled={!selected} onClick={()=>run('template')}>Şablon olarak kullan</button>
         <button disabled={selected?.kind!=='plan'} onClick={()=>run('refresh')}>Güncel katalogla aç</button>
         <button disabled={selected?.kind!=='plan' || latest===selected} onClick={()=>run('restore')}>Eski sürümü geri yükle</button>
         {selected?.kind==='plan' && selected.version>1 &&

@@ -26,15 +26,38 @@ def handle(payload):
             return {"error": "Yazma alanı veya SQLite boyut sınırı doldu."}
         return {"error": "Dosya işlemi tamamlanamadı. Hedefi ve boş alanı kontrol et."}
     except (TypeError, ValueError, KeyError, ArithmeticError):
+        if payload.get("action") == "backup_prepare_v3":
+            return {"error": "Geçiş doğrulanamadı. Kaynağı tekrar denetle ve iki ayrı yeni hedef seç."}
         return {"error": "Dosya veya parola doğrulanamadı. Kaynağı ve seçtiğin hedefi kontrol et."}
 
 
 def perform(payload):
     action = payload["action"]
+    if action == "backup_verify_active":
+        from app.database.client_migrations import inspect_active
+
+        try:
+            return inspect_active(catalog.ROOT / "clients.sqlite3")
+        except FileNotFoundError:
+            return {"error": "Etkin danışan dosyası bulunamadı. İlk kaydın ardından tekrar dene."}
+        except (OSError, sqlite3.Error, TypeError, ValueError, KeyError, ArithmeticError):
+            return {"error": "Danışan dosyası doğrulanamadı. Diğer açık işlemleri kapatıp aynı Windows "
+                    "profilinde tekrar dene. Sorun sürerse yedeği ayrı bir dosyaya geri yükle."}
     if action == "backup_status":
         return local_backups.status()
     if action != "backup_check" and payload.get("confirmed") is not True:
         return {"error": "İşlem için açık onay gerekiyor."}
+    if action == "backup_prepare_v3":
+        from app.database.client_migrations import prepare_workspace
+
+        expected = (payload["schema"], payload["clients"], payload["revisions"])
+        if any(type(value) is not int for value in expected):
+            raise ValueError
+        backup = file_path(payload["backup"], ".sqlite3", output=True)
+        target = file_path(payload["target"], ".sqlite3", output=True)
+        version, clients, revisions = prepare_workspace(
+            catalog.ROOT / "clients.sqlite3", backup, target, expected, payload["stamp"])
+        return {"schema": version, "clients": clients, "revisions": revisions}
     if action == "backup_policy":
         if type(payload.get("enabled")) is not bool:
             raise ValueError

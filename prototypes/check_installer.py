@@ -78,6 +78,8 @@ def test_installer_lifecycle(tmp_path):
     install(candidate, version)
     assert records("read") == expected
     assert db.read_bytes() == original
+    from prototypes.check_bundle import check_workspace_switch
+    check_workspace_switch(runtime, tmp_path / "installed-switch")
     subprocess.run([profile / "uninstall.exe", "/S"], check=True, timeout=120)
     for _ in range(120):
         if installed_version() is None and not (profile / "nutricore.exe").exists():

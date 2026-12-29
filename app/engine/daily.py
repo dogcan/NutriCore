@@ -39,7 +39,11 @@ class Day:
 
 
 def analyze_day(entries):
-    meals = tuple(analyze(entry.lines) for entry in entries)
+    return combine_meals(tuple(analyze(entry.lines) for entry in entries))
+
+
+def combine_meals(meals: tuple[Meal, ...]):
+    """Use the same aggregation for fresh and already analyzed meal options."""
     if not meals:
         raise ValueError("Günlük plan boş. Önce öğün ekle.")
     nutrients = combine(meal.nutrients for meal in meals)

@@ -1,5 +1,33 @@
 import { test, expect } from '@playwright/test'
 
+test('large record lists page the display and search all records',async ({page})=>{
+  await page.addInitScript(()=>{
+    const patient={age:45,gender:'male',height_cm:175,weight_kg:95}
+    const rows=Array.from({length:5000},(_,i)=>({name:'Trial '+i,id:i.toString(16).padStart(8,'0'),
+      day:'2026-01-01',patient}))
+    Object.assign(window,{__TAURI_INTERNALS__:{invoke:async (_:string,{payload}:any)=>
+      payload.action==='list'?{records:rows,unreadable:1}:{error:'Test'}}})
+  })
+  await page.goto('/')
+  await page.locator('aside').getByText('Kayıtlar').click()
+  const records=page.locator('.record')
+  const search=page.getByLabel('Kayıtlarda ara')
+  await expect(records).toHaveCount(50)
+  await expect(page.getByText('Önceki sayfa')).toBeDisabled()
+  await page.getByText('Sonraki sayfa').click()
+  await expect(records.first()).toContainText('Trial 50')
+  await search.fill('Trial 4999')
+  await expect(records).toHaveCount(1)
+  await expect(records.first()).toContainText('Trial 4999')
+  await expect(page.getByText('Sonraki sayfa')).toHaveCount(0)
+  await page.getByText('Aramayı temizle').click()
+  await expect(records.first()).toContainText('Trial 0')
+  await expect(page.getByRole('alert')).toContainText('1 kayıt açılamadı')
+  await search.fill('Trial 4999')
+  await records.click()
+  await expect(page.getByLabel('Vaka etiketi')).toHaveValue('Trial 4999')
+})
+
 test('record search distinguishes Turkish labels, dates and short IDs without changing drafts', async ({page}) => {
   await page.addInitScript(() => {
     const patient = {age:'45',gender:'male',height_cm:'175',weight_kg:'95'}
@@ -13,6 +41,8 @@ test('record search distinguishes Turkish labels, dates and short IDs without ch
   const records = page.locator('aside').getByText('Kayıtlar')
   await records.click()
   const search = page.getByLabel('Kayıtlarda ara')
+  const resume = page.getByRole('button', {name:'Vaka taslağına dön'})
+  await expect(resume).toHaveCount(0)
   await search.fill('izmir  ışık  2026-02')
   await expect(page.locator('.record')).toHaveCount(1)
   await expect(page.locator('.record')).toContainText('bbbbbbbb')
@@ -29,8 +59,16 @@ test('record search distinguishes Turkish labels, dates and short IDs without ch
   await expect(page.locator('.record').filter({hasText:'Açık danışan'})).toContainText('aaaaaaaa')
   page.once('dialog', dialog => dialog.dismiss())
   await page.locator('.record').last().click()
-  await page.locator('aside').getByText('Değerlendirme').click()
+  await search.fill('bbbbbbbb')
+  await expect(page.getByText('Taslak · aaaaaaaa')).toBeVisible()
+  await resume.click()
   await expect(label).toHaveValue('Taslak')
+  await records.click()
+  page.once('dialog', dialog => dialog.accept())
+  await page.locator('.record').last().click()
+  await expect(label).toHaveValue('İzmir Işık')
+  await records.click()
+  await expect(resume).toHaveCount(0)
 })
 
 test('retry ignores an older pending record list', async ({page}) => {
@@ -70,9 +108,24 @@ test('switch cancels or resets both drafts', async ({page}) => {
   await nav('Menü editörü')
   const meal = page.getByLabel('Öğün adı').first()
   await meal.fill('Taslak A')
+  await meal.pressSequentially('123')
+  await meal.press('Control+z')
+  await expect(meal).toHaveValue('Kahvaltı')
+  await meal.press('Control+y')
+  await expect(meal).toHaveValue('Taslak A123')
+  await meal.press('Control+z')
+  await meal.fill('Taslak A')
+  await expect(page.locator('.editor button[title^="Yinele"]')).toBeDisabled()
   await nav('Laboratuvar')
   const field = page.locator('.labs input[name=test]')
   await field.fill('Ölçüm A')
+  await nav('Kayıtlar')
+  await expect(page.getByText('Tekrar dene')).toBeVisible()
+  await page.getByText('Menü taslağına dön').click()
+  await expect(meal).toBeVisible()
+  await nav('Kayıtlar')
+  await page.getByText('Laboratuvar taslağına dön').click()
+  await expect(field).toBeVisible()
   await nav('Değerlendirme')
   page.once('dialog', dialog => dialog.dismiss())
   await page.getByText('Yeni vaka').click()
@@ -82,6 +135,24 @@ test('switch cancels or resets both drafts', async ({page}) => {
   await page.getByText('Yeni vaka').click()
   await expect(field).toHaveValue('')
   await expect(meal).toHaveValue('Kahvaltı')
+  await nav('Menü editörü')
+  await expect(page.getByRole('button',{name:'Geri al',exact:true})).toBeDisabled()
+})
+
+test('unreadable records are distinct from an empty profile and refresh clears the warning', async ({page}) => {
+  await page.addInitScript(() => {
+    let attempts = 0
+    Object.assign(window, {__TAURI_INTERNALS__: {invoke:async (_:string,{payload}:any) =>
+      payload.action === 'list' && payload.includeStatus
+        ? {records:[], unreadable:attempts++ ? 0 : 2} : {error:'Test'}}})
+  })
+  await page.goto('/')
+  await page.locator('aside').getByText('Kayıtlar').click()
+  await expect(page.getByRole('alert')).toContainText('2 kayıt açılamadı')
+  await expect(page.getByText('Henüz açılabilir kayıt yok.')).toHaveCount(0)
+  await page.getByText('Listeyi yenile').click()
+  await expect(page.getByText('Henüz açılabilir kayıt yok.')).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
 test('v2 update retains edits on conflict and advances the revision after success', async ({page}) => {
@@ -92,6 +163,7 @@ test('v2 update retains edits on conflict and advances the revision after succes
     Object.assign(window, {__TAURI_INTERNALS__: {
       invoke: async (_:string, {payload}:any) => {
         if (payload.action === 'list') return [record]
+        if (payload.action === 'save') return {id:'client-b',revision:'copy-1',day:record.day}
         if (payload.action === 'summary') return {bmi:'31',category:'Test',low:'50',high:'80',within:false}
         if (payload.action !== 'update' || !payload.confirmed || payload.form.id !== record.id
             || payload.form.revision !== record.revision) return {error:'Beklenmeyen istek'}
@@ -108,6 +180,11 @@ test('v2 update retains edits on conflict and advances the revision after succes
   const name = page.getByLabel('Vaka etiketi')
   const update = page.getByText('Vakayı güncelle')
   await name.fill('Test B')
+  await page.getByText('Kopya kaydet').click()
+  await expect(page.getByText('Açık danışanın asıl kaydı değişmedi.')).toBeVisible()
+  await expect(page.getByText('client-a · v2')).toBeVisible()
+  await expect(page.getByText('Kaydedilmemiş değişiklikler',{exact:true})).toBeVisible()
+  await expect(update).toBeEnabled()
   await update.click()
   await expect(page.getByRole('alert')).toHaveText('Vaka değişti')
   await expect(name).toHaveValue('Test B')
@@ -151,8 +228,47 @@ test('case workflow and themes', async ({page}) => {
   await page.getByText('Kopya kaydet').click()
   await expect(page.getByText('Kaydedildi')).toBeVisible()
   await page.getByText('Kayıtlar',{exact:true}).click()
-  await page.getByText('Örnek 01').click()
+  await page.getByRole('button', {name:/Örnek 01 Açık danışan/}).click()
   await expect(page.getByText(/Görüşme/)).toBeVisible()
+})
+
+test('copy a meal with independent rows, totals and history', async ({page}) => {
+  await page.addInitScript(()=>Object.assign(window,{__TAURI_INTERNALS__:{
+    invoke:async (_:string,{payload:p}:any)=>{
+      if (p.action==='search') return [{fdc:'1',name:'Elma'}]
+      if (p.action==='plan') {
+        const energy = (grams:number)=>[{code:'energy',name:'Enerji',unit:'kcal',value:String(grams),gaps:[]}]
+        const sums = p.meals.map((m:any)=>m.lines.reduce((n:number,r:any)=>n+Number(r.grams),0))
+        return {meals:sums.map(energy),nutrients:energy(sums.reduce((a:number,b:number)=>a+b,0)),shares:null}
+      }
+      if (p.action==='list') return []
+      return {error:'Bu denemede kullanılmıyor'}
+    }
+  }}))
+  await page.goto('/')
+  await page.getByRole('button',{name:'Menü editörü'}).click()
+  const copy = page.getByRole('button',{name:'Öğünü kopyala'})
+  const meals = page.locator('[data-meal]')
+  await copy.last().click()
+  await expect(meals.nth(3).getByLabel('Öğün adı')).toHaveValue('Akşam (kopya)')
+  await page.keyboard.press('Control+z')
+  for (const grams of ['75.25','25']) {
+    await page.getByRole('searchbox').fill('elma')
+    await page.getByRole('button',{name:/Elma/}).click()
+    await page.getByLabel('Net gram').last().fill(grams)
+  }
+  await copy.first().click()
+  await expect(meals.nth(1).getByLabel('Öğün saati')).toHaveValue('08:00')
+  await expect(page.getByLabel('Eklenecek öğün').locator('option:checked')).toHaveText('2. Kahvaltı (kopya)')
+  await expect(page.locator('.totals')).toContainText('200,5 kcal')
+  await page.keyboard.press('Control+z')
+  await expect(meals).toHaveCount(3)
+  await expect(page.locator('.totals')).toContainText('100,25 kcal')
+  await page.keyboard.press('Control+y')
+  await expect(meals.nth(1).getByLabel('Net gram').first()).toHaveValue('75.25')
+  await meals.nth(1).getByLabel('Net gram').first().fill('50')
+  await expect(meals.first().getByLabel('Net gram').first()).toHaveValue('75.25')
+  await expect(page.locator('.totals')).toContainText('175,25 kcal')
 })
 
 test('build, adjust, drag and clear a plan', async ({page}) => {
@@ -205,6 +321,10 @@ test('build, adjust, drag and clear a plan', async ({page}) => {
   await page.getByRole('button',{name:/Elma/}).click()
   await expect(page.locator('.totals')).toContainText('52 kcal')
   await page.getByLabel('Net gram').fill('150')
+  await expect(page.locator('.totals')).toContainText('78 kcal')
+  await page.getByRole('button',{name:'Geri al',exact:true}).click()
+  await expect(page.locator('.totals')).toContainText('52 kcal')
+  await page.getByRole('button',{name:'Yinele',exact:true}).click()
   await expect(page.locator('.totals')).toContainText('78 kcal')
   await page.locator('.handle').dragTo(page.locator('.plan section').nth(1), {steps:15})
   await expect(page.locator('.plan section').nth(1)).toContainText('Elma')
@@ -344,6 +464,56 @@ test('apply a portion preview only to the selected line', async ({page}) => {
   await expect(opt.getByText('Önizlemeyi plana uygula')).toHaveCount(0)
 })
 
+test('manual and automatic drafts preserve an empty schedule without enabling plan save', async ({page})=>{
+  await page.addInitScript(()=>{
+    let draft:any
+    Object.assign(window,{__TAURI_INTERNALS__:{invoke:async (_:string,{payload:p}:any)=>{
+      if (p.action==='list') return [{id:'a',name:'Trial',workspace:true,revision:'r1',
+        patient:{age:45,gender:'male',height_cm:175,weight_kg:95}}]
+      if (p.action==='summary') return {bmi:'25',low:'50',high:'80',within:true}
+      if (p.action==='lab_list') return []
+      if (p.action==='case_draft_read') return {draft:null}
+      if (p.action==='plan_list') return draft?[draft]:[]
+      if (p.action==='plan_open' && p.id===draft?.id) return draft
+      if (p.action==='plan_save' && p.kind==='draft' && p.confirmed && p.meals.length===3){
+        draft={...p,id:'draft1',series:'series1',version:1,created:'2026-12-01T10:00Z'}
+        return draft
+      }
+      return {error:'Unexpected request'}
+    }}})
+  })
+  await page.goto('/')
+  page.on('dialog',dialog=>dialog.accept())
+  await page.locator('aside').getByText('Kayıtlar').click()
+  await page.locator('.record').click()
+  await page.locator('aside').getByText('Menü editörü').click()
+  const names=page.getByLabel('Öğün adı',{exact:true})
+  const times=page.getByLabel('Öğün saati')
+  await names.first().fill('İlk ara')
+  await times.first().fill('09:15')
+  await page.getByLabel('Aşağı taşı').first().click()
+  await expect(page.getByText('Ayrı plan kaydet')).toBeDisabled()
+  await page.getByText('Taslağı sakla',{exact:true}).click()
+  await expect(page.getByLabel('Planlar ve sürümler')).toHaveValue('draft1')
+  await expect(names.nth(1)).toHaveValue('İlk ara')
+  await expect(times.nth(1)).toHaveValue('09:15')
+  await names.last().fill('Gece')
+  await page.getByLabel('Otomatik taslak').check()
+  await expect(page.getByText('Korumalı taslak kaydedildi.')).toBeVisible()
+  await page.getByLabel('Otomatik taslak').uncheck()
+  await names.last().fill('Geçici')
+  await page.getByText('Seçileni aç').click()
+  await expect(names.last()).toHaveValue('Gece')
+  await expect(page.getByText(/İlk besini ekleyince/)).toBeVisible()
+  await page.getByLabel('Sürüm notu').fill('Aktarılmasın')
+  await page.getByText('Şablon olarak kullan').click()
+  await expect(page.getByText(/Şablon uygulandı/)).toBeVisible()
+  await expect(names.nth(1)).toHaveValue('İlk ara')
+  await expect(times.nth(1)).toHaveValue('09:15')
+  await expect(page.getByLabel('Sürüm notu')).toHaveValue('')
+  await expect(page.getByText('Ayrı plan kaydet')).toBeDisabled()
+})
+
 test('v3 client plans, drafts, historical revisions and lab history stay scoped', async ({page}) => {
   await page.addInitScript(()=>{
     const plans:any[] = [{id:'p1',series:'day',kind:'plan',version:1,date:'2026-12-10',case:'c1',
@@ -355,6 +525,7 @@ test('v3 client plans, drafts, historical revisions and lab history stay scoped'
         patient:{age:'45',gender:'male',height_cm:'175',weight_kg:'95'}}))
       if (p.action==='summary') return {bmi:'25',low:'50',high:'80',within:true}
       if (p.action==='plan_list') return p.client==='A'?plans:[]
+      if (p.action==='case_draft_read') return {draft:null}
       if (p.action==='lab_list') return p.client==='A'?labs:[]
       if (p.client!=='A' || p.case!=='c1') return {error:'Yanlış danışan'}
       if (p.action==='plan_changes' && p.id==='p2') return [
@@ -364,9 +535,15 @@ test('v3 client plans, drafts, historical revisions and lab history stay scoped'
       if (p.action==='plan_open') return plans.find(r=>r.id===p.id)
       if (p.action==='plan') {
         const kcal=Number(p.meals[0].lines[0].grams)*2
-        return {meals:[[]],shares:null,nutrients:[{code:'energy',name:'Enerji',unit:'kcal',value:String(kcal),gaps:[]}],
+        return {meals:[[]],shares:null,nutrients:[{code:'energy',name:'Enerji',unit:'kcal',value:String(kcal),gaps:[]},
+          {code:'protein',name:'Protein',unit:'g',value:'45',gaps:[]},
+          {code:'carb_total',name:'Toplam KH',unit:'g',value:'20',gaps:[1]},
+          {code:'fat',name:'Yağ',unit:'g',value:'0',gaps:[]}],
           targets:p.targetSource==='p1'?[{code:'energy',unit:'kcal',low:'500',high:'500',
-            status:'altında',difference:String(kcal-500),percent:String(kcal/5)}]:[]}
+            status:'altında',difference:String(kcal-500),percent:String(kcal/5)},
+            {code:'protein',unit:'g',low:'30',high:'60',status:'aralıkta',difference:'0',percent:null},
+            {code:'carb_total',unit:'g',low:'60',high:'60',status:'eksik veri',difference:null,percent:null},
+            {code:'fat',unit:'g',low:'0',high:'0',status:'eşit',difference:'0',percent:null}]:[]}
       }
       if (!p.confirmed) return {error:'Onay yok'}
       if (p.action==='lab_save') {
@@ -401,8 +578,27 @@ test('v3 client plans, drafts, historical revisions and lab history stay scoped'
   const grams=page.getByLabel('Net gram')
   await expect(grams).toHaveValue('125')
   await expect(page.getByText('Fark -250 kcal · %50')).toBeVisible()
+  const marker = page.locator('[data-goal=energy] .goal-value')
+  await expect(marker).toHaveAttribute('style',/left: 50%/)
+  await expect(page.locator('[data-goal=protein] .goal-band')).toHaveAttribute('style',/width: 50%/)
+  await expect(page.locator('[data-goal=protein]')).toContainText('30–60 g · aralıkta')
+  await expect(page.locator('[data-goal=carb_total]')).toContainText('≥20 g')
+  await expect(page.locator('[data-goal=carb_total] .goal-scale')).toHaveCount(0)
+  await expect(page.locator('[data-goal=fat]')).toContainText('0 g · eşit')
+  await expect(page.locator('[data-goal=fat]')).not.toContainText('%')
+  await page.getByText('Şablon olarak kullan').click()
+  await expect(page.getByText(/Şablon uygulandı/)).toBeVisible()
+  await expect(page.getByLabel('Plan tarihi')).toHaveValue(await page.evaluate(()=>new Date().toLocaleDateString('sv-SE')))
+  await expect(page.getByLabel('Plan başlığı')).toHaveValue('Günlük plan')
+  await expect(page.getByText('Yeni sürüm kaydet')).toBeDisabled()
+  await expect(page.getByText('Ayrı plan kaydet')).toBeEnabled()
+  await expect(page.locator('.totals')).toContainText('250 kcal')
+  await expect(page.getByText('Kayıtlı hedeflerle karşılaştırma')).toHaveCount(0)
+  await picker.selectOption('p1')
+  await page.getByText('Seçileni aç').click()
   await grams.fill('175')
   await expect(page.getByText('Fark -150 kcal · %70')).toBeVisible()
+  await expect(marker).toHaveAttribute('style',/left: 70%/)
   await page.getByLabel('Otomatik taslak').check()
   await expect(page.getByText('Korumalı taslak kaydedildi.')).toBeVisible()
   await page.getByText('Yeni sürüm kaydet').click()

@@ -2,11 +2,31 @@
 
 Geliştirici Mehmet Doğcan Gündeş. Amaç bilimsel kaynakları izlenebilen, kişiselleştirilebilir profesyonel diyetisyen karar desteği ve beslenme analizi. Güncel sürüm [v0.9.0](CHANGELOG.md).
 
+## Birinci hedef · Hastalık profillerine göre otomatik menü oluşturma
+
+30 Aralık 2026 · NutriCore'un en büyük geliştirme çalışması ve en çok zaman ayıracağımız alan [otomatik menü oluşturma](docs/automatic-menu.md). Bilimsel inceleme, katalog, optimizasyon, editör ve doğrulama çalışmalarını bu hedef etrafında planla. Her çalışma döneminde önce ana plandaki ilk açık aşamayı değerlendir. Ayrılan ve gerçekleşen emeği, kapanan kabul senaryolarını ve engelleri kaydet. Diğer özelliklerin sırasını bu hedefe katkısına göre belirle.
+
+İlk teslim, kurgusal örnekler üzerinden kural kaynaklarını, zorunlu girdileri ve üretimi durduran durumları tanımlamak. Ardından tek günlük menü üretimi, tek profil, çoklu profil ve haftalık planlama gelecek. Her aşamanın ilerleme koşulları ana planda. Sürüm ve klinik kullanım taahhüdü yoktur.
+
+## 1.0 öncesi destekleyici çalışmalar
+
+Hedef, diyetisyenlerin kullanabileceği ve ileride ticari dağıtıma hazırlanabilecek bir masaüstü platformu. Mevcut tasarım korunarak modernleştirilecek. Eğitim kapsamı ve kurgusal vaka sınırı geçerlidir.
+
+1. **Kayıt bütünlüğü.** Açılamayan kayıt sayısını bildir, kopya ve güncelleme durumunu ayır, açık danışanın kısa kimliğini göster. Kayıt denetimi ve kurtarma akışını sınayarak tamamla.
+2. **Dosya ve oturum.** Yeni profilde ilk kayıt v3 oluşturur. Masaüstü ayrı v3 kopyası ve özgün sürüm yedeği hazırlayabilir. [Çevrimdışı etkinleştirme ve geri dönüş](docs/client-migration.md) bakım komutuyla yapılır. Kayıtlı v3 vakalarında [vaka, görüşme ve laboratuvar taslaklarının kurtarılması](docs/desktop.md) isteğe bağlıdır. [Menü taslakları](docs/client-workspace.md) boş öğünleri de saklar. Kurulu pakette ilk kaydı, yeniden açmayı, etkinleştirmeyi ve geri dönüşü doğrula.
+3. **Performans.** [Listeleme, uzun geçmiş ve 200 satırlık plan ölçümleri](docs/client-workspace.md) kaydedildi. Farklı katalog girdilerinin maliyetini ve kurulu arayüzde uçtan uca süreyi ayrıca ölç.
+4. **Danışan dosyası.** Genel bakış son altı görüşmenin ağırlık grafiğini, son planı ve son laboratuvar tarihini gösterir. Ölçümlere, görüşmelere, menü editörüne, laboratuvara ve gelişim raporuna aynı ekrandan erişilir. Taslaklar özete dahil edilmez.
+5. **Editör.** Geri alma, yineleme, öğün kopyalama, arşivden şablon kullanımı ve hedef karşılaştırması mevcut. Üretilen alternatiflerin önizlemesini ve onay sonrası tek adımda geri almayı bu akışa bağla.
+6. **Bilimsel izlenebilirlik.** Modülleri kaynak ve bağımsız örneklerle incele. Formül, girdi, yuvarlama, varsayım, geçerlilik sınırı ve eksik veri kapsamını arayüzde açıkla. Kapsam ölçüsünü kullanmadan önce tanımla.
+7. **Çıktılar.** Uzun tabloları, Türkçe karakterleri ve sayfa geçişlerini gerçek A4 PDF çıktısında denetle.
+8. **Dağıtım.** Kurulu uygulamada yükseltme, kesinti, yedek ve ikinci profilde kurtarmayı sına. Lisans, imza ve bağımsız inceleme kararlarını kaydet.
+9. **Kabul.** Aşağıdaki uçtan uca senaryoları kurulu paketle tekrarla ve sonuçları belgele.
+
 ## v0.9.0 sonrası bütünleştirme
 
 Windows CI tüm testleri ve [paketli hesap aktarımını](docs/windows-trial.md) çalıştırır. Linux CI, Windows profiline bağlı testler dışında çekirdeği ve profil koruması olmadığında kaydın reddedilmesini sınar.
 
-Öncelik danışan ve plan bütünlüğüdür. v1.0.0 başlamadı. Sürümler yayın kapsamını, aşağıdaki durumlar ise güncel teknik değerlendirmeyi gösterir.
+Danışan ve plan bütünlüğü bütün aşamalarda kabul koşuludur. v1.0.0 başlamadı. Sürümler yayın kapsamını, aşağıdaki durumlar ise güncel teknik değerlendirmeyi gösterir.
 
 - **Prototip** temel akışı örnek üzerinde gösterir.
 - **İşlevsel** özellik tanımlı kapsamda çalışır ve otomatik testleri vardır.

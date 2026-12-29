@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { ArrowDown, ArrowUp, GripVertical, Plus, Search, Trash2, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowDown, ArrowUp, Copy, GripVertical, Plus, Redo2, Search, Trash2, Undo2, X } from 'lucide-react'
 import { Diabetes } from './Diabetes'
 import { Optimize } from './Optimize'
 import { PlanReview } from './PlanReview'
@@ -30,6 +30,21 @@ function amount(n?:Nutrient) {
   return value.toLocaleString('tr-TR',{maximumFractionDigits:4})
 }
 
+type Goal = NonNullable<Report['targets']>[number]
+
+function TargetGauge({goal,nutrient}:{goal:Goal,nutrient?:Nutrient}) {
+  if (goal.difference == null || nutrient?.value == null || nutrient.gaps.length) return null
+  const low = Number(goal.low), high = Number(goal.high), value = Number(nutrient.value)
+  // Scale only the drawing. Decimal comparisons and differences come from Python.
+  const end = Math.max(high,value)
+  if (!Number.isFinite(end) || end <= 0) return null
+  const position = (v:number) => v/end*100+'%'
+  return <div className="goal-scale" aria-hidden="true">
+    <span className="goal-band" style={{left:position(low),width:position(high-low)}}/>
+    <span className="goal-value" style={{left:position(value)}}/>
+  </div>
+}
+
 function Totals({report, meals}:{report:Report, meals:Meal[]}) {
   return <section aria-live="polite">
     <h3>Gün toplamı</h3>
@@ -40,14 +55,17 @@ function Totals({report, meals}:{report:Report, meals:Meal[]}) {
       })}
     </div>
     {report.targetError && <p role="alert">Hedef karşılaştırılamadı. {report.targetError}</p>}
+    {!report.targetError && !report.targets?.length &&
+      <p className="muted text-xs mb-4">Bu menüde kayıtlı hedef yok. Karşılaştırma için hedef içeren bir plan aç.</p>}
     {!!report.targets?.length && <div className="mb-4">
       <h4 className="font-semibold">Kayıtlı hedeflerle karşılaştırma</h4>
-      <p className="muted text-xs">Düzenlenen porsiyonlar açık kaydın hedefleriyle karşılaştırılır.</p>
+      <p className="muted text-xs">Çizgi veya bant kayıtlı hedefi, nokta gün toplamını gösterir. Her ölçek sıfırdan başlar.</p>
       {report.targets.map(t => {
         const n = report.nutrients.find(item => item.code === t.code)
         const goal = t.low === t.high ? t.low : t.low+'–'+t.high
-        return <div key={t.code} className="my-3 text-sm wrap-anywhere">
+        return <div key={t.code} data-goal={t.code} className="my-3 text-sm wrap-anywhere">
           <strong>{n?.name ?? t.code} · {amount(n)} {t.unit}</strong>
+          <TargetGauge goal={t} nutrient={n}/>
           <p>Hedef {goal.replaceAll('.',',')} {t.unit} · {t.status}</p>
           {t.difference != null && <p>Fark {t.difference.replace('.',',')} {t.unit}
             {t.percent != null && ' · %'+Number(t.percent).toLocaleString('tr-TR',{maximumFractionDigits:4})}</p>}
@@ -70,13 +88,18 @@ function Totals({report, meals}:{report:Report, meals:Meal[]}) {
   </section>
 }
 
-export function Editor({onDirty}: {onDirty: (dirty:boolean) => void}) {
+type Step = {meals:Meal[], target:number}
+
+export function Editor({active,onDirty}: {active:boolean, onDirty: (dirty:boolean) => void}) {
   const owner = useOwner()
   const [targetSource,setTargetSource] = useState<string>()
   const [generation,setGeneration] = useState(0)
   const [saving,setSaving] = useState(false)
   const [meals,setMeals] = useState<Meal[]>(() => [meal('Kahvaltı','08:00'),meal('Öğle','12:30'),meal('Akşam','19:00')])
   const [target,setTarget] = useState(meals[0].id)
+  const [past,setPast] = useState<Step[]>([])
+  const [future,setFuture] = useState<Step[]>([])
+  const typing = useRef<HTMLInputElement|null>(null)
   const [term,setTerm] = useState('')
   const [results,setResults] = useState<Food[]>()
   const [searchError,setSearchError] = useState('')
@@ -115,9 +138,12 @@ export function Editor({onDirty}: {onDirty: (dirty:boolean) => void}) {
     return () => { active=false; clearTimeout(timer) }
   }, [meals,owner?.case,owner?.client,targetSource])
 
-  function load(entries:Meal[], refreshed:boolean, source:string) {
+  function load(entries:Meal[], dirty:boolean, source?:string) {
+    setPast([])
+    setFuture([])
+    typing.current = null
     setTargetSource(source)
-    onDirty(refreshed)
+    onDirty(dirty)
     const next = entries.map(m=>({...m,id:++counter,lines:m.lines.map(r=>({...r,id:++counter}))}))
     setGeneration(x=>x+1)
     setTarget(next[0].id)
@@ -126,15 +152,46 @@ export function Editor({onDirty}: {onDirty: (dirty:boolean) => void}) {
     setMeals(next)
   }
 
-  function update(next:Meal[]) {
+  function apply(step:Step) {
     setReport(undefined)
     onDirty(true)
-    setMeals(next)
-    if (!next.some(m => m.id===target)) setTarget(next[0].id)
+    setMeals(step.meals)
+    setTarget(step.target)
   }
 
-  function change(m:Meal, patch:Partial<Meal>) {
-    update(meals.map(x => x.id===m.id ? {...x,...patch} : x))
+  function update(next:Meal[], field:HTMLInputElement|null=null) {
+    if (!field || typing.current !== field) setPast([...past.slice(-49),{meals,target}])
+    typing.current = field
+    setFuture([])
+    apply({meals:next,target:next.some(m => m.id===target) ? target : next[0].id})
+  }
+
+  function travel(redo:boolean) {
+    const step = (redo ? future : past).at(-1)
+    if (!step || saving || dragging !== undefined) return
+    typing.current = null
+    setPast(redo ? [...past,{meals,target}] : past.slice(0,-1))
+    setFuture(redo ? future.slice(0,-1) : [...future,{meals,target}])
+    apply(step)
+  }
+
+  useEffect(() => {
+    if (!active) return
+    function shortcut(e:KeyboardEvent) {
+      if (e.defaultPrevented || e.isComposing || e.altKey || !(e.ctrlKey || e.metaKey)) return
+      const key = e.key.toLowerCase()
+      if (key !== 'z' && key !== 'y') return
+      if (e.target instanceof HTMLElement && (e.target.isContentEditable ||
+          (e.target.matches('input,textarea,select') && !e.target.closest('[data-meal]')))) return
+      e.preventDefault()
+      travel(key === 'y' || e.shiftKey)
+    }
+    window.addEventListener('keydown',shortcut)
+    return () => window.removeEventListener('keydown',shortcut)
+  })
+
+  function change(m:Meal, patch:Partial<Meal>, field?:HTMLInputElement) {
+    update(meals.map(x => x.id===m.id ? {...x,...patch} : x),field)
   }
 
   function add(food:Food) {
@@ -152,6 +209,19 @@ export function Editor({onDirty}: {onDirty: (dirty:boolean) => void}) {
     }))
   }
 
+  function duplicate(index:number) {
+    const source = meals[index]
+    const suffix = ' (kopya)'
+    const name = source.name.trim() || 'Öğün'
+    const base = name.slice(0,60-suffix.length).replace(/[\uD800-\uDBFF]$/, '').trimEnd()
+    const copy = meal(base+suffix,source.at)
+    copy.lines = source.lines.map(row => ({...structuredClone(row),id:++counter}))
+    const next = [...meals]
+    next.splice(index+1,0,copy)
+    update(next)
+    setTarget(copy.id)
+  }
+
   function reorder(index:number, step:number) {
     const next = [...meals]
     const [entry] = next.splice(index,1)
@@ -159,9 +229,11 @@ export function Editor({onDirty}: {onDirty: (dirty:boolean) => void}) {
     update(next)
   }
 
-  return <div className="editor">
-    <div className="flex justify-between items-center mb-2">
-      <h1>Menü editörü</h1>
+  return <div className="editor" onBlurCapture={()=>{typing.current=null}}>
+    <div className="flex flex-wrap gap-2 items-center mb-2">
+      <h1 className="mr-auto">Menü editörü</h1>
+      <button className="quiet" title="Geri al (Ctrl+Z)" disabled={!past.length || saving || dragging!==undefined} onClick={()=>travel(false)}><Undo2/>Geri al</button>
+      <button className="quiet" title="Yinele (Ctrl+Y)" disabled={!future.length || saving || dragging!==undefined} onClick={()=>travel(true)}><Redo2/>Yinele</button>
       <button disabled={saving} onClick={() => { const m=meal('Ara öğün'); update([...meals,m]); setTarget(m.id) }}><Plus/>Öğün ekle</button>
     </div>
     {owner ? <PlanArchive owner={owner} meals={meals} load={load} onEdit={()=>onDirty(true)} busy={saving} lock={setSaving}/>
@@ -199,8 +271,8 @@ export function Editor({onDirty}: {onDirty: (dirty:boolean) => void}) {
           return <section key={m.id} data-meal={m.id}
             className={dragging ? hover === m.id ? 'drop over' : 'drop' : ''}>
             <div className="mealhead">
-              <input aria-label="Öğün adı" value={m.name} maxLength={60} onChange={e => change(m,{name:e.target.value})}/>
-              <input aria-label="Öğün saati" type="time" value={m.at} onChange={e => change(m,{at:e.target.value})}/>
+              <input aria-label="Öğün adı" value={m.name} maxLength={60} onChange={e => change(m,{name:e.target.value},e.currentTarget)}/>
+              <input aria-label="Öğün saati" type="time" value={m.at} onChange={e => change(m,{at:e.target.value},e.currentTarget)}/>
               <button aria-label="Yukarı taşı" disabled={i===0} onClick={() => reorder(i,-1)}><ArrowUp/></button>
               <button aria-label="Aşağı taşı" disabled={i===meals.length-1} onClick={() => reorder(i,1)}><ArrowDown/></button>
               <button aria-label="Öğünü sil" disabled={meals.length===1} onClick={() => {
@@ -237,15 +309,16 @@ export function Editor({onDirty}: {onDirty: (dirty:boolean) => void}) {
                 <button aria-label="Satırı kaldır" onClick={() => change(m,{lines:m.lines.filter(r => r!==row)})}><X/></button>
               </div>
               <div className="flex gap-3 items-center mt-2">
-                <input aria-label="Net gram" inputMode="decimal" value={row.grams} onChange={e => change(m,{lines:m.lines.map(r => r===row?{...r,grams:e.target.value}:r)})}/> g
+                <input aria-label="Net gram" inputMode="decimal" value={row.grams} onChange={e => change(m,{lines:m.lines.map(r => r===row?{...r,grams:e.target.value}:r)},e.currentTarget)}/> g
                 <select aria-label="Öğüne taşı" value={m.id} onChange={e => move(row.id,Number(e.target.value))}>
                   {meals.map((x,j) => <option value={x.id} key={x.id}>{j+1}. {x.name}</option>)}
                 </select>
               </div>
             </div>)}
-            <div className="flex justify-between items-center mt-3 text-sm">
+            <div className="flex flex-wrap gap-2 items-center mt-3 text-sm">
               <button className="quiet" onClick={() => {setTarget(m.id); document.querySelector<HTMLInputElement>('.editor input[type=search]')?.focus()}}><Search/>Besin ekle</button>
-              {nutrients && <strong>{amount(nutrients.find(n => n.code==='energy'))} kcal</strong>}
+              <button className="quiet" onClick={()=>duplicate(i)}><Copy/>Öğünü kopyala</button>
+              {nutrients && <strong className="ml-auto">{amount(nutrients.find(n => n.code==='energy'))} kcal</strong>}
             </div>
           </section>
         })}

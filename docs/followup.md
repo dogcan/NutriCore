@@ -1,6 +1,6 @@
 # Danışan takibi
 
-Bu bölüm kurgusal yetişkin eğitim vakaları içindir. Konsolda **Menü 46**, masaüstünde **Danışan takibi** aynı tarihli görüşmeleri okur. V2 ve v3 danışan dosyalarında çalışır. Yeni profil varsayılan olarak v1 kullanır. [Geçiş kılavuzu](client-migration.md) yedeğin doğrulanmasını ve yeni dosyanın ayrı hazırlanmasını anlatır. Uygulama dosyayı kendiliğinden dönüştürmez.
+Bu bölüm kurgusal yetişkin eğitim vakaları içindir. Konsolda **Menü 46**, masaüstünde **Danışan takibi** aynı tarihli görüşmeleri okur. V2 ve v3 danışan dosyalarında çalışır. Yeni profilde ilk kayıt v3 kullanır. [Geçiş kılavuzu](client-migration.md) yedeğin doğrulanmasını ve yeni dosyanın ayrı hazırlanmasını anlatır. Uygulama dosyayı kendiliğinden dönüştürmez.
 
 ## İlk kayıt ve izlem
 

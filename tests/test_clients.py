@@ -1,8 +1,9 @@
 import sqlite3
+from uuid import uuid4
 
 import pytest
 
-from app.database import catalog, clients
+from app.database import catalog, clients, client_schema
 from app.models.case import Session
 from app.services.case_view import example
 from app.services.client_view import client_menu
@@ -19,6 +20,55 @@ def menu(session, *args):
 
 
 @pytest.mark.windows_profile
+def test_listing_validates_full_histories_in_one_query_across_batches():
+    oldest, token = clients.save_versioned(example())
+    long, gap, corrupt, missing, newest = [uuid4().hex for _ in range(5)]
+    with clients.database(writable=True) as db:
+        for key in (long, gap, corrupt, missing, newest):
+            db.execute("INSERT INTO clients(id) VALUES(?)", (key,))
+        for n in range(1, 141):
+            last = example().revise(name=f"Trial {n}")
+            latest = client_schema.append_revision(db, long, n, last)
+        for n in (1, 3):
+            client_schema.append_revision(db, gap, n, example())
+        for n in (1, 2):
+            client_schema.append_revision(db, corrupt, n, example())
+        db.execute("UPDATE case_revisions SET payload=? WHERE client_id=? AND revision=1",
+                   (b"invalid", corrupt))
+        first = client_schema.append_revision(db, newest, 1, example())
+    expected = [(newest, first, example()), (missing, None, None), (corrupt, None, None),
+                (gap, None, None), (long, latest, last), (oldest, token, example())]
+    with clients.database() as db:
+        queries = []
+        db.set_trace_callback(queries.append)
+        assert list(clients._latest_entries(db)) == expected
+        assert len(queries) == 1
+    assert clients.entries() == expected
+    with clients.database(writable=True) as db:
+        db.execute("UPDATE case_revisions SET payload=? WHERE client_id=? AND revision=2",
+                   (b"invalid", long))
+    expected[-2] = (long, None, None)
+    assert clients.entries() == expected
+
+
+@pytest.mark.windows_profile
+def test_large_listing_preserves_order_and_never_reuses_decrypted_cases(monkeypatch):
+    keys = [clients.save(example().revise(name=f"Trial {i}")) for i in range(40)]
+    rows = clients.entries()
+    assert [key for key, _, _ in rows] == keys[::-1]
+    assert [case.name for _, _, case in rows] == [f"Trial {i}" for i in reversed(range(40))]
+
+    def unavailable(data, *, decrypt=False):
+        assert decrypt
+        raise ValueError("Simulated profile failure")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(client_schema, "protect", unavailable)
+        assert clients.entries() == [(key, None, None) for key in reversed(keys)]
+    assert clients.entries() == rows
+
+
+@pytest.mark.windows_profile
 def test_workspace_identity_and_isolation():
     session = Session()
     session.workspace.meal_lines.append("independent")
@@ -27,6 +77,8 @@ def test_workspace_identity_and_isolation():
     session.workspace.daily_plan.append("A")
     session.workspace.meal_lines.append("B")
     menu(session, "7", "e")
+    assert clients.supports_workspace()
+    assert session.workspace.revision_id == clients.entries()[0][1]
     assert clients.records() == [(key, example())]
     session.save(example().correct(weight_kg=80))
     with pytest.raises(ValueError, match="zaten"):
@@ -58,6 +110,48 @@ def test_same_label_records_keep_independent_plans():
     assert session.workspace.daily_plan == ["second"]
 
 
+@pytest.mark.parametrize("suffix", ["-journal", "-shm", "-wal", ""])
+def test_first_save_preserves_existing_files(tmp_path, suffix):
+    path = tmp_path / ("clients.sqlite3" + suffix)
+    content = b"existing" if suffix else b""
+    path.write_bytes(content)
+    with pytest.raises(ValueError):
+        clients.save(example())
+    assert list(tmp_path.iterdir()) == [path]
+    assert path.read_bytes() == content
+
+
+@pytest.mark.windows_profile
+@pytest.mark.parametrize("failure", ["race", "permission", "interrupted"])
+def test_first_save_never_publishes_partial_data(tmp_path, monkeypatch, failure):
+    path = tmp_path / "clients.sqlite3"
+    publish = clients._publish_new
+    verify = clients.verify_contents
+
+    def compete(staged, target):
+        if failure == "permission":
+            raise PermissionError("synthetic")
+        target.write_bytes(b"other writer")
+        publish(staged, target)
+
+    def interrupt(db, version):
+        verify(db, version)
+        raise RuntimeError("interrupted")
+
+    if failure == "interrupted":
+        monkeypatch.setattr(clients, "verify_contents", interrupt)
+    else:
+        monkeypatch.setattr(clients, "_publish_new", compete)
+    errors = {"race": clients.RevisionConflict, "permission": PermissionError, "interrupted": RuntimeError}
+    with pytest.raises(errors[failure]):
+        clients.save(example())
+    if failure == "race":
+        assert path.read_bytes() == b"other writer"
+        assert list(tmp_path.iterdir()) == [path]
+    else:
+        assert not list(tmp_path.iterdir())
+
+
 def test_non_uuid_cannot_be_used_as_public_key(tmp_path):
     with pytest.raises(ValueError):
         clients.save(example(), client_id="label")
@@ -66,6 +160,8 @@ def test_non_uuid_cannot_be_used_as_public_key(tmp_path):
 
 @pytest.mark.windows_profile
 def test_persistent_snapshot(tmp_path):
+    with clients.database(create=True, writable=True):
+        pass
     case = example().revise(name="Kurgusal Örnek")
     key = clients.save(case)
     assert clients.records() == [(key, case)]
@@ -119,6 +215,8 @@ def test_refuse_incompatible_database(sql):
 
 @pytest.mark.windows_profile
 def test_corrupt_copy_isolated():
+    with clients.database(create=True, writable=True):
+        pass
     case = example()
     key = clients.save(case)
     path = clients.backup(key)

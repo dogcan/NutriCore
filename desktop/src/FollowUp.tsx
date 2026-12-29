@@ -2,6 +2,7 @@ import { createPortal } from 'react-dom'
 import { useEffect, useState } from 'react'
 import { CalendarPlus, Pencil } from 'lucide-react'
 import { Form, message, request } from './api'
+import { Recovery } from './CaseDraft'
 
 type Fields = Record<string, string>
 type Row = {
@@ -103,6 +104,12 @@ export function FollowUp({active, form, busy, dirty, drafts, onBusy, onDraft, on
   const latest = measured[measured.length - 1]
   const last = rows[rows.length-1]
   const correct = fields?.mode === 'correct'
+  const visitValues: Fields = {}
+  if (fields) {
+    for (const key of ['mode','day','age','height_cm','weight_kg','fluid','method','device',...Object.keys(tape),...Object.keys(comp)]) {
+      if (fields[key]!=null) visitValues[key] = String(fields[key])
+    }
+  }
 
   async function preview() {
     onBusy(true)
@@ -135,7 +142,8 @@ export function FollowUp({active, form, busy, dirty, drafts, onBusy, onDraft, on
     const select = (keys: string[]) => Object.fromEntries(keys.filter(k => fields[k]?.trim()).map(k => [k,fields[k].trim()]))
     const visit = {mode, day, age, height_cm, weight_kg, fluid, measures:select(Object.keys(tape)),
       composition:method ? {method, ...select(['device', ...Object.keys(comp)])} : null}
-    const warning = (drafts ? ' Kaydedilmemiş menü ve laboratuvar taslakları temizlenir.' : '') +
+    const warning = (form.workspace ? ' Eski sürümün yerel vaka, görüşme ve laboratuvar taslakları kaldırılır.' : '') +
+      (drafts ? ' Kaydedilmemiş menü ve laboratuvar taslakları temizlenir.' : '') +
       (correct && method ? ' Kompozisyon ölçümlerinin bu görüşmeye ait olduğunu doğrula.' : '')
     if (!window.confirm(day+' tarihli görüşme kaydedilsin mi? Önceki sürümler korunur.'+warning)) return
     onBusy(true)
@@ -157,6 +165,9 @@ export function FollowUp({active, form, busy, dirty, drafts, onBusy, onDraft, on
       </div>}
     </div>
     {!fields && error && <p role="alert">{error}</p>}
+    {form.workspace && <Recovery kind="visit" id={id} revision={revision}
+      fields={{values:visitValues}} dirty={!!fields} blocked={busy || dirty}
+      restore={({values})=>{setError(''); setFields(values); onDraft(true)}}/>}
     {dirty && <p role="alert">Önce Değerlendirme bölümünde vaka değişikliklerini kaydet. Geçmiş kayıtlı değerleri gösteriyor.</p>}
     {!fields && last.day >= today && <p className="muted">Bugünün görüşmesi kayıtlı. Yeni görüşme için sonraki günü bekle.</p>}
     {fields && <section>
@@ -186,7 +197,7 @@ export function FollowUp({active, form, busy, dirty, drafts, onBusy, onDraft, on
         <div className="flex gap-2 mt-4">
           <button className="primary" disabled={busy || dirty}>Görüşmeyi kaydet</button>
           <button type="button" disabled={busy} onClick={() => {
-            if (window.confirm('Görüşme taslağı silinsin mi?')) {setFields(undefined); onDraft(false); setError('')}
+            if (window.confirm('Açık görüşme formu kapatılsın mı? Korumalı taslak saklanır.')) {setFields(undefined); onDraft(false); setError('')}
           }}>Vazgeç</button>
         </div>
       </form>
@@ -233,7 +244,73 @@ type Report = {
   labs:(Link & {test:string, value:string, unit:string, reference:string, lab:string, sample:string, note:string})[]
 }
 
-function ProgressReport({data, close}:{data:Report, close:()=>void}) {
+export function ClientOverview({form, unsaved, navigate}:{
+  form:Form, unsaved:boolean, navigate:(view:string)=>void
+}) {
+  const {id, revision} = form
+  const [data, setData] = useState<Report>()
+  const [error, setError] = useState('')
+  const [attempt, retry] = useState(0)
+  const [preview, setPreview] = useState(false)
+  useEffect(() => {
+    if (!id || !revision) return
+    let current = true
+    request<Report>('progress_report', {client:id, case:revision}).then(result => {
+      if (current) setData(result)
+    }).catch(e => { if (current) setError(message(e)) })
+    return () => { current = false }
+  }, [id, revision, attempt])
+
+  if (preview && data) return createPortal(
+    <ProgressReport data={data} close={()=>setPreview(false)} back="Genel bakışa dön"/>, document.body)
+  const recent = data?.rows.slice(-6) ?? []
+  const last = recent[recent.length-1]
+  const plan = data?.plans[data.plans.length-1]
+  const lab = data?.labs[data.labs.length-1]
+  return <div className="content grid gap-5 visits">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h1>Genel bakış</h1>
+      {data && <button className="primary" disabled={unsaved} onClick={()=>setPreview(true)}>Gelişim raporu</button>}
+    </div>
+    {unsaved && <p role="status">Yalnız kaydedilmiş bilgiler gösterilir. Rapor için açık taslakları kaydet veya kapat.</p>}
+    {!id || !revision ? <section className="grid gap-4">
+      <p>Görüşme geçmişi için Kayıtlar bölümünden v2 veya v3 danışanını aç. Yeni vakayı Değerlendirme bölümünde kaydet.</p>
+      <button onClick={()=>navigate('Vaka değerlendirmesi')}>Değerlendirmeye git</button>
+    </section> : error ? <section role="alert">{error}
+      <button onClick={()=>{setError(''); retry(n=>n+1)}}>Tekrar dene</button>
+    </section> : !data ? <p role="status">Danışan dosyası açılıyor…</p> : <>
+      <section className="grid gap-3">
+        <div className="flex flex-wrap justify-between items-center gap-3">
+          <div className="min-w-0 break-all"><h2>{data.name}</h2>
+            <p className="muted">{data.rows.length} görüşme · Son görüşme {dateText(last.day)}</p>
+          </div>
+          <button onClick={()=>navigate('Vaka değerlendirmesi')}>Vakayı incele</button>
+        </div>
+        <strong>Ağırlık · {last.values.weight_kg == null ? 'Ölçüm yok' : display(Number(last.values.weight_kg))+' kg'}</strong>
+        {recent.length > 1 && <>
+          <p className="muted">Son {recent.length} görüşme · Sıvı durumu değiştiğinde çizgi kesilir.</p>
+          <Chart rows={recent} metric="weight_kg"/>
+        </>}
+        <button onClick={()=>navigate('Danışan takibi')}>Ölçümler ve görüşmeler</button>
+      </section>
+      {!data.workspace && <p>Plan ve laboratuvar geçmişi v3 dosyalarında kullanılabilir.</p>}
+      <div className="grid gap-4 md:grid-cols-2">
+        <section className="flex flex-col gap-3">
+          <h2>Günlük planlar{data.workspace && ' · '+data.plans.length}</h2>
+          {data.workspace && <p className="break-words">{plan ? dateText(plan.date)+' · '+plan.title : 'Kayıtlı plan yok.'}</p>}
+          <button className="mt-auto" onClick={()=>navigate('Menü editörü')}>Menü editörüne git</button>
+        </section>
+        <section className="flex flex-col gap-3">
+          <h2>Laboratuvar{data.workspace && ' · '+data.labs.length+' sonuç'}</h2>
+          {data.workspace && <p>{lab ? 'Son sonuç tarihi · '+dateText(lab.date) : 'Kayıtlı sonuç yok.'}</p>}
+          <button className="mt-auto" onClick={()=>navigate('Laboratuvar')}>Laboratuvara git</button>
+        </section>
+      </div>
+    </>}
+  </div>
+}
+
+function ProgressReport({data, close, back='Takibe dön'}:{data:Report, close:()=>void, back?:string}) {
   const {rows, plans, labs} = data
   useEffect(() => {
     const root = document.getElementById('root')!
@@ -249,7 +326,7 @@ function ProgressReport({data, close}:{data:Report, close:()=>void}) {
       onKeyDown={e => {if (e.key === 'Escape') close()}}>
     <article>
       <div className="report-tools print:hidden">
-        <button autoFocus onClick={close}>Takibe dön</button>
+        <button autoFocus onClick={close}>{back}</button>
         <nav aria-label="Rapor bölümleri">
           {sections.map(([id,label]) => <button key={id} onClick={() => {
             const heading = document.getElementById('report-'+id)

@@ -2,6 +2,10 @@
 
 ## Masaüstünde deneme
 
+**Yedekler → Kayıt bütünlüğü → Denetimi başlat** etkin danışan dosyasını salt okunur açar. SQLite bütünlüğü, şema, yabancı anahtarlar, tüm vaka sürümleri ve v3 çalışma kayıtlarının okunabilirliği denetlenir. Sonuç dosya sürümünü, danışan ve vaka sürümü sayılarını gösterir. Bu denetim yedeğin geri yüklenebildiğini veya klinik doğruluğu kanıtlamaz.
+
+Denetim başarısız olursa diğer işlemlerin bitmesini bekle ve dosyayı oluşturan Windows profilinde tekrar dene. SQLite yardımcı dosyalarını silme. Sorun sürerse **Parolalı yedeği incele** veya **Günlük kopyaları incele** ile ayrı bir hedefe kurtarma seçeneklerini aç. Etkin dosya kendiliğinden değiştirilmez.
+
 29 Aralık 2026 · Yalnız Windows, v1–v3 ve kurgusal eğitim kayıtları. Yeni deneme paketinde **Yedekler** ekranı bulunur. Kurulu eski kopya kendiliğinden güncellenmez. Deneme paketi ve kaynak koddan çalışan konsol farklı veri klasörleri kullanır.
 
 ### Parolalı dosya

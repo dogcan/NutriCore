@@ -11,9 +11,9 @@ Menü 37 yalnız Windows’ta kurgusal eğitim vakaları içindir. Kullanıcı v
 
 ## İsteğe bağlı danışan şeması v2
 
-Varsayılan v1 dosyaları kendiliğinden değişmez. [Çevrimdışı geçiş ve tam yedekleme kılavuzu](client-migration.md) ayrı dosya üzerinden geçişi anlatır.
+Yeni bir profilde ilk onaylı kayıt v3 dosyası oluşturur. Mevcut v1 ve v2 dosyaları kendiliğinden değişmez. [Çevrimdışı geçiş ve tam yedekleme kılavuzu](client-migration.md) ayrı dosya üzerinden geçişi anlatır.
 
-- **37 → 8** açık v2 danışanına yeni vaka sürümü ekler. Aynı kimlik korunur. Daha önce kaydedilen vaka sürümleri kalır. Vaka sürümü diyet revizyonu içermez.
+- **37 → 8** açık v2 veya v3 danışanına yeni vaka sürümü ekler. Aynı kimlik korunur. Daha önce kaydedilen vaka sürümleri kalır. Vaka sürümü diyet revizyonu içermez.
 - Başka bir oturum daha yeni sürüm kaydettiyse güncelleme reddedilir. Açık taslağı korumak için 37 → 1 ile ayrı kopya alabilirsin. Konsolda aynı kaydı seçmek açık taslağa döner. En güncel sürümü almak için kaydedilmemiş çalışmalarını koruduktan sonra yeni oturum aç.
 - **37 → 3** v2 dosyasında seçilen danışanın tüm vaka sürümlerini tek şifreli yedeğe alır. **37 → 4** yalnız son sürümü oturuma getirir. **37 → 9** tüm geçmişi yeni danışan ve sürüm kimlikleriyle v2 dosyasına aktarır. Eski tek vakalık yedekler de bir sürüm olarak alınabilir.
 - **37 → 5** v2 danışanını bütün vaka sürümleriyle birlikte siler. Mevcut yedekler ayrı kalır. İlk kayıt ve kopya oluşturma seçenekleri iki şemada da çalışır.

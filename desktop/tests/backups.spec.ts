@@ -14,6 +14,13 @@ test.beforeEach(async ({page}) => {
             if (!payload.confirmed || payload.repeat!==payload.password) throw Error('confirmation')
             return {counts:[2,4,12]}
           case 'backup_check': return {counts:[2,4,12],schema:3,fingerprint:'verified'}
+          case 'backup_verify_active':
+            if ((window as any).legacy) return {schema:2,clients:2,revisions:5,stamp:'checked'}
+            return state.actions.filter(action=>action==='backup_verify_active').length===1
+              ? {schema:3,clients:2,revisions:5} : {error:'Danışan dosyası doğrulanamadı.'}
+          case 'backup_prepare_v3':
+            if (!payload.confirmed || payload.stamp!=='checked' || payload.backup===payload.target) throw Error('invalid')
+            return {schema:3,clients:2,revisions:5}
           case 'backup_restore':
             if (!payload.confirmed || payload.fingerprint!=='verified') throw Error('preview missing')
             return {counts:[2,4,12]}
@@ -27,6 +34,45 @@ test.beforeEach(async ({page}) => {
     }})
   })
   await page.goto('/')
+})
+
+test('active verification clears stale success and opens recovery without writing',async ({page})=>{
+  const button = (name:string)=>page.getByRole('button',{name,exact:true})
+  await button('Yedekler').click()
+  await button('Kayıt bütünlüğü').click()
+  await button('Denetimi başlat').click()
+  await expect(page.getByText('Denetim başarılı · v3 · 2 danışan · 5 vaka sürümü')).toBeVisible()
+  await button('Denetimi başlat').click()
+  await expect(page.getByRole('alert')).toContainText('doğrulanamadı')
+  await expect(page.getByText(/Denetim başarılı/)).toHaveCount(0)
+  await button('Parolalı yedeği incele').click()
+  await expect(button('Yedeği doğrula')).toBeDisabled()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  expect(await page.evaluate(()=>(window as any).backupTest.actions.filter((a:string)=>a.startsWith('backup_'))))
+    .toEqual(['backup_verify_active','backup_verify_active'])
+})
+
+test('legacy upgrade requires separate targets and explicit consent',async ({page})=>{
+  await page.evaluate(()=>{(window as any).legacy=true})
+  const button = (name:string)=>page.getByRole('button',{name,exact:true})
+  await button('Yedekler').click()
+  await button('Kayıt bütünlüğü').click()
+  const create = button('Yedek ve v3 kopyası oluştur')
+  await expect(create).toHaveCount(0)
+  await button('Denetimi başlat').click()
+  await page.getByLabel('Özgün sürüm yedeği (.sqlite3)').fill('C:/Trial/legacy.sqlite3')
+  const target=page.getByLabel('Yeni v3 dosyası (.sqlite3)')
+  await target.fill('C:/Trial/LEGACY.sqlite3')
+  await expect(create).toBeDisabled()
+  await target.fill('C:/Trial/new.sqlite3')
+  page.once('dialog', dialog=>dialog.dismiss())
+  await create.click()
+  await expect(target).toHaveValue('C:/Trial/new.sqlite3')
+  page.once('dialog', dialog=>dialog.accept())
+  await create.click()
+  await expect(page.getByRole('status')).toContainText('Yedek ve v3 kopyası doğrulandı')
+  await expect(create).toHaveCount(0)
+  expect(await page.evaluate(()=>(window as any).backupTest.actions.filter((a:string)=>a==='backup_prepare_v3'))).toHaveLength(1)
 })
 
 test('portable backup requires two matching entries and clears both fields',async ({page})=>{

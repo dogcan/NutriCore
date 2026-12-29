@@ -1,5 +1,23 @@
 # NutriCore masaüstü
 
+## Gün toplamı ve hedefler
+
+Hedef içeren bir plan açıldığında porsiyon düzenlemeleriyle karşılaştırma yenilenir. Her satırın ölçeği sıfırdan başlar ve hedef üst sınırı ile gün toplamının büyük olanında biter. Nokta gün toplamını, çizgi tek hedefi, bant hedef aralığını gösterir. Fark aralık içinde sıfırdır, dışında en yakın sınıra göre hesaplanır. Yüzde yalnız pozitif tek hedefte gösterilir. Eksik veride veya ölçek bütünüyle sıfırsa grafik çizilmez. Hedefler kayıt gününe aittir. Şablonlar hedefleri devralmaz.
+
+## Arşivden menü şablonu kullanma
+
+V3 danışanının menü editöründe tekrar kullanacağın menüye ayırt edici bir başlık ver. Boş öğünleri de saklamak için **Taslağı sakla** seçeneğini kullan. Aynı danışanın arşivinde başlığı ara, planı, öğünü veya taslağı seç ve **Şablon olarak kullan** düğmesine bas.
+
+Onay verdiğinde açık menü, düzenleme geçmişi ve bağlı formlar sıfırlanır. Otomatik taslak kapanır. Yeni plan bugünün tarihiyle açılır. Öğün sırası, saatler, gramajlar ve kayıtlı besin değerleri korunur. Katalog yenilenmez. Kaynak kaydın başlığı, notu ve hedefleri taşınmaz. Başlığı ve tarihi kontrol edip **Ayrı plan kaydet** ile yeni bir seri oluşturabilirsin. Kaynak arşiv kaydı korunur.
+
+Her öğünün altındaki **Öğünü kopyala** düğmesi aynı saat, besinler ve gramajlarla hemen altına bağımsız bir öğün ekler. Boş öğünler de kopyalanabilir. Yeni besinler seçili hale gelen kopyaya eklenir. Kopya gün toplamına dahil edilir. Kopyalamayı Ctrl+Z ile tek adımda geri alabilirsin.
+
+## Menüde geri alma ve yineleme
+
+Menü editöründe **Geri al** (Ctrl+Z) ve **Yinele** (Ctrl+Y veya Ctrl+Shift+Z) son 50 düzenleme için kullanılabilir. Öğün adı, saat ve gram alanlarında odak değişmeden yapılan yazım tek adım sayılır. Öğün ve besin ekleme, taşıma, silme, planı temizleme ve optimizasyon sonucunu uygulama da geçmişe girer. Yeni bir düzenleme yineleme listesini temizler. Arama, arşiv bilgileri ve klinik form alanları menü geçmişine girmez.
+
+Geçmiş yalnız açık oturumun belleğinde tutulur. Editöre bir arşiv kaydı yüklendiğinde veya vaka değiştiğinde sıfırlanır. Geri alma kayıtlı sürümleri silmez. Düzenlenen menü yeniden hesaplanır ve kaydedilmemiş olarak işaretlenir. Otomatik taslak kaydı açıksa geri alınan hali de taslağa yansır.
+
 Windows'ta README'deki derleme adımlarını uygula. Python 3.13 ve bağımlılıkları proje kökündeki .venv içinde bulunmalı. GNU araç zincirinde MinGW-w64 ve windres gerekir. Bu bilgisayarda araçlar %LOCALAPPDATA%\NutriCoreDev altında bulunur. Yeniden derlemek için PowerShell oturumunda şu yolları tanımlayabilirsin.
 
 ```powershell
@@ -16,6 +34,24 @@ Yerel derlemeden sonra proje kökünden desktop\src-tauri\target\debug\nutricore
 Düzenleme varsa vaka değiştirmeden önce onay istenir. İptal mevcut çalışmayı korur. Geçiş menü ve laboratuvar içeriklerini temizler. V3 plan arşivinde elle veya seçime bağlı otomatik [taslak kurtarma](client-workspace.md) bulunur. Kopya kaydet onay ister. İlk kayıt kimliği forma bağlanır. Mevcut kayıttan kopya üretmek aktif kimliği değiştirmez. Mevcut kopyayı değiştirmez. Kayıtlar ekranı yalnız açılabilir kopyaları listeler. Boy, yaş, cinsiyet veya ağırlık değişince eski kompozisyon temizlenir. Görüşme tarihi korunur. [Saklama koşulları](clients.md) geçerlidir.
 
 [V2 danışan dosyasında](client-migration.md) bir kayıt açıp düzenlediğinde **Vakayı güncelle** aynı danışana yeni vaka sürümü ekler. Çakışma olursa form korunur. **Kopya kaydet** açtığın sürümden ayrı bir danışan oluşturur. Yeni kopyayla çalışmak için Kayıtlar listesinden o kopyayı aç. Kaydetme işlemleri menü ve laboratuvar taslaklarını içermez. Tam yedekleme ve geçiş için uygulama kapalıyken bakım komutlarını kullan.
+
+## Yarım kalan vaka düzenlemesini kurtarma
+
+Kayıtlı bir v3 danışanını açıp **Vaka taslağını bu oturumda otomatik koru** seçeneğini işaretle. Son değişiklikten bir saniye sonra etiket, yaş, cinsiyet, boy ve ağırlık yerel olarak korunur. Eksik sayılar ve boş alanlar da taslakta kalabilir. Son başarılı kayıt zamanını kontrol et. Yazma tamamlanmadan kapanırsa son değişiklikler kaybolabilir.
+
+Uygulamayı açtığında **Kayıtlar** bölümünde **Vaka taslağı var** işaretli danışanı seç. **Vaka taslağını geri getir** ile alanları forma aktar. Kayıtlı vaka ancak **Vakayı güncelle** ile değişir. Başka bir vaka sürümüne taslak aktarılamaz.
+
+Otomatik korumayı kapatmak yeni yazmaları durdurur. Mevcut kopyayı silmek için **Korumalı taslağı sil** seçeneğini kullan. Açık form değişmez. Vaka değiştirirken veya uygulamadan çıkarken korumalı kopya saklanır. Yeni vaka sürümü kaydedildiğinde önceki sürümün taslağı kaldırılır. Ayrı kopya kaydetmek asıl danışanın taslağını silmez.
+
+Bu kopya aynı Windows profiline bağlıdır ve veritabanı yedeklerine dahil edilmez. İlk kaydı yapılmamış vakalar bu kapsamın dışındadır. Menü taslakları için [plan arşivini](client-workspace.md) kullan.
+
+## Görüşme ve laboratuvar taslakları
+
+Kayıtlı v3 danışanında **Danışan takibi** ve **Laboratuvar** ekranlarında otomatik korumayı ayrı ayrı açabilirsin. Her formun aynı vaka sürümünde bir yerel kopyası vardır. Son düzenlemeden bir saniye sonra yazma başlar. Kapanmadan önce son başarılı koruma zamanına bak. Yeniden açtığında **Kayıtlar** listesindeki taslak işaretlerini kontrol et. İlgili formda **Görüşme taslağını geri getir** veya **Laboratuvar taslağını geri getir** düğmesini kullan.
+
+Görüşmede yeni kayıt veya düzeltme seçimi, tarih ve elle girilen ölçümler saklanır. Laboratuvarda ölçüm, sınırlar ve elle girilen karşılaştırma alanları saklanır. Geçmiş ölçüm seçimini ve kaydetme tercihini yeniden yap. Referans ve karşılaştırma onaylarını tekrar kontrol et. Oturumdaki sonuç tablosu taslağa girmez.
+
+Formu sıfırlamak veya görüşmeden vazgeçmek korumalı kopyayı silmez. **Korumalı taslağı sil** yalnız o formun kopyasını kaldırır. Laboratuvar ölçümünü danışana kaydettiğinde aynı içeriğe sahip korumalı laboratuvar taslağı temizlenir. **Vakayı güncelle** ve **Görüşmeyi kaydet** yeni sürüm oluşturur. Önceki sürümün üç yerel taslağı da kaldırılacağından önce diğer formları gözden geçir.
 
 ## Danışan takibi
 

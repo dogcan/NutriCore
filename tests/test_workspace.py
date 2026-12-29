@@ -30,6 +30,8 @@ def ask(*values):
 @pytest.fixture
 def active(tmp_path, monkeypatch):
     monkeypatch.setattr(catalog, "ROOT", tmp_path)
+    with clients.database(create=True, writable=True):
+        pass
     key = clients.save(example())
     v1 = tmp_path / "clients.sqlite3"
     v2 = migration.migrate_v1_to_v2(v1, tmp_path / "backup1", tmp_path / "v2")
@@ -43,6 +45,38 @@ def active(tmp_path, monkeypatch):
     form, = respond({"action": "list"})
     assert form["workspace"] and form["id"] == key
     return key, form["revision"]
+
+
+@pytest.mark.windows_profile
+def test_active_check_includes_workspace_history(active):
+    workspace.store_lab(*active, LAB)
+    path = catalog.ROOT / "clients.sqlite3"
+    before = path.read_bytes()
+    request = {"action": "backup_verify_active"}
+    assert respond(request) == {"schema": 3, "clients": 1, "revisions": 1}
+    assert path.read_bytes() == before
+    with clients.database(writable=True) as db:
+        db.execute("UPDATE workspace_records SET payload=?", (b"invalid",))
+    damaged = path.read_bytes()
+    result = respond(request)
+    assert "doğrulanamadı" in result["error"]
+    assert active[0] not in str(result)
+    assert path.read_bytes() == damaged
+
+
+@pytest.mark.windows_profile
+def test_first_desktop_record_reopens_with_plan_and_measurement(tmp_path, monkeypatch):
+    monkeypatch.setattr(catalog, "ROOT", tmp_path)
+    form = {"name": "Kurgusal", "patient": example().patient.model_dump()}
+    saved = respond({"action": "save", "form": form, "confirmed": True})
+    assert saved["workspace"] and saved["revision"]
+    opened, = respond({"action": "list"})
+    owner = opened["id"], opened["revision"]
+    assert owner == (saved["id"], saved["revision"])
+    first = workspace.store_plan(*owner, plan())
+    lab, _ = workspace.store_lab(*owner, LAB)
+    assert workspace.records(*owner) == [first, lab]
+    assert migration.verify(tmp_path / "clients.sqlite3") == (3, 1, 1)
 
 
 def session(active):
@@ -117,6 +151,77 @@ def test_revision_conflict_restore_and_dates(active):
     clients.revise(*active, example().correct(weight_kg=80))
     with pytest.raises(clients.RevisionConflict):
         workspace.store_plan(*active, plan())
+
+
+def test_empty_slots_only_belong_to_valid_drafts():
+    slot = dict(position=0, name="Ara", at="10:30")
+    assert "empty_meals" not in plan().model_dump()
+    for values in ([slot, slot], [dict(slot, position=1)], [dict(slot, position=-1)],
+                   [dict(slot, name=" ")], [dict(slot, at="27:90")], []):
+        with pytest.raises(ValueError):
+            plan(kind="draft", entries=(), targets=(), empty_meals=values)
+    for kind in ("meal", "plan"):
+        with pytest.raises(ValueError):
+            plan(kind=kind, empty_meals=[slot])
+
+
+@pytest.mark.windows_profile
+def test_empty_draft_roundtrip_and_console_isolation(active, capsys):
+    original = workspace.store_plan(*active, plan())
+    slots = [dict(name="Ara", at="10:00", lines=[]), dict(name="Ara", at="", lines=[])]
+    data = dict(title="Yarın", date="2026-12-02", meals=slots, source=original.id, confirmed=True)
+    assert "error" in call(active, "plan_save", **data)
+    draft = call(active, "plan_save", **data, kind="draft")
+    assert call(active, "plan_open", id=draft["id"])["meals"] == slots
+    assert "error" in call(active, "plan", meals=slots)
+    assert migration.verify(catalog.ROOT / "clients.sqlite3") == (3, 1, 1)
+    current = session(active)
+    current.workspace.daily_plan[:] = plan().entries
+    archive_menu(ask("2", "1"), current)
+    assert "yalnız boş öğünlerden" in capsys.readouterr().out
+    assert tuple(current.workspace.daily_plan) == plan().entries
+    meal, = call(active, "plan_open", id=original.id)["meals"]
+    assert call(active, "plan", meals=[meal], targetSource=draft["id"])["targets"]
+    bad = dict(data, meals=[dict(slots[0], at="25:40")])
+    assert "error" in call(active, "plan_save", **bad, kind="draft", clearDraft=draft["id"])
+    assert call(active, "plan_open", id=draft["id"])["meals"] == slots
+
+
+@pytest.mark.windows_profile
+def test_template_copy_keeps_snapshot_without_inheriting_targets(active):
+    original = workspace.store_plan(*active, plan())
+    opened = call(active, "plan_open", id=original.id)
+    copied = call(active, "plan_save", meals=opened["meals"], date="2026-12-29",
+                  title="Yeni plan", kind="plan", confirmed=True)
+    assert copied["series"] != opened["series"] and copied["version"] == 1
+    assert copied["source"] is None and copied["note"] == ""
+    source = call(active, "plan", meals=opened["meals"], targetSource=original.id)
+    result = call(active, "plan", meals=copied["meals"], targetSource=copied["id"])
+    assert source["targets"] and "targets" not in result
+    assert result["nutrients"] == source["nutrients"]
+    assert call(active, "plan_open", id=original.id) == opened
+
+
+@pytest.mark.windows_profile
+def test_mixed_draft_keeps_order_snapshot_indices_and_nutrients(active):
+    original = workspace.store_plan(*active, plan())
+    meal, = call(active, "plan_open", id=original.id)["meals"]
+    second = dict(meal, name="Akşam", at="19:00")
+    empty = dict(name="Ara", at="11:30", lines=[])
+    meals = [empty, meal, empty, second, dict(empty, at="")]
+    data = dict(title="Karışık", date="2026-12-02", confirmed=True, source=original.id)
+    draft = call(active, "plan_save", **data, meals=meals, kind="draft")
+    result = call(active, "plan_open", id=draft["id"])["meals"]
+    assert [(m["name"], m["at"]) for m in result] == [(m["name"], m["at"]) for m in meals]
+    filled = [m for m in result if m["lines"]]
+    assert [m["lines"][0]["snapshot"]["meal"] for m in filled] == [0, 1]
+    assert call(active, "plan", meals=filled) == call(active, "plan", meals=[meal, second])
+    restored = clients.restore_history(clients.backup(active[0]))
+    cloned = workspace.records(restored, clients.entries()[0][1])[-1]
+    assert call((restored, cloned.case_id), "plan_open", id=cloned.id)["meals"][2] == empty
+    final = call(active, "plan_save", **data, meals=filled, clearDraft=draft["id"])
+    assert len(final["meals"]) == 2
+    assert "error" in call(active, "plan_open", id=draft["id"])
 
 
 @pytest.mark.windows_profile
@@ -235,6 +340,8 @@ def test_draft_cleanup_is_atomic(active):
 @pytest.mark.windows_profile
 def test_workspace_migration_failure(tmp_path, monkeypatch):
     monkeypatch.setattr(catalog, "ROOT", tmp_path)
+    with clients.database(create=True, writable=True):
+        pass
     clients.save(example())
     v2 = migration.migrate_v1_to_v2(tmp_path / "clients.sqlite3", tmp_path / "old", tmp_path / "v2")
     before = v2.read_bytes()

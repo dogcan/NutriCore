@@ -150,6 +150,8 @@ def plan_request(payload):
             from app.services.workspace import find, records
             saved = records(payload["client"], payload["case"])
             source = find(saved, payload["targetSource"])
+            if source.content.kind == "draft" and not source.content.entries and source.content.source_id:
+                source = find(saved, source.content.source_id, ("plan", "meal"))
             return render(resolve_entries(payload, saved), targets=source.content.targets)
         entries = resolve_entries(payload)
         return render(entries) if action == "plan" else render(entries, payload["scenario"], module=action)
