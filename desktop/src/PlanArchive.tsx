@@ -24,9 +24,14 @@ function Changes({owner, selected}:{owner:Owner, selected:Info}) {
 
   if (error) return <p role="alert">{error}</p>
   if (!rows) return <p role="status">Sürümler karşılaştırılıyor…</p>
+  const added = rows.filter(row => row.before == null).length
+  const removed = rows.filter(row => row.after == null).length
   return <div className="mt-4 text-sm" aria-live="polite">
     <h4 className="font-semibold">{selected.title} · v{selected.version-1} → v{selected.version}</h4>
     {!rows.length && <p>Öğünlerde besin veya gramaj değişikliği yok.</p>}
+    {rows.length > 0 && <p className="muted my-2">
+      {added} satır eklendi · {removed} satır çıkarıldı · {rows.length-added-removed} satırda gramaj değişti
+    </p>}
     {rows.map((r,i)=><div key={i} className="nutrient wrap-anywhere">
       <span>{r.meal} {r.at}{r.occurrence>1 && ' ('+r.occurrence+')'} · {r.food}
         {r.fdc && ' · FDC '+r.fdc}{r.recipe != null && ' · Tarif '+r.recipe+' v'+r.revision}</span>
@@ -50,6 +55,8 @@ export function PlanArchive({owner, meals, load, onEdit, busy, lock}:Props) {
   const [list,setList] = useState<Info[]>([])
   const [showChanges,setShowChanges] = useState(false)
   const [selection,setSelection] = useState('')
+  const [query,setQuery] = useState('')
+  const [filter,setFilter] = useState('all')
   const [opened,setOpened] = useState<Info>()
   const [error,setError] = useState('')
   const [status,setStatus] = useState('')
@@ -59,11 +66,32 @@ export function PlanArchive({owner, meals, load, onEdit, busy, lock}:Props) {
   const lastSave = useRef<string | undefined>(undefined)
   const signature = JSON.stringify([date,title,note,meals,owner.case])
   const [refresh,setRefresh] = useState(0)
-  const selected = list.find(x=>x.id===selection)
-  const latest = selected && list.find(x=>x.series===selected.series)
+  const newest = new Map<string,Info>()
+  for (const item of list) {
+    if (item.kind !== 'plan') continue
+    const previous = newest.get(item.series)
+    if (!previous || previous.version < item.version) newest.set(item.series,item)
+  }
+  const normalize = (text:string) => text.normalize('NFC').toLocaleLowerCase('tr-TR')
+  const terms = normalize(query.trim()).split(/\s+/)
+  const visible = list.filter(item => {
+    if (filter === 'latest' ? newest.get(item.series) !== item :
+        filter !== 'all' && item.kind !== filter) return false
+    const text = normalize([item.title,item.date,item.note,item.series.slice(0,8),'v'+item.version].join(' '))
+    return terms.every(term => text.includes(term))
+  })
+  const selected = visible.find(x=>x.id===selection)
+  const latest = selected && newest.get(selected.series)
   const base = opened?.kind==='draft' ? list.find(x=>x.id===opened.source) : opened
   const filled = meals.filter(m=>m.lines.length)
   const disabled = owner.blocked || busy || writing
+
+  function filterArchive(text:string, kind:string) {
+    setQuery(text)
+    setFilter(kind)
+    setSelection('')
+    setShowChanges(false)
+  }
 
   useEffect(()=>{
     let active = true
@@ -125,6 +153,8 @@ export function PlanArchive({owner, meals, load, onEdit, busy, lock}:Props) {
       lastAuto.current=undefined
       setShowChanges(false)
       setOpened(result)
+      setQuery('')
+      setFilter('all')
       setSelection(result.id)
       setTitle(result.title)
       setDate(result.date)
@@ -156,10 +186,25 @@ export function PlanArchive({owner, meals, load, onEdit, busy, lock}:Props) {
         <label className="flex items-center gap-2"><input type="checkbox" checked={auto}
           onChange={e=>{lastSave.current=undefined;setAuto(e.target.checked)}}/>Otomatik taslak</label>
       </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label>Arşivde ara<input autoComplete="off" spellCheck={false} value={query}
+          placeholder="Başlık, tarih, not veya seri" onChange={e=>filterArchive(e.target.value,filter)}/></label>
+        <label>Arşiv görünümü<select value={filter} onChange={e=>filterArchive(query,e.target.value)}>
+          <option value="all">Tüm kayıtlar</option>
+          <option value="latest">Planların son sürümleri</option>
+          <option value="plan">Tüm plan sürümleri</option>
+          <option value="draft">Taslaklar</option>
+          <option value="meal">Öğünler</option>
+        </select></label>
+      </div>
+      {(query || filter !== 'all') && <div className="my-2 flex flex-wrap items-center gap-3">
+        <span role="status">{visible.length ? visible.length+' / '+list.length+' kayıt' : 'Eşleşen arşiv kaydı yok.'}</span>
+        <button type="button" onClick={()=>filterArchive('','all')}>Filtreleri temizle</button>
+      </div>}
       <label>Planlar ve sürümler
-        <select value={selection} onChange={e=>{setShowChanges(false); setSelection(e.target.value)}}>
+        <select value={selected?.id ?? ''} onChange={e=>{setShowChanges(false); setSelection(e.target.value)}}>
           <option value="">Kayıt seç</option>
-          {list.map(x=><option key={x.id} value={x.id}>
+          {visible.map(x=><option key={x.id} value={x.id}>
             {titles[x.kind]} · {x.date} · {x.title} · {x.series.slice(0,8)} v{x.version} · {x.note} · {new Date(x.created).toLocaleString('tr-TR')}
           </option>)}
         </select>

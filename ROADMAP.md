@@ -25,6 +25,12 @@ Windows CI tüm testleri ve [paketli hesap aktarımını](docs/windows-trial.md)
 | [Taşınabilir yedek](docs/portable-backup.md) | Konsol ve masaüstünde v1–v3 için deneysel, günlük profil kopyası isteğe bağlı | Yeni masaüstü paketinde ikinci hesapla dönüş ve bağımsız güvenlik incelemesi tamamlanır |
 | Dağıtım | [Lisans ve dağıtım kararları](docs/distribution.md) açık | Lisans, üçüncü taraf bildirimleri ve imzalama kararı kaydedilir |
 
+## v1.0 için önerilen kabul ölçütleri
+
+- Aynı etiketli iki kurgusal danışanı tarih ve kısa kimlikle ayır. Vaka geçişini iptal edince açık danışan ve kaydedilmemiş taslaklar korunmalı.
+- Seçilen danışanın menüsünü kaydet, yeni sürüm oluştur ve önceki sürümle karşılaştır. Danışan değişince başka bir kişiye ait plan veya ölçüm görünmemeli.
+- Kurulu uygulamayı kapatıp açtıktan sonra son kaydı ve planı doğrula. İkinci profilde parolalı yedekten ayrı dosyaya dönüşü kurulu arayüz üzerinden tekrarla.
+
 ## Belgeler
 
 - [Danışan kimliği ve oturum](docs/clients.md), [v2 geçmişi ve profil kaybı](docs/client-migration.md), [v3 çalışma alanı](docs/client-workspace.md)

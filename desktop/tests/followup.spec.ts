@@ -7,10 +7,11 @@ test('dated measurements, draft protection and owner isolation', async ({page}) 
     const b = {...a,id:'b',name:'Vaka B',revision:'b1',patient:{...patient,weight_kg:78}}
     const rows = [
       {day:'2025-01-01',values:{weight_kg:'92',Kavrama:'0'},fluid:'clear'},
-      {day:'2025-01-08',values:{weight_kg:'91'},fluid:'clear'},
+      {day:'2025-01-08',values:{weight_kg:'91',Kavrama:null},fluid:'clear'},
       {day:a.day,values:{weight_kg:'90',Kavrama:'21'},fluid:'clear'}
     ]
     let attempt = 0
+    let loads = 0
     Object.assign(window,{__TAURI_INTERNALS__:{invoke:async (_:string,{payload}:any) => {
       if (payload.action === 'list') return [a,b]
       if (payload.action === 'summary') return {bmi:'25',category:'Test',low:'50',high:'80',within:false}
@@ -19,8 +20,12 @@ test('dated measurements, draft protection and owner isolation', async ({page}) 
         return {name:a.name,client:a.id,workspace:true,rows:rows.map((row,i)=>({...row,revision:i+1})),
           plans:[{...link,title:'Örnek plan',version:2,targets:[
             {code:'energy',unit:'kcal',low:'300',high:'300',status:'altında',difference:'-60',percent:'80'}],
-            nutrients:[{code:'energy',name:'Enerji',unit:'kcal',value:'240',gaps:[]}]}],
-          labs:[{...link,test:'Ölçüm A',unit:'mg/L',value:'2,05001',lab:'X',sample:'Serum',reference:'≥ 0'}]}
+            nutrients:[{code:'energy',name:'Enerji'+'X'.repeat(90),unit:'kcal',value:'240',gaps:[]}]}],
+          labs:Array.from({length:24},(_,i)=>({...link,test:i ? 'Örnek '+i : 'Ölçüm A',
+            unit:'mg/L',value:'2,05001',lab:'X',sample:'Serum',reference:'≥ 0'}))}
+      }
+      if (payload.action === 'followup_list' && ++loads === 1) {
+        return {error:'Geçici hata'}
       }
       if (payload.action === 'followup_list') return {today:'2025-04-01',composition:null,
         rows:payload.client === 'a' ? rows : [{day:b.day,values:{weight_kg:'78'},fluid:'clear'}]}
@@ -41,18 +46,33 @@ test('dated measurements, draft protection and owner isolation', async ({page}) 
   await nav('Kayıtlar')
   await page.getByRole('button',{name:/^Vaka A /}).click()
   await track()
+  await button('Tekrar dene').click()
   await button('Gelişim raporu').click()
   const report = page.getByRole('dialog')
   await expect(report).toContainText('240 kcal')
   await expect(report).toContainText('altında · -60 kcal · %80')
   await expect(report).toContainText('Ölçüm A · 2,05001')
+  await expect(report).toContainText('01.01.2025 – 01.03.2025')
+  await expect(report).toContainText('1 günlük plan · 24 laboratuvar sonucu')
+  const navigation = report.getByRole('navigation')
+  await navigation.getByText('Laboratuvar').click()
+  await expect(report.locator('#report-labs')).toBeFocused()
+  await expect(report.locator('#report-labs')).toBeInViewport()
+  await navigation.getByText('Planlar').click()
+  await expect(report.locator('#report-plans')).toBeFocused()
+  await expect(report.getByRole('table')).toBeInViewport()
+  expect(await report.evaluate(el=>el.scrollWidth <= el.clientWidth)).toBe(true)
   await expect(report.locator('circle')).toHaveCount(5)
   await page.emulateMedia({media:'print'})
   await expect(page.locator('#root')).toBeHidden()
   await expect(report.locator('button').first()).toBeHidden()
+  await expect(navigation).toBeHidden()
+  await expect(report.locator('thead')).toHaveCSS('display','table-header-group')
+  await expect(report.locator('figure').first()).toHaveCSS('break-inside','avoid')
   await expect(report).toBeVisible()
   const pdf = await page.pdf({format:'A4'})
   expect(pdf.toString('ascii',0,5)).toBe('%PDF-')
+  expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)?.length).toBeGreaterThan(1)
   await page.emulateMedia({media:'screen'})
   await button('Takibe dön').click()
   const points = page.locator('.visit-chart circle')
@@ -63,6 +83,17 @@ test('dated measurements, draft protection and owner isolation', async ({page}) 
   await expect(points).toHaveCount(2)
   await expect(page.locator('.visit-chart line[stroke-width]')).toHaveCount(0)
   await expect(page.locator('.visits tbody')).toContainText('0Girdi')
+  const start = page.getByRole('combobox',{name:'Başlangıç tarihi',exact:true})
+  const summary = page.locator('.visits [role=status]')
+  await expect(summary).toContainText('2 / 3 görüşmede kayıtlı')
+  await start.selectOption('2025-01-08')
+  await expect(summary).toContainText('1 / 2 görüşmede kayıtlı')
+  await expect(points).toHaveCount(1)
+  await expect(page.locator('.visits tbody tr')).toHaveCount(2)
+  await button('Gelişim raporu').click()
+  await expect(report.locator('circle')).toHaveCount(5)
+  await button('Takibe dön').click()
+  await expect(start).toHaveValue('2025-01-08')
   await button('Yeni görüşme').click()
   const weight = page.getByLabel('Görüşme ağırlığı (kg)')
   await expect(weight).toHaveValue('')
@@ -80,12 +111,15 @@ test('dated measurements, draft protection and owner isolation', async ({page}) 
   await expect(weight).toHaveValue('88.5')
   await button('Görüşmeyi kaydet').click()
   await expect(points).toHaveCount(4)
+  await expect(start).toHaveValue('')
   await expect(button('Yeni görüşme')).toBeDisabled()
   await expect(page.locator('.visits tbody')).toContainText('88,5')
+  await start.selectOption('2025-04-01')
   await nav('Kayıtlar')
   await page.getByRole('button',{name:/^Vaka B /}).click()
   await track()
   await expect(points).toHaveCount(1)
+  await expect(start).toHaveValue('')
   await expect(page.locator('.visits tbody')).toContainText('78')
   await expect(page.locator('.visits tbody')).not.toContainText('88,5')
 })

@@ -34,7 +34,7 @@ function display(n: number) {
 const dateText = (day: string) => day.split('-').reverse().join('.')
 
 function Chart({rows, metric}: {rows: Row[], metric: string}) {
-  const series = rows.map(r => Number(r.values[metric]))
+  const series = rows.map(r => r.values[metric] == null ? NaN : Number(r.values[metric]))
   const values = series.filter(Number.isFinite)
   if (!values.length) return <p className="muted my-5">Bu ölçüm henüz kaydedilmedi.</p>
   const start = Date.parse(rows[0].day)
@@ -78,6 +78,8 @@ export function FollowUp({active, form, busy, dirty, drafts, onBusy, onDraft, on
   const [history, setHistory] = useState<History>()
   const [error, setError] = useState('')
   const [metric, setMetric] = useState('weight_kg')
+  const [startDay, setStartDay] = useState('')
+  const [retry, setRetry] = useState(0)
   const [fields, setFields] = useState<Fields>()
   const {id, revision, patient} = form
 
@@ -89,11 +91,16 @@ export function FollowUp({active, form, busy, dirty, drafts, onBusy, onDraft, on
       .then(data => { if (current) setHistory(data) })
       .catch(e => { if (current) setError(message(e)) })
     return () => { current = false }
-  }, [active, id, revision, history])
+  }, [active, id, revision, history, retry])
 
   if (!id || !revision) return <section>Takip için Kayıtlar bölümünden v2 veya v3 danışanını aç. İlk kayıt için Değerlendirme bölümünü kullan.</section>
-  if (!history) return error ? <p role="alert">{error}</p> : <p>Görüşmeler açılıyor…</p>
+  if (!history) return error ? <div role="alert">{error}
+    <button className="ml-3" onClick={() => setRetry(n => n + 1)}>Tekrar dene</button>
+  </div> : <p>Görüşmeler açılıyor…</p>
   const {rows, today, composition} = history
+  const visible = startDay ? rows.filter(row => row.day >= startDay) : rows
+  const measured = visible.filter(row => row.values[metric] != null)
+  const latest = measured[measured.length - 1]
   const last = rows[rows.length-1]
   const correct = fields?.mode === 'correct'
 
@@ -187,15 +194,25 @@ export function FollowUp({active, form, busy, dirty, drafts, onBusy, onDraft, on
     <section>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3>Ölçüm geçmişi</h3>
+        <label>Başlangıç tarihi<select value={startDay} onChange={e => setStartDay(e.target.value)}>
+          <option value="">Tüm görüşmeler</option>
+          {rows.slice(1).reverse().map(row =>
+            <option key={row.day} value={row.day}>{dateText(row.day)}</option>)}
+        </select></label>
         <label>Grafikte göster<select value={metric} onChange={e => setMetric(e.target.value)}>
           {Object.entries(metrics).map(([k,v]) => <option key={k} value={k}>{v}</option>)}
         </select></label>
       </div>
-      <Chart rows={rows} metric={metric}/>
+      <div role="status" className="my-3">
+        <strong>{metrics[metric]} · {measured.length} / {visible.length} görüşmede kayıtlı</strong>
+        {latest && <p>Son ölçüm · {dateText(latest.day)} · {display(Number(latest.values[metric]))} · {origin(latest, metric)}</p>}
+        {startDay && <p className="muted">Başlangıç tarihi yalnızca bu grafik ve tabloyu sınırlar. Gelişim raporu tüm görüşmeleri içerir.</p>}
+      </div>
+      <Chart rows={visible} metric={metric}/>
       <p className="muted text-sm mb-4">Her tarihin son kaydı gösterilir. Eksik ölçümler boş kalır. Sıvı durumu, yöntem ve cihazı karşılaştırmadan önce kontrol et.</p>
       <div className="overflow-auto"><table>
         <thead><tr><th>Tarih</th><th>{metrics[metric]}</th><th>Kaynak</th><th>Sıvı</th><th>Yöntem ve cihaz</th></tr></thead>
-        <tbody>{[...rows].reverse().map(row => <tr key={row.day}>
+        <tbody>{[...visible].reverse().map(row => <tr key={row.day}>
           <td>{dateText(row.day)}</td>
           <td>{row.values[metric] == null ? '—' : display(Number(row.values[metric]))}</td>
           <td>{row.values[metric] == null ? '—' : origin(row,metric)}</td>
@@ -224,29 +241,45 @@ function ProgressReport({data, close}:{data:Report, close:()=>void}) {
     return () => { root.inert = false }
   }, [])
   const link = (item:Link) => dateText(item.visit)+' görüşmesi · vaka sürümü '+item.revision
+  const sections = [
+    ['visits','Görüşmeler'], ['charts','Grafikler'],
+    ...(data.workspace ? [['plans','Planlar'],['labs','Laboratuvar']] : [])
+  ]
   return <div className="progress-report visits" role="dialog" aria-modal="true" aria-label="Gelişim raporu"
       onKeyDown={e => {if (e.key === 'Escape') close()}}>
     <article>
-      <div className="flex gap-2 justify-end print:hidden">
+      <div className="report-tools print:hidden">
         <button autoFocus onClick={close}>Takibe dön</button>
+        <nav aria-label="Rapor bölümleri">
+          {sections.map(([id,label]) => <button key={id} onClick={() => {
+            const heading = document.getElementById('report-'+id)
+            heading?.focus({preventScroll:true})
+            heading?.scrollIntoView({block:'start'})
+          }}>{label}</button>)}
+        </nav>
         <button className="primary" onClick={() => window.print()}>Yazdır / PDF kaydet</button>
       </div>
-      <h1>NutriCore · Gelişim raporu</h1>
-      <p>{data.name} · {data.client.slice(0,8)} · {rows.length} görüşme</p>
+      <div className="report-heading">
+        <h1>NutriCore · Gelişim raporu</h1>
+        <p><strong>{data.name}</strong> · {data.client.slice(0,8)} · {rows.length} görüşme</p>
+        {rows.length > 0 && <p>Görüşme dönemi · {dateText(rows[0].day)}
+          {rows.length > 1 && ' – '+dateText(rows[rows.length-1].day)}</p>}
+        {data.workspace && <p>{plans.length} günlük plan · {labs.length} laboratuvar sonucu</p>}
+      </div>
       <p className="muted">Eğitim ve karar desteği içindir. Tanı koymaz. Yalnız kayıtlı verileri içerir.</p>
-      <h2>Görüşmeler</h2>
+      <h2 id="report-visits" tabIndex={-1}>Görüşmeler</h2>
       {rows.map(r => <div className="report-entry" key={r.day}>
         <strong>{dateText(r.day)} · vaka sürümü {r.revision}</strong>
         <p>{[fluids[r.fluid],r.method,r.device].filter(Boolean).join(' · ')}</p>
         <p>{Object.keys(metrics).filter(k => r.values[k] != null).map(k =>
           metrics[k]+' '+display(Number(r.values[k]))+' ('+origin(r,k)+')').join(' · ')}</p>
       </div>)}
-      <h2>Ölçüm grafikleri</h2>
+      <h2 id="report-charts" tabIndex={-1}>Ölçüm grafikleri</h2>
       <p>Eksik ölçümler boş bırakılır. Sıvı durumunu, yöntemi ve cihazı karşılaştırmadan önce kontrol et.</p>
       {Object.keys(metrics).filter(k => rows.some(r => r.values[k] != null)).map(k =>
         <figure key={k}><figcaption>{metrics[k]}</figcaption><Chart rows={rows} metric={k}/></figure>)}
       {!data.workspace ? <p>Plan ve laboratuvar arşivi için v3 gerekir.</p> : <>
-        <h2>Beslenme planları · son sürümler</h2>
+        <h2 id="report-plans" tabIndex={-1}>Beslenme planları · son sürümler</h2>
         {plans.some(p => p.targets.length > 0) && <p className="muted">
           Karşılaştırma, plan kaydedildiğindeki hedeflere dayanır. Fark aralık içinde sıfırdır,
           dışında en yakın sınıra göre hesaplanır. Yüzde yalnız pozitif tek değerli hedeflerde gösterilir.
@@ -269,7 +302,7 @@ function ProgressReport({data, close}:{data:Report, close:()=>void}) {
                 </> : '—'}</td>}</tr>
             })}</tbody></table>
         </div>)}
-        <h2>Laboratuvar sonuçları</h2>
+        <h2 id="report-labs" tabIndex={-1}>Laboratuvar sonuçları</h2>
         {labs.length ? <p>{labs[0].note}</p> : <p>Kayıtlı sonuç yok.</p>}
         {labs.map((l,i) => <div className="report-entry" key={i}>
           <strong>{dateText(l.date)} · {l.test} · {l.value} {l.unit}</strong>

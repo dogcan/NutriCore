@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ChartLine, Utensils, Activity, ArrowRight, BookOpen, Check, ChevronRight, ClipboardList, Database, FlaskConical, FolderOpen, Leaf, Moon, Plus, Save, Sun, UserRound } from 'lucide-react'
 import { OwnerContext, example, Form, message, request, Summary } from './api'
@@ -31,6 +31,34 @@ function Result({ result }: { result: Summary }) {
   </>
 }
 
+function RecordList({records, current, open}: {
+  records: Form[], current?: string, open: (record: Form) => void
+}) {
+  const [query, setQuery] = useState('')
+  const normalize = (value:string) => value.normalize('NFC').toLocaleLowerCase('tr-TR')
+  const terms = normalize(query.trim()).split(/\s+/)
+  const matches = records.filter(record => {
+    const label = normalize([record.name, record.day, record.id?.slice(0,8)].join(' '))
+    return terms.every(term => label.includes(term))
+  })
+  return <>
+    <div className="flex items-center gap-3 mb-3">
+      <input type="search" autoComplete="off" spellCheck={false} className="min-w-0 flex-1"
+        aria-label="Kayıtlarda ara" placeholder="Vaka etiketi, tarih veya kısa kimlik"
+        value={query} onChange={event => setQuery(event.target.value)}/>
+      {query && <button onClick={() => setQuery('')}>Aramayı temizle</button>}
+    </div>
+    <p role="status" className="muted mb-3">{matches.length
+      ? matches.length + ' / ' + records.length + ' kayıt'
+      : 'Eşleşen kayıt yok. Aramayı değiştir veya temizle.'}</p>
+    {matches.map(item => <button className="record" key={item.id} onClick={() => open(item)}>
+      <UserRound/>{item.name}
+      {current && item.id === current && <strong className="text-sm">Açık danışan</strong>}
+      <span className="ml-auto muted">{item.day} · {item.id?.slice(0,8)}</span><ChevronRight/>
+    </button>)}
+  </>
+}
+
 function App() {
   const [dark, setDark] = useState(false)
   const [view, setView] = useState('Vaka değerlendirmesi')
@@ -39,6 +67,7 @@ function App() {
   const [error, setError] = useState('')
   const [listError, setListError] = useState('')
   const [records, setRecords] = useState<Form[]>()
+  const listRequest = useRef(0)
   const [saved, setSaved] = useState(false)
   const [busy, setBusy] = useState(false)
   const [warning, setWarning] = useState('')
@@ -99,11 +128,16 @@ function App() {
   }
 
   async function list() {
+    const token = ++listRequest.current
     setView('Kayıtlar')
     setRecords(undefined)
     setListError('')
-    try { setRecords(await request<Form[]>('list')) }
-    catch (e) { setListError(message(e)) }
+    try {
+      const result = await request<Form[]>('list')
+      if (token === listRequest.current) setRecords(result)
+    } catch (e) {
+      if (token === listRequest.current) setListError(message(e))
+    }
   }
 
   async function save(update = false) {
@@ -162,14 +196,12 @@ function App() {
           <h1>{view}</h1>
           <button disabled={busy} onClick={() => open({name:'', patient:{age:'',gender:'unknown',height_cm:'',weight_kg:''}})}><Plus/>Yeni vaka</button>
         </div>
-        {view === 'Kayıtlar' ? listError && <div role="alert">{listError}</div> : error && <div role="alert">{error}</div>}
+        {view === 'Kayıtlar' ? listError && <div role="alert">{listError} <button onClick={list}>Tekrar dene</button></div> : error && <div role="alert">{error}</div>}
         {view === 'Kayıtlar' ? <section>
           <h3 className="mb-4">Bu profilde açılabilen kopyalar</h3>
           {!records && !listError && 'Yükleniyor…'}
           {records?.length === 0 && 'Henüz açılabilir kayıt yok.'}
-          {records?.map(item => <button className="record" key={item.id} onClick={() => open(item)}>
-            <UserRound/>{item.name}<span className="ml-auto muted">{item.day} · {item.id?.slice(0,8)}</span><ChevronRight/>
-          </button>)}
+          {records && records.length > 0 && <RecordList records={records} current={form.id} open={open}/>}
           <p className="muted mt-5">Tam yedekler için Yedekler ekranını, tek vaka yedeği ve silme için konsolda Menü 37’yi kullan.</p>
         </section> : <div className="columns">
           <section>

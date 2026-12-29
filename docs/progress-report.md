@@ -2,6 +2,8 @@
 
 28 Aralık 2026 · Masaüstü · v0.9.0
 
+Önizleme başlığında ilk ve son görüşme tarihleri, v3 için son sürümleri gösterilen planların ve laboratuvar sonuçlarının sayısı yer alır. Bölüm düğmeleri yalnızca ekranda görünür. Yazdırma düzeni A4 ve 15 mm kenar boşluğu önerir. Yazıcı veya PDF ayarları sonucu değiştirebilir. Kaydetmeden önce sayfa geçişlerini ve uzun tablo satırlarını önizlemede kontrol et.
+
 ## Görüşme tarihi ve kayıt sürümü
 
 Örneğin 1 Ocak görüşmesinde bir plan kaydedilip ağırlık aynı gün düzeltilirse grafikte düzeltilmiş ağırlık görünür. Plan ilk sürüme bağlı kalır. Planın uygulanacağı tarih ve laboratuvarın ölçüm tarihi de görüşme tarihinden farklı olabilir. Tarihe göre eşleştirme eski kaydı yanlış görüşmeye bağlayabilir.
