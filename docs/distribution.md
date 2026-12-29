@@ -14,6 +14,16 @@ Parolalı yedekleme için yeni deneme paketi PyNaCl, cffi ve pycparser içerir. 
 
 ## Yayın kontrolü
 
+Paket testleri CPython ve sekiz Python bağımlılığının bildirdiği lisans dosyalarının boş olmadığını denetler. Buna libsodium bildirimi de dahildir. Metinlerin hukuki incelemesi ayrıca yapılmalıdır.
+
+Kurulum dosyasını çalıştırmadan önce güvenilir ve bağımsız bir kanaldan alınan SHA-256 değerini kullan. PowerShell örneğinde `$dosya` yerel kurulum yolunu, `$beklenen` bu değeri temsil eder.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File scripts/verify_installer.ps1 -Path $dosya -ExpectedSha256 $beklenen
+```
+
+Komut geçerli Authenticode imzası arar. Gösterilen imzalayanı beklenen yayıncıyla ayrıca karşılaştır. Yalnızca imzasız yerel deneme paketleri için `-AllowUnsignedTrial` eklenebilir. Bu seçenek özet uyuşmazlığını veya bozuk imzayı kabul etmez. Deneme sonucu yayın onayı sağlamaz.
+
 - İmzalama kimliği ve anahtar yönetimini proje sahibiyle belirle. Anahtarları depoya koyma. Kurulum dosyasının imzasını ayrı bir makinede doğrula.
 - Windows iş akışının başarılı çalışmasını, kullanıcı hesabıyla açılışı, kayıt kalıcılığını, yükseltmeyi, kaldırmayı ve ayrı hesapta geri yüklemeyi kaydet.
 - Gerçek danışan verileri için bağımsız güvenlik ve bilimsel doğrulama tamamlanmadı. Denemelerde yalnız kurgusal kayıt kullan.

@@ -1,4 +1,5 @@
 ﻿"""Optional post-build tests for the Windows trial executable and its bundled Python."""
+import hashlib
 import os
 import json
 from pathlib import Path
@@ -22,6 +23,50 @@ sys.addaudithook(guard)
 from app.services.desktop import main
 main()
 """
+
+
+def test_runtime_license_files():
+    from email.parser import BytesHeaderParser
+
+    runtime = RELEASE / "runtime"
+    assert (runtime / "LICENSE.txt").read_bytes().strip()
+    expected = {"pydantic", "pydantic-core", "annotated-types", "typing-extensions",
+                "typing-inspection", "pynacl", "cffi", "pycparser"}
+    for folder in (runtime / "packages").glob("*.dist-info"):
+        metadata = BytesHeaderParser().parsebytes((folder / "METADATA").read_bytes())
+        name = metadata["Name"].lower().replace("_", "-")
+        expected.remove(name)
+        declared = metadata.get_all("License-File", [])
+        assert declared, name
+        if name == "pynacl":
+            assert "licenses/LICENSE.libsodium.txt" in declared
+        for item in declared:
+            path = folder / "licenses" / item
+            assert path.resolve().is_relative_to(folder.resolve())
+            assert path.read_bytes().strip(), path
+    assert not expected
+
+
+def test_installer_verification(tmp_path):
+    script = RELEASE.parents[3] / "scripts/verify_installer.ps1"
+    installer = tmp_path / "NutriCoreTrial_0.0.0_x64-setup.exe"
+    version = json.loads((RELEASE.parents[2] / "package.json").read_text())["version"]
+    built = RELEASE / f"bundle/nsis/NutriCoreTrial_{version}_x64-setup.exe"
+    shutil.copyfile(built, installer)
+    digest = hashlib.sha256(installer.read_bytes()).hexdigest()
+
+    def verify(*flags):
+        return subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive",
+                               "-ExecutionPolicy", "RemoteSigned", "-File",
+                               script, "-Path", installer, "-ExpectedSha256", digest, *flags],
+                              capture_output=True, timeout=45)
+
+    rejected = verify()
+    assert rejected.returncode and b"Signature rejected" in rejected.stderr
+    assert verify("-AllowUnsignedTrial").returncode == 0
+    installer.write_bytes(b"changed")
+    changed = verify("-AllowUnsignedTrial")
+    assert changed.returncode and b"SHA256 mismatch" in changed.stderr
 
 
 def test_packaged_ui_and_reopen(tmp_path):
