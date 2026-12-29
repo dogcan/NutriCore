@@ -87,6 +87,8 @@ def test_corrupt_or_changed_copy_is_preserved(tmp_path, monkeypatch):
     item, = daily.status()["copies"]
     path = daily.folder() / item["id"]
     path.write_bytes(b"replaced")
+    assert item["available"]
+    assert daily.status()["copies"] == [dict(item, available=False)]
     target = tmp_path / "separate.sqlite3"
     assert "error" in respond(dict(action="backup_extract", confirmed=True, id=item["id"],
                                    target=str(target)))

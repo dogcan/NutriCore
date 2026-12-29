@@ -134,7 +134,7 @@ export function Backups({busy,onBusy,unsaved}:Props) {
                   await request('backup_extract',{id:copy.id,target,confirmed:true})
                   setInfo('Kopya doğrulanarak çıkarıldı. Etkin dosya değişmedi.')
                 })
-              }}>{copy.available?'Ayrı dosyaya çıkar':'Dosya bulunamadı'}</button>
+              }}>{copy.available?'Ayrı dosyaya çıkar':'Yedek doğrulanamadı'}</button>
             </div>)}
           </>}
         </> : <>

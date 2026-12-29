@@ -83,12 +83,19 @@ def store(base, enabled, entries):
         os.replace(path, base / "policy.bin")
 
 
+def available(path, expected):
+    try:
+        return digest(path) == expected
+    except (OSError, ValueError):
+        return False
+
+
 def status():
     base = folder()
     enabled, entries = load(base)
     return {"enabled": enabled, "keep": KEEP, "copies": [
-        {"day": day, "id": name, "available": (base / name).is_file()}
-        for day, name, _ in entries]}
+        {"day": day, "id": name, "available": available(base / name, checksum)}
+        for day, name, checksum in entries]}
 
 
 def set_enabled(enabled):

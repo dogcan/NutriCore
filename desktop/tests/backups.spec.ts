@@ -18,7 +18,9 @@ test.beforeEach(async ({page}) => {
             if (!payload.confirmed || payload.fingerprint!=='verified') throw Error('preview missing')
             return {counts:[2,4,12]}
           case 'backup_policy': state.enabled=payload.enabled
-          case 'backup_status': return {enabled:state.enabled,keep:7,copies:[]}
+          case 'backup_status': return {enabled:state.enabled,keep:7,copies:[
+            {day:'2026-01-01',id:'sample',available:false}
+          ]}
         }
         return {error:'Test'}
       }
@@ -79,6 +81,7 @@ test('daily copy is opt-in and a backup warning leaves the saved state intact',a
   await expect(page.getByRole('alert')).toContainText('Günlük yedek')
   await page.getByRole('button',{name:'Yedekler'}).click()
   await page.getByText('Günlük kopyalar').click()
+  await expect(page.getByRole('button',{name:'Yedek doğrulanamadı'})).toBeDisabled()
   await page.getByText('Etkinleştir').click()
   await expect(page.getByText('Otomatik kopyalama açık')).toBeVisible()
   await page.getByText('Bu oturumdaki teknik hatalar',{exact:false}).click()

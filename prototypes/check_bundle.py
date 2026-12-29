@@ -59,6 +59,7 @@ def test_installer_verification(tmp_path):
         return subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive",
                                "-ExecutionPolicy", "RemoteSigned", "-File",
                                script, "-Path", installer, "-ExpectedSha256", digest, *flags],
+                              env={**os.environ, "PSModulePath": str(tmp_path)},
                               capture_output=True, timeout=45)
 
     rejected = verify()

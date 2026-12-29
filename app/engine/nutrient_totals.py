@@ -1,6 +1,6 @@
 """Shared nutrient sums. Gaps are one-based input positions."""
 from dataclasses import dataclass
-from decimal import Decimal as D
+from decimal import Decimal as D, InvalidOperation
 
 
 @dataclass(frozen=True)
@@ -19,15 +19,24 @@ class Value:
         return None if self.gaps else self.amount
 
     def per100(self, grams):
-        return Value(None if self.amount is None else self.amount * 100 / grams,
+        mass = _mass(grams)
+        return Value(None if self.amount is None else self.amount * 100 / mass,
                      self.gaps, self.size)
+
+
+def _mass(grams):
+    try:
+        mass = D(str(grams))
+    except InvalidOperation as exc:
+        raise ValueError("Pozitif ve sonlu gram gerekli.") from exc
+    if not mass.is_finite() or mass <= 0:
+        raise ValueError("Pozitif ve sonlu gram gerekli.")
+    return mass
 
 
 def contribution(per_100g, grams):
     """Convert a reported amount to Decimal before scaling, preserving unknowns."""
-    mass = D(str(grams))
-    if not mass.is_finite() or mass <= 0:
-        raise ValueError("Pozitif ve sonlu gram gerekli.")
+    mass = _mass(grams)
     if per_100g is None:
         return None
     amount = D(str(per_100g))

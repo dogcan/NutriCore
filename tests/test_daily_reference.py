@@ -10,6 +10,25 @@ from app.engine.meal import Item, Line, Nutrient
 from app.engine.nutrient_totals import contribution, total
 
 
+@pytest.mark.parametrize("grams", ["0", "-0.01", "NaN", "Infinity", "-Infinity", "", None])
+def test_both_scaling_directions_require_valid_mass(grams):
+    for amount in (None, Decimal("0"), Decimal("12.5")):
+        with pytest.raises(ValueError, match="gram"):
+            contribution(amount, grams)
+        with pytest.raises(ValueError, match="gram"):
+            total([amount]).per100(grams)
+
+
+@pytest.mark.parametrize("grams", ["0.001", "99.999", "100", "100.001", "1250"])
+def test_usda_portion_scaling_preserves_unknowns(grams):
+    amount = contribution("12.5", grams)
+    assert Fraction(amount) == Fraction(grams) / 8
+    scaled = total([amount, None]).per100(grams)
+    assert scaled.amount == Decimal("12.5")
+    assert scaled.gaps == (2,)
+    assert scaled.complete_amount is None
+
+
 @pytest.mark.parametrize("values", tuple(product((None, "0", "137.0125"), repeat=3)))
 def test_partial_totals_and_portion_equivalence(values):
     # Each synthetic recipe weighs 250 g and has four portions.

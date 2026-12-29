@@ -21,6 +21,8 @@ Kurgusal vakalar ve geçici SQLite dosyalarıyla yapılan testler, geçmiş plan
 
 ## Besin ve reçete hesabı
 
+[USDA FoodData Central, Foundation Foods](https://fdc.nal.usda.gov/Foundation_Foods_Documentation/) porsiyon hesabında 100 g değerini porsiyon gramıyla çarpıp 100’e böler. `tests/test_daily_reference.py` bu işlemi kurgusal değerlerle ve kesir aritmetiğiyle kontrol eder. Ters dönüşümde de pozitif ve sonlu ağırlık aranması NutriCore veri doğrulama kuralıdır. Eksik satır varsa bilinen katkı tam toplam sayılmaz.
+
 29 Aralık 2026’da [bağımsız kesir hesabı](tests/test_daily_reference.py) ile üç kurgusal satırda bilinmeyen, gerçek sıfır ve pozitif enerji miktarlarının 27 birleşimi karşılaştırıldı. Gram ve kesirli porsiyon yolları aynı sonucu üretmelidir. Eksik katkı varsa bilinen ara toplam korunur. Tam günlük enerji bulunmadığında veya toplam sıfırken öğün payı üretilmez. Bu test besin veri tabanındaki değerlerin doğruluğunu değerlendirmez.
 
 - Kaynak sürümünü, besin kimliğini, çiğ veya pişmiş durumunu ve yenilebilir net gramı koru. 100 g değerini net gramla çarpıp 100'e böl. Toplam karbonhidratı kullanılabilir karbonhidrat yerine geçirme.

@@ -4,6 +4,9 @@ param(
     [switch]$AllowUnsignedTrial
 )
 $ErrorActionPreference = 'Stop'
+# A Windows PowerShell child can inherit module paths from PowerShell 7.
+Import-Module "$PSHOME\Modules\Microsoft.PowerShell.Utility" -ErrorAction Stop
+Import-Module "$PSHOME\Modules\Microsoft.PowerShell.Security" -ErrorAction Stop
 $file = Get-Item -LiteralPath $Path
 if ($file.PSIsContainer -or $file.Extension -ne '.exe') { throw 'Expected an installer executable' }
 $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
