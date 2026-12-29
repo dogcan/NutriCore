@@ -70,6 +70,7 @@ def call(active, action, **data):
     return respond(dict(client=active[0], case=active[1], action=action, **data))
 
 
+@pytest.mark.windows_profile
 def test_console_to_desktop_frozen_values_and_copy(active):
     s = session(active)
     s.workspace.daily_plan[:] = plan().entries
@@ -95,6 +96,7 @@ def test_console_to_desktop_frozen_values_and_copy(active):
     assert "error" in call(clients.save_versioned(example()), "plan", meals=meals)
 
 
+@pytest.mark.windows_profile
 def test_revision_conflict_restore_and_dates(active):
     first = workspace.store_plan(*active, plan())
     alternative = workspace.store_plan(*active, plan(title="Alternatif"))
@@ -117,6 +119,7 @@ def test_revision_conflict_restore_and_dates(active):
         workspace.store_plan(*active, plan())
 
 
+@pytest.mark.windows_profile
 def test_meal_and_draft_recovery(active):
     s = session(active)
     s.workspace.meal_lines[:] = plan().entries[0].lines
@@ -136,6 +139,7 @@ def test_meal_and_draft_recovery(active):
     assert [r.content.kind for r in workspace.records(*active)] == ["meal", "plan"]
 
 
+@pytest.mark.windows_profile
 def test_lab_history_checks(active, capsys):
     prior, _ = workspace.store_lab(*active, LAB)
     data = dict(LAB, date="2026-01-02", value="3", same=True)
@@ -152,6 +156,7 @@ def test_lab_history_checks(active, capsys):
     assert "+0,94999" in capsys.readouterr().out
 
 
+@pytest.mark.windows_profile
 def test_backups_and_deletion(active, tmp_path):
     first = workspace.store_plan(*active, plan())
     workspace.store_plan(*active, plan(source_id=first.id), base=first.id)
@@ -177,6 +182,7 @@ def test_backups_and_deletion(active, tmp_path):
     assert len(workspace.records(*active)) == 4
 
 
+@pytest.mark.windows_profile
 def test_wrong_owner_and_tampering(active, tmp_path):
     other = clients.save_versioned(example())
     workspace.store_plan(*active, plan())
@@ -191,6 +197,7 @@ def test_wrong_owner_and_tampering(active, tmp_path):
 
 
 
+@pytest.mark.windows_profile
 def test_live_frozen_and_refreshed_catalog(active):
     from app.database.usda import SOURCE
     with catalog.catalog() as db:
@@ -213,6 +220,7 @@ def test_live_frozen_and_refreshed_catalog(active):
     assert len(workspace.records(*active)) == 2
 
 
+@pytest.mark.windows_profile
 def test_draft_cleanup_is_atomic(active):
     draft = workspace.store_plan(*active, plan(kind="draft"))
     saved = workspace.store_plan(*active, plan())
@@ -224,6 +232,7 @@ def test_draft_cleanup_is_atomic(active):
     assert workspace.records(*active) == [draft, saved]
 
 
+@pytest.mark.windows_profile
 def test_workspace_migration_failure(tmp_path, monkeypatch):
     monkeypatch.setattr(catalog, "ROOT", tmp_path)
     clients.save(example())
@@ -243,6 +252,7 @@ def test_workspace_migration_failure(tmp_path, monkeypatch):
     assert migration.verify(tmp_path / "saved") == migration.verify(tmp_path / "v3") == (2, 1, 1)
 
 
+@pytest.mark.windows_profile
 def test_long_history_round_trip(active, tmp_path, monkeypatch):
     """Measure full reads independently of synthetic fixture construction."""
     from app.database.workspace import insert
@@ -305,6 +315,7 @@ def test_long_history_round_trip(active, tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("blocked", ["case", "plan"])
+@pytest.mark.windows_profile
 def test_unreadable_backup_stops_before_restore(active, tmp_path, monkeypatch, blocked):
     from app.database import workspace as archive
 
@@ -332,6 +343,7 @@ def test_unreadable_backup_stops_before_restore(active, tmp_path, monkeypatch, b
         assert archive.read_all(db, active[0]) == [record]
 
 
+@pytest.mark.windows_profile
 def test_single_client_backup_unavailable_then_readable(active, monkeypatch):
     plan_row = workspace.store_plan(*active, plan())
     lab_row, _ = workspace.store_lab(*active, LAB)

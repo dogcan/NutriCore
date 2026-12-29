@@ -32,6 +32,7 @@ def save(key, token, **changes):
                         visit={**visit, **changes}))
 
 
+@pytest.mark.windows_profile
 def test_measurements_and_intent_belong_to_each_visit(record):
     key, token, old = record
     result = save(key, token)
@@ -49,6 +50,7 @@ def test_measurements_and_intent_belong_to_each_visit(record):
     assert "BFP" not in followup.measurement_row(current)["values"]
 
 
+@pytest.mark.windows_profile
 def test_same_day_correction_is_one_point_and_backup_retains_revisions(record):
     key, token, old = record
     first = save(key, token, fluid="edema", composition={"method": "BIA", "fat_pct": "25"})
@@ -81,12 +83,14 @@ def test_same_day_correction_is_one_point_and_backup_retains_revisions(record):
     {"composition": {"fm_kg": "91"}}, {"composition": {"fluid": "clear", "fm_kg": "13"}},
     {"name": "Başka kişi"},
 ])
+@pytest.mark.windows_profile
 def test_invalid_visit_no_write(record, bad):
     key, token, old = record
     assert "error" in save(key, token, **bad)
     assert clients.versions(key, token) == [old]
 
 
+@pytest.mark.windows_profile
 def test_confirmation_owner_and_concurrent_update(record):
     key, token, old = record
     other, unrelated = clients.save_versioned(old)
@@ -99,6 +103,7 @@ def test_confirmation_owner_and_concurrent_update(record):
     assert clients.versions(key, new) == [old, old]
 
 
+@pytest.mark.windows_profile
 def test_first_visit_date_and_v1_compatibility(tmp_path, monkeypatch):
     monkeypatch.setattr(catalog, "ROOT", tmp_path)
     form = dict(name="Örnek", patient=example().patient.model_dump(), day="2025-01-15")
@@ -109,6 +114,7 @@ def test_first_visit_date_and_v1_compatibility(tmp_path, monkeypatch):
     assert clients.records()[0][1].day == date(2025, 1, 15)
 
 
+@pytest.mark.windows_profile
 def test_console_cancel_unsaved_case_and_reset_only_after_save(record, monkeypatch):
     key, token, old = record
     session = Session()
@@ -133,6 +139,7 @@ def test_console_cancel_unsaved_case_and_reset_only_after_save(record, monkeypat
     assert data["rows"][-1]["values"]["waist_cm"] == "90"
 
 
+@pytest.mark.windows_profile
 def test_report_v1_message(tmp_path, monkeypatch):
     monkeypatch.setattr(catalog, "ROOT", tmp_path)
     key = clients.save(example())
@@ -151,6 +158,7 @@ def test_report_hides_unexpected_details(monkeypatch):
         "error": "Yerel kayıtlar açılamadı."}
 
 
+@pytest.mark.windows_profile
 def test_progress_without_workspace(record):
     key, token, old = record
     result = respond(dict(action="progress_report", client=key, case=token))

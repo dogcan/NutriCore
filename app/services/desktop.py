@@ -15,6 +15,9 @@ def dispatch(payload):
     if not isinstance(payload, dict):
         raise ValueError
     action = payload.get("action")
+    if isinstance(action, str) and action.startswith("backup_"):
+        from app.services.desktop_backup import handle
+        return handle(payload)
     if action in ("plan_list", "plan_open", "plan_changes", "plan_save", "plan_restore", "lab_save", "lab_list"):
         from app.services.desktop_workspace import handle
         try:
@@ -109,15 +112,35 @@ def dispatch(payload):
 
 def respond(payload):
     try:
-        return dispatch(payload)
+        result = dispatch(payload)
     except (ValidationError, TypeError, KeyError, ArithmeticError):
         return {"error": "Görüşme tarihi, vaka etiketi, yaş (20–120), boy (0–300 cm) ve ağırlığı (0–1000 kg) kontrol et. Boy ve ağırlık pozitif olmalı."}
     except clients.RevisionConflict as exc:
         return {"error": str(exc)}
     except (ValueError, sqlite3.Error, OSError):
         return {"error": "Yerel kayıtlar açılamadı."}
+    if (payload.get("action") in ("save", "update", "plan_save", "plan_restore", "lab_save", "followup_save")
+            and isinstance(result, dict) and "error" not in result):
+        # The write already committed. Never report a failed backup as a failed save.
+        try:
+            from app.services.local_backups import after_save
+            after_save()
+        except Exception:
+            result["backupWarning"] = "Kayıt başarılı. Günlük yedek doğrulanamadı. Yedekler ekranını kontrol et."
+    return result
 
 
 def main():
-    payload = json.load(sys.stdin)
-    json.dump(respond(payload), sys.stdout, ensure_ascii=False)
+    # The IPC boundary must not emit a traceback containing input, paths or passwords.
+    try:
+        payload = json.load(sys.stdin)
+        response = respond(payload)
+        output = json.dumps(response, ensure_ascii=False, allow_nan=False)
+    except json.JSONDecodeError:
+        output = json.dumps({"error": "İstek okunamadı.", "code": "REQUEST"})
+    except MemoryError:
+        output = json.dumps({"error": "Bellek yetersiz.", "code": "MEMORY"})
+    except Exception:
+        output = json.dumps({"error": "İşlem sonucu doğrulanamadı. Yeniden denemeden önce kayıtları kontrol et.",
+                             "code": "INTERNAL"})
+    sys.stdout.write(output)

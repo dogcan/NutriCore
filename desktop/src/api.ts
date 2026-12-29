@@ -1,16 +1,36 @@
 import { createContext, useContext } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 
-const writeActions = new Set(['save', 'update', 'plan_save', 'plan_restore', 'lab_save', 'followup_save'])
+const writeActions = new Set(['save', 'update', 'plan_save', 'plan_restore', 'lab_save', 'followup_save',
+  'backup_export', 'backup_restore', 'backup_policy', 'backup_extract'])
 let writes = 0
 export const hasPendingWrites = () => writes > 0
+
+// Session-only diagnostics. Do not retain payloads, exception text, file names or identities.
+const events: {time:string, code:string}[] = []
+function record(code:'REQUEST'|'MEMORY'|'INTERNAL'|'CONNECTION'|'DAILY') {
+  events.unshift({time:new Date().toLocaleTimeString('tr-TR'),code})
+  if (events.length > 20) events.pop()
+}
+export function diagnostics() { return events.slice() }
 
 export async function request<T>(action: string, data: object = {}): Promise<T> {
   const writing = writeActions.has(action)
   if (writing) writes++
   try {
-    const result = await invoke<T & { error?: string }>('calculate', { payload: { action, ...data } })
-    if (result.error) throw new Error(result.error)
+    const result = await invoke<T & { error?: string, code?:string, backupWarning?: string }>('calculate', { payload: { ...data, action } })
+      .catch(() => {
+        record('CONNECTION')
+        throw new Error('Yerel işlem tamamlanamadı. Uygulama ortamını kontrol et.')
+      })
+    if (result.error) {
+      if (result.code==='REQUEST' || result.code==='MEMORY' || result.code==='INTERNAL') record(result.code)
+      throw new Error(result.error)
+    }
+    if (result.backupWarning) {
+      record('DAILY')
+      window.dispatchEvent(new CustomEvent('backup-warning', {detail:result.backupWarning}))
+    }
     return result
   } finally {
     if (writing) writes--

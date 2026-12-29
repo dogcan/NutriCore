@@ -6,6 +6,12 @@ NutriCore eğitim amaçlı karar desteğidir. Bağımsız klinik doğrulama yap�
 
 Kurgusal vakalar ve geçici SQLite dosyalarıyla yapılan testler, geçmiş planın katalog değişikliğinden etkilenmemesini, porsiyon hassasiyetini, kısmi ve eksik katkıları, gerçek sıfırı ve rapor koşullarının eşleşmesini kapsar. Güncel katalogla yeniden hesaplama yalnız açık seçimle yapılır. Tarihsel hedefler kayıt günündeki varsayımları yansıtır. Güncel klinik uygunluk yeniden değerlendirilmelidir. Yeni klinik eşik veya tanı kuralı eklenmedi. Bu yazılım kontrolleri bağımsız klinik doğrulama sağlamaz.
 
+## Yetişkin BKİ sınır kontrolü · 29 Aralık 2026
+
+[CDC Adult BMI Categories](https://www.cdc.gov/bmi/adult-calculator/bmi-categories.html), 19 Mart 2024, “BMI categories for adults 20 and older” tablosu yeniden kontrol edildi. Kütle kg, boy m ve BKİ kg/m² cinsindedir. 20 yaşından itibaren sınıf alt sınırları 18,5, 25, 30, 35 ve 40 değerlerini içerir. Referans aralığı 18,5 ≤ BKİ < 25 olarak ele alınır. 19 yaş örneğine yetişkin tablosu uygulanmaz.
+
+[Bağımsız aritmetik karşılaştırma](tests/test_bmi_reference.py) 160, 176 ve 200 cm için her sınırın tam üzerini ve kütlenin 0,0001 kg altını ve üstünü kesirlerle hesaplar. Toplam 45 kurgusal girdide masaüstü yanıtının BKİ değerini, ağırlık aralığını ve sınıfını kontrol eder. Bu fark yazılım hassasiyetini sınar. Ölçüm cihazı hassasiyeti varsayımı değildir. Klinik sınıflama kodu değiştirilmedi. BKİ bir tarama ölçüsüdür. Bu denetim tanı veya bağımsız klinik doğrulama sağlamaz.
+
 ## Kural kabulü
 
 - Her klinik eşik, risk uyarısı ve denklem için kaynak, sürüm, sayfa veya tablo, DOI/PMID ya da URL, kontrol tarihi, hedef nüfus, dışlamalar, birim ve karşılaştırma işaretini kaydet. Düzeltme yayınlarını kontrol et. Kaynaksız klinik eşik ekleme.
@@ -14,6 +20,8 @@ Kurgusal vakalar ve geçici SQLite dosyalarıyla yapılan testler, geçmiş plan
 - Ders profilleri ve goals.py içindeki uygulama sınırları evrensel klinik kurallar değildir. Kişinin hedefleri ve makro aralıkları değiştirilebilir olmalı. Tercihler, alerji, intolerans, bütçe, mutfak imkânı, yaşam ve kültür menü tasarımında ayrıca değerlendirilmeli. Mevcut serbest metin anamnezi otomatik alerjen kontrolü sağlamaz.
 
 ## Besin ve reçete hesabı
+
+29 Aralık 2026’da [bağımsız kesir hesabı](tests/test_daily_reference.py) ile üç kurgusal satırda bilinmeyen, gerçek sıfır ve pozitif enerji miktarlarının 27 birleşimi karşılaştırıldı. Gram ve kesirli porsiyon yolları aynı sonucu üretmelidir. Eksik katkı varsa bilinen ara toplam korunur. Tam günlük enerji bulunmadığında veya toplam sıfırken öğün payı üretilmez. Bu test besin veri tabanındaki değerlerin doğruluğunu değerlendirmez.
 
 - Kaynak sürümünü, besin kimliğini, çiğ veya pişmiş durumunu ve yenilebilir net gramı koru. 100 g değerini net gramla çarpıp 100'e böl. Toplam karbonhidratı kullanılabilir karbonhidrat yerine geçirme.
 - Sıfır, iz miktar ve bilinmeyen ayrı anlamlar taşır. Hiç veri yoksa sonucu bilinmiyor göster. Kısmi veride bilinen katkıyı ve eksik satırları belirt. Örneğin iki satırdan yalnız birinde veri varsa satır kapsamı %50 olur. Bu oran kütleyi veya doğruluğu ölçmez.

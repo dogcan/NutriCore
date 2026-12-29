@@ -1,5 +1,6 @@
 """Explicit offline trial. Never replace the active database or change the session."""
 import getpass
+import os
 from pathlib import Path
 import sqlite3
 import sys
@@ -9,7 +10,13 @@ from app.database import catalog
 
 
 def selected_path(ask, label, suffix, *, output=False):
-    path = Path(ask(label))
+    return file_path(ask(label), suffix, output=output)
+
+
+def file_path(value, suffix, *, output=False):
+    path = Path(value)
+    if os.name == "nt" and (len(path.drive) != 2 or os.path.isreserved(path)):
+        raise ValueError
     if (not path.is_absolute() or path.suffix.lower() != suffix or path.is_symlink()
             or ":" in path.name or not path.parent.is_dir()):
         raise ValueError
@@ -31,7 +38,7 @@ def password_for(export):
 
 
 def portable_menu(ask):
-    print("Deneysel • Yalnız kurgusal v3 kayıtları. Diğer NutriCore pencerelerini kapat.")
+    print("Deneysel • Yalnız kurgusal v1–v3 kayıtları. Diğer NutriCore pencerelerini kapat.")
     print("Etkin dosya değişmez. Parola sıfırlanamaz. Uzun ve benzersiz parola kullan.")
     mode = ask("1 Tüm danışanları yedekle   2 Yedeği doğrula   3 Ayrı dosyaya yükle   0 Geri")
     if mode not in ("1", "2", "3"):
@@ -84,7 +91,7 @@ def portable_menu(ask):
         print("Bellek veya sistem kaynakları yetersiz.")
         return
     except (OSError, sqlite3.Error, ValueError, CryptoError, ArithmeticError, RuntimeError):
-        print("İşlem tamamlanamadı. V3 kaynağını, parolayı, dosyayı ve hedef izinlerini kontrol et.")
+        print("İşlem tamamlanamadı. Kaynağı, parolayı, dosyayı ve hedef izinlerini kontrol et.")
         return
     print("%d danışan · %d vaka sürümü · %d çalışma kaydı" % counts)
     if mode == "3" and ask("Bu içerik yeni dosyaya yüklensin mi? e/h", "h") == "e":

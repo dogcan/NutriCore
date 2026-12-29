@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client'
 import { ChartLine, Utensils, Activity, ArrowRight, BookOpen, Check, ChevronRight, ClipboardList, Database, FlaskConical, FolderOpen, Leaf, Moon, Plus, Save, Sun, UserRound } from 'lucide-react'
 import { OwnerContext, example, Form, message, request, Summary } from './api'
 import { FollowUp } from './FollowUp'
+import { Backups } from './Backups'
+import { ShieldCheck } from 'lucide-react'
 import { Laboratory } from './Laboratory'
 import { Editor } from './Editor'
 import { useCloseGuard } from './closeGuard'
@@ -39,6 +41,12 @@ function App() {
   const [records, setRecords] = useState<Form[]>()
   const [saved, setSaved] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [warning, setWarning] = useState('')
+  useEffect(() => {
+    function warn(event:Event) { setWarning((event as CustomEvent<string>).detail) }
+    window.addEventListener('backup-warning', warn)
+    return () => window.removeEventListener('backup-warning', warn)
+  }, [])
   const [workspace, setWorkspace] = useState(0)
   const [planDirty, setPlanDirty] = useState(false)
   const [labDirty, setLabDirty] = useState(false)
@@ -125,6 +133,7 @@ function App() {
       <button aria-current={view === 'Danışan takibi'} disabled={busy} onClick={() => setView('Danışan takibi')}><ChartLine/>Danışan takibi</button>
       <button aria-current={view === 'Menü editörü'} disabled={busy} onClick={() => setView('Menü editörü')}><Utensils/>Menü editörü</button>
       <button aria-current={view === 'Laboratuvar'} disabled={busy} onClick={() => setView('Laboratuvar')}><FlaskConical/>Laboratuvar</button>
+      <button aria-current={view === 'Yedekler'} disabled={busy} onClick={() => setView('Yedekler')}><ShieldCheck/>Yedekler</button>
       <div className="mt-auto px-3 py-5 flex items-center gap-2 text-xs"><Database size={15}/> Yerel çalışma · v0.9.0</div>
     </aside>
     <main>
@@ -132,6 +141,10 @@ function App() {
         <span className="flex gap-2 items-center muted"><FlaskConical size={17}/> Eğitim modu · Yalnız kurgusal vakalar</span>
         <button className="quiet" onClick={() => setDark(!dark)}>{dark ? <Sun/> : <Moon/>}{dark ? 'Açık tema' : 'Koyu tema'}</button>
       </header>
+      {warning && <div className="backup-warning" role="alert">{warning}
+        <button onClick={() => setWarning('')}>Uyarıyı kapat</button>
+      </div>}
+      {view === 'Yedekler' && <Backups busy={busy} onBusy={setBusy} unsaved={unsaved}/>}
       <OwnerContext.Provider value={form.workspace && form.id && form.revision
         ? {client:form.id,case:form.revision,name:form.name,blocked:dirty || busy} : undefined}>
       <div key={workspace}>
@@ -144,7 +157,7 @@ function App() {
         <div hidden={view !== 'Laboratuvar'} className="content"><Laboratory onDirty={setLabDirty}/></div>
       </div>
       </OwnerContext.Provider>
-      <div hidden={view === 'Menü editörü' || view === 'Laboratuvar' || view === 'Danışan takibi'} className="content">
+      <div hidden={view === 'Menü editörü' || view === 'Laboratuvar' || view === 'Danışan takibi' || view === 'Yedekler'} className="content">
         <div className="flex justify-between items-center mb-6">
           <h1>{view}</h1>
           <button disabled={busy} onClick={() => open({name:'', patient:{age:'',gender:'unknown',height_cm:'',weight_kg:''}})}><Plus/>Yeni vaka</button>
@@ -157,7 +170,7 @@ function App() {
           {records?.map(item => <button className="record" key={item.id} onClick={() => open(item)}>
             <UserRound/>{item.name}<span className="ml-auto muted">{item.day} · {item.id?.slice(0,8)}</span><ChevronRight/>
           </button>)}
-          <p className="muted mt-5">Yedekleme, geri yükleme ve silme işlemleri için konsolda Menü 37’yi kullan.</p>
+          <p className="muted mt-5">Tam yedekler için Yedekler ekranını, tek vaka yedeği ve silme için konsolda Menü 37’yi kullan.</p>
         </section> : <div className="columns">
           <section>
             <h3 className="flex gap-2 items-center"><UserRound size={20}/> Vaka bilgileri</h3>

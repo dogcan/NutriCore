@@ -4,6 +4,8 @@ Geliştirici Mehmet Doğcan Gündeş. Amaç bilimsel kaynakları izlenebilen, ki
 
 ## v0.9.0 sonrası bütünleştirme
 
+Windows CI tüm testleri ve [paketli hesap aktarımını](docs/windows-trial.md) çalıştırır. Linux CI, Windows profiline bağlı testler dışında çekirdeği ve profil koruması olmadığında kaydın reddedilmesini sınar.
+
 Öncelik danışan ve plan bütünlüğüdür. v1.0.0 başlamadı. Sürümler yayın kapsamını, aşağıdaki durumlar ise güncel teknik değerlendirmeyi gösterir.
 
 - **Prototip** temel akışı örnek üzerinde gösterir.
@@ -18,9 +20,9 @@ Geliştirici Mehmet Doğcan Gündeş. Amaç bilimsel kaynakları izlenebilen, ki
 | Öncelik | Durum | Tamamlanma ölçütü |
 |---|---|---|
 | Hata yönetimi | Gelişim raporunda beklenen mesaj gösterilir | İç hata ve kayıt ayrıntıları gizli kalır |
-| Windows testleri | [İş akışı](.github/workflows/windows.yml) hazır | GitHub üzerinde temiz makinede tüm işler geçer |
+| Windows testleri | [İlk başarılı tam çalışma](https://github.com/dogcan/NutriCore/actions/runs/52407233355) | Her yeni değişiklikte iki iş de geçer |
 | Kurulum | [Windows provasında](https://github.com/dogcan/NutriCore/actions/runs/52389359565/job/162049701358) yükseltme ve kaldırma sonrası kayıt korundu | Kurulu arayüzde ilk kaydı kapatıp yeniden açma doğrulanır |
-| [Taşınabilir yedek](docs/portable-backup.md) | Konsolda v3 için deneysel | Yeni menüyle ikinci hesapta dönüş, kesinti ve bağımsız güvenlik incelemesi tamamlanır |
+| [Taşınabilir yedek](docs/portable-backup.md) | Konsol ve masaüstünde v1–v3 için deneysel, günlük profil kopyası isteğe bağlı | Yeni masaüstü paketinde ikinci hesapla dönüş ve bağımsız güvenlik incelemesi tamamlanır |
 | Dağıtım | [Lisans ve dağıtım kararları](docs/distribution.md) açık | Lisans, üçüncü taraf bildirimleri ve imzalama kararı kaydedilir |
 
 ## Belgeler

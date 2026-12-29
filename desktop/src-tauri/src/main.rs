@@ -41,6 +41,44 @@ fn request(payload: Value) -> Result<Value, String> {
 }
 
 #[tauri::command]
+fn backup_path(window: tauri::Window, mode: &str) -> Result<Option<String>, String> {
+    use windows_sys::Win32::UI::Controls::Dialogs::*;
+    let (title, extension) = match mode {
+        "open" => ("Yedeği aç", "ncb"),
+        "export" => ("Yeni yedek oluştur", "ncb"),
+        "restore" => ("Yeni danışan dosyası oluştur", "sqlite3"),
+        _ => return Err("Geçersiz dosya seçimi.".into()),
+    };
+    let title: Vec<u16> = format!("{title}\0").encode_utf16().collect();
+    let filter: Vec<u16> = format!("NutriCore (*.{extension})\0*.{extension}\0\0").encode_utf16().collect();
+    let suffix: Vec<u16> = format!("{extension}\0").encode_utf16().collect();
+    let mut path = vec![0u16; 32768];
+    let mut options = OPENFILENAMEW {
+        lStructSize: std::mem::size_of::<OPENFILENAMEW>() as u32,
+        hwndOwner: window.hwnd().map_err(|_| "Pencere bulunamadı.")?.0,
+        lpstrFile: path.as_mut_ptr(),
+        nMaxFile: path.len() as u32,
+        lpstrTitle: title.as_ptr(),
+        lpstrFilter: filter.as_ptr(),
+        lpstrDefExt: suffix.as_ptr(),
+        Flags: OFN_EXPLORER | OFN_DONTADDTORECENT | OFN_NOCHANGEDIR | OFN_PATHMUSTEXIST
+            | if mode == "open" { OFN_FILEMUSTEXIST } else { OFN_NOTESTFILECREATE },
+        ..Default::default()
+    };
+    // Both calls are synchronous. All UTF-16 buffers remain live for the dialog.
+    unsafe {
+        let ok = if mode == "open" { GetOpenFileNameW(&mut options) }
+            else { GetSaveFileNameW(&mut options) };
+        if ok == 0 {
+            return if CommDlgExtendedError() == 0 { Ok(None) }
+                else { Err("Dosya penceresi açılamadı.".into()) };
+        }
+    }
+    let end = path.iter().position(|&ch| ch == 0).ok_or("Dosya yolu çok uzun.")?;
+    String::from_utf16(&path[..end]).map(Some).map_err(|_| "Dosya yolu okunamadı.".into())
+}
+
+#[tauri::command]
 async fn calculate(payload: Value) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || request(payload))
         .await.map_err(|_| "İşlem tamamlanamadı.")?
@@ -52,7 +90,7 @@ fn main() {
         std::process::exit(if summary_works() { 0 } else { 1 });
     }
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![calculate])
+        .invoke_handler(tauri::generate_handler![calculate, backup_path])
         .run(tauri::generate_context!())
         .expect("NutriCore başlatılamadı");
 }

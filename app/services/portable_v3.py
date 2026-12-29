@@ -1,4 +1,4 @@
-"""Experimental offline v3 transfer. Callers explicitly select both paths."""
+"""Experimental offline transfer preserving the original SQLite schema version."""
 import hashlib
 import os
 from pathlib import Path
@@ -13,6 +13,8 @@ from app.database.portable_frames import FINAL, INVALID, MESSAGE, read_frames, w
 
 PREFIX = b"NC-V3-TEST\x01\x01"
 MODEL = b'{"schema":3,"model":"prototype-1"}'
+MODELS = {1: b'{"schema":1,"model":"snapshot-1"}',
+          2: b'{"schema":2,"model":"history-1"}', 3: MODEL}
 MAX_OWNER = 8 * 1024 * 1024
 MAX_FILE = 32 * 1024 * 1024
 MAX_CLIENTS = 256
@@ -25,12 +27,29 @@ class Client(Archive):
     owner: str
 
 
+class Snapshot(list[Client]):
+    """Carry the authenticated schema even for an empty database."""
+
+    def __init__(self, version, clients=()):
+        super().__init__(clients)
+        self.version = version
+
+    def __getitem__(self, index):
+        value = super().__getitem__(index)
+        return Snapshot(self.version, value) if isinstance(index, slice) else value
+
+
 def validate(clients):
     if len(clients) > MAX_CLIENTS:
         raise ValueError(INVALID)
     owners, tokens = set(), set()
     for client in clients:
         schema.validate_id(client.owner)
+        if clients.version < 3 and client.records:
+            raise ValueError(INVALID)
+        # v1 has no revision column. The sole token is the owner ID on the wire.
+        if clients.version == 1 and client.tokens != [client.owner]:
+            raise ValueError(INVALID)
         if client.owner in owners or tokens.intersection(client.tokens):
             raise ValueError(INVALID)
         owners.add(client.owner)
@@ -71,20 +90,23 @@ def checked_paths(source, target):
 
 def same_content(left, right):
     # Model equality alone can hide precision or offset representation changes.
-    return len(left) == len(right) and all(
+    return left.version == right.version and len(left) == len(right) and all(
         a.model_dump_json() == b.model_dump_json() for a, b in zip(left, right)
     )
 
 
-def check_source_size(db):
+def check_source_size(db, version):
     total = 0
-    for (size,) in db.execute("""
+    query = {1: "SELECT length(payload) FROM records",
+             2: "SELECT SUM(length(payload)) FROM case_revisions GROUP BY client_id",
+             3: """
         SELECT SUM(bytes) FROM (
             SELECT client_id, length(payload) AS bytes FROM case_revisions
             UNION ALL
             SELECT client_id, length(payload) AS bytes FROM workspace_records
         ) GROUP BY client_id
-    """):
+    """}
+    for (size,) in db.execute(query[version]):
         total += size
         if size > MAX_DB_OWNER or total > MAX_DB_TOTAL:
             raise ValueError("Korumalı kayıtlar prototip boyut sınırını aşıyor.")
@@ -92,15 +114,19 @@ def check_source_size(db):
 
 def snapshot(path):
     with schema.connection(path) as db:
-        if schema.check_schema(db) != 3:
-            raise ValueError("Yalnız kurgusal v3 dosyaları desteklenir.")
-        if db.execute("SELECT COUNT(*) FROM clients").fetchone()[0] > MAX_CLIENTS:
+        version = schema.check_schema(db)
+        count = "SELECT COUNT(*) FROM records" if version == 1 else "SELECT COUNT(*) FROM clients"
+        if db.execute(count).fetchone()[0] > MAX_CLIENTS:
             raise ValueError(INVALID)
-        check_source_size(db)
-        cases, records = schema.verify_contents(db, 3)
-    clients = [Client(owner=key, cases=[c for _, c in history],
-                      tokens=[t for t, _ in history], records=records[key])
-               for key, history in cases.items()]
+        check_source_size(db, version)
+        contents = schema.verify_contents(db, version)
+        cases, records = contents if version == 3 else (contents, {})
+    clients = Snapshot(version, (
+        Client(owner=key, cases=[c for _, c in history],
+               tokens=[key] if version == 1 else [t for t, _ in history],
+               records=records[key] if version == 3 else [])
+        for key, history in cases.items()
+    ))
     validate(clients)
     return clients
 
@@ -114,7 +140,7 @@ def footer(clients):
 
 
 def frames(clients):
-    yield MESSAGE, MODEL
+    yield MESSAGE, MODELS[clients.version]
     for client in clients:
         yield MESSAGE, client.model_dump_json().encode()
     yield FINAL, footer(clients)
@@ -122,10 +148,11 @@ def frames(clients):
 
 def read(path, password):
     parts = read_frames(path, password, PREFIX, MAX_OWNER, MAX_FILE, MAX_CLIENTS + 2)
-    if parts[0] != (MESSAGE, MODEL):
+    version = next((v for v, model in MODELS.items() if parts[0] == (MESSAGE, model)), None)
+    if version is None:
         raise ValueError(INVALID)
     try:
-        clients = []
+        clients = Snapshot(version)
         end = parts.pop()
         parts.reverse()
         parts.pop()  # Already checked the model header.
@@ -144,7 +171,12 @@ def read(path, password):
 
 
 def content_digests(clients):
-    return [hashlib.sha256(c.model_dump_json().encode()).digest() for c in clients]
+    return [MODELS[clients.version]] + [
+        hashlib.sha256(c.model_dump_json().encode()).digest() for c in clients]
+
+
+def fingerprint(clients):
+    return hashlib.sha256(b"".join(content_digests(clients))).hexdigest()
 
 
 def publish(temp, target):
@@ -179,19 +211,26 @@ def export(source, target, password):
     return counts(clients)
 
 
-def restore(source, target, password, *, expected=None):
+def restore(source, target, password, *, expected=None, expected_fingerprint=None):
     source, target = checked_paths(source, target)
     clients = read(source, password)
     if expected is not None and not same_content(clients, expected):
+        raise ValueError(INVALID)
+    if expected_fingerprint is not None and fingerprint(clients) != expected_fingerprint:
         raise ValueError(INVALID)
     with tempfile.TemporaryDirectory(dir=target.parent, prefix=".nutricore-partial-") as folder:
         temp = Path(folder) / "clients.sqlite3"
         temp.touch(exist_ok=False)
         with schema.connection(temp, writable=True) as db:
-            schema.create_tables(db, 3)
-            db.execute("PRAGMA user_version=3")
+            schema.create_tables(db, clients.version)
+            db.execute({1: "PRAGMA user_version=1", 2: "PRAGMA user_version=2",
+                        3: "PRAGMA user_version=3"}[clients.version])
             for client in clients:
                 owner = client.owner
+                if clients.version == 1:
+                    payload = schema.protect(schema.PREFIX + client.cases[0].model_dump_json().encode())
+                    db.execute("INSERT INTO records(id,payload) VALUES(?,?)", (owner, payload))
+                    continue
                 db.execute("INSERT INTO clients(id) VALUES(?)", (owner,))
                 history = zip(client.tokens, client.cases, strict=True)
                 for i, (token, case) in enumerate(history, 1):

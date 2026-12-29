@@ -30,6 +30,7 @@ def test_invalid_request(bad):
     assert not clients.records()
 
 
+@pytest.mark.windows_profile
 def test_copy_preserves_history():
     key = clients.save(example())
     data, = respond({"action": "list"})

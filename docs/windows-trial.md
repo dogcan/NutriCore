@@ -1,5 +1,9 @@
 # Windows deneme paketi
 
+GitHub’ın geçici Windows makinesinde `prototypes/check_accounts.py` paketli Python ile kurgusal bir yedeği ikinci bir standart kullanıcıya aktarır. İlk hesabın DPAPI örneğinin açılamadığını ve geri yüklenen kayıtların yeni süreçte aynı içerikle okunabildiğini sınar. Hesap deneme sonunda kaldırılır. Yerel çalıştırma aynı hesapta prova yapar. Bu sınama kurulu arayüzde dosya seçimini kapsamaz.
+
+Yedekler ekranının kullanımını [taşınabilir ve günlük yedek kılavuzu](portable-backup.md) açıklar. Yeni paket PyNaCl bağımlılıklarını içerir. Aynı 0.9.0 numarasını taşıyan daha eski denemelerde bu ekran bulunmayabilir. Paket imzasızdır.
+
 ## Otomatik denetim
 
 [Windows iş akışı](../.github/workflows/windows.yml) push ve pull request olaylarında çalışır. Kod yayımlamaz. Python testleri geçici profil ve SQLite yol korumasıyla çalışır. Depo kökünde `.\.venv\Scripts\python.exe -B scripts/guarded_tests.py` aynı korumayla ana paketi çalıştırır. Korumayı alt süreçlere ayrıca uygulamak gerekir.
@@ -26,8 +30,14 @@ try {
 
 AGENTS.md içindeki korumalı pytest komutuna `prototypes/check_install.py` ekle. Git geçmişinde `31ca2d1917a31eecf16168edbae838056951498d` bulunmalıdır. Test yalnız o sürümün uygulama dizinini ve bağımlılık listesini geçici dizine çıkarır. Sürüm 0.8.0 ile yazılan v1 kaydının kimliğini, alanlarını ve SQLite dosyasının tüm baytlarını güncel ve eski kodla yeniden okuduktan sonra karşılaştırır.
 
-Deneme derlemesi tamamlandığında korumalı pytest komutuna `prototypes/check_bundle.py` ekle. Test yürütülebilir dosyayı ve Python ortamını farklı bir konuma kopyalar. `--check-install` grafik ekran açmadan kurgusal özet isteği gönderir. Başarıda çıkış kodu 0, bağımlılık eksikse 1 beklenir.
+Deneme derlemesi tamamlandığında korumalı pytest komutuna `prototypes/check_bundle.py` ekle. Test yürütülebilir dosyayı ve Python ortamını farklı bir konuma kopyalar. `--check-install` grafik ekran açmadan kurgusal özet isteği gönderir. Başarıda çıkış kodu 0, bağımlılık eksikse 1 beklenir. Ek kontrol paket içindeki Python yorumlayıcısıyla ayrı süreçlerde kurgusal kayıt oluşturur, yeniden listeler, günlük kopyayı kontrol eder ve parolalı yedekten ayrı dosyaya döner.
 
-Kullanıcı, NutriCoreTrial 0.9.0 x64 kurulumunu tamamladığını ve uygulamanın açıldığını bildirdi. Kurulu uygulamada hesaplama, kayıt kalıcılığı, yerinde yükseltme ve kaldırma ayrı kontrollerdir. Paket imzasızdır. Bu deneme klinik sonuçları doğrulamaz.
+[Arayüz ve kayıt provası](../desktop/tests/packaged.mjs) aynı paket testinin parçasıdır. Node, Edge, desktop bağımlılıkları ve güncel arayüz derlemesi gerekir. Edge yalnız yerel derleme dosyalarını açar. Test, Tauri iletişim sınırında paket içindeki Python işlemini çağırır. Kurgusal kayıt, sayfa yenileme, kaydı yeniden açma, günlük kopya ve parolalı geri yükleme sınanır. Yerel Windows dosya seçicisinin elle kullanımı ve kurulu uygulamayı kapatıp açma ayrı kontrollerdir.
+
+Kullanıcı önceki NutriCoreTrial 0.9.0 x64 kurulumunu tamamladığını ve uygulamanın açıldığını bildirdi. İlk başarılı [Windows iş akışında](https://github.com/dogcan/NutriCore/actions/runs/52407233355) eski Python kodundan yükseltme ve kaldırma denemesi geçti. Bu sonuç yeni Yedekler ekranının kurulu kopyasını kapsamaz. Paket imzasızdır. Bu deneme klinik sonuçları doğrulamaz.
+
+## Platform bağımlılığı
+
+29 Aralık 2026’da korumalı geçici Windows testinde sadece `app.database.protection` modülünün Windows veri koruma API’sini bulamadığı durum benzetildi. 1.207 testin 1.139'u geçti, 33'ü başarısız oldu ve 35'i hazırlıkta durdu. Etkilenen dosyalar danışanlar, danışan yolculuğu, şema geçişleri, masaüstü, takip, çalışma alanı ve günlük yedek testleriydi. Windows koruması açıkken aynı testlerin tamamı geçti. Bu deneme Linux çalıştırması değildir. Şifrelemesiz kayıt seçeneği veya test atlama eklenmedi.
 
 Yerinde yükseltme öncesinde aynı Windows hesabında **Örnek vakayı aç** seçeneğini kullan. **Vaka etiketi** alanına `Deneme 01` yaz. **Kopya kaydet** ile kaydı onayla. Uygulamayı kapatıp yeniden aç ve kayıt listesinden aynı vakayı açabildiğini doğrula. Yükseltmeden önce uygulamayı kaldırma.

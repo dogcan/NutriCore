@@ -1,13 +1,34 @@
 # Parolalı taşınabilir danışan yedeği
 
+## Masaüstünde deneme
+
+29 Aralık 2026 · Yalnız Windows, v1–v3 ve kurgusal eğitim kayıtları. Yeni deneme paketinde **Yedekler** ekranı bulunur. Kurulu eski kopya kendiliğinden güncellenmez. Deneme paketi ve kaynak koddan çalışan konsol farklı veri klasörleri kullanır.
+
+### Parolalı dosya
+
+1. **Parolalı yedek** sekmesinde uygulama veri klasörü dışında yeni bir `.ncb` dosyası seç. Diğer NutriCore pencerelerini kapat. Kaydetmediğin taslaklar ve besin kataloğu yedeğe girmez.
+2. Uzun, benzersiz parolanı iki kez gir. Parolayı ayrı sakla. Sıfırlama yoktur. **Yedek oluştur** seçeneği kayıtlı tüm danışanları aktarır ve çıktıyı yeniden okur. Bilgisayar kaybına karşı kopyayı güvenli ayrı bir ortamda sakla.
+3. **Doğrula ve geri yükle** sekmesinde dosyayı seçip parolayı gir. Şema sürümü, danışan, vaka sürümü ve çalışma kaydı sayılarını kontrol et. Yalnız doğrulama yapmak istiyorsan burada durabilirsin.
+4. Yeni bir `.sqlite3` hedefi seç. Parolayı yeniden gir ve aktarımı onayla. İçerik ilk doğrulamadan sonra değişmişse işlem durur. Yeni dosya hedef Windows profilinde açılıp doğrulanır. Etkin dosya değişmez. Önceden var olan dosyanın üzerine yazılmaz.
+
+Masaüstü uygulaması yedek parolasını komut satırına, ayarlara veya teknik olay listesine yazmaz. Parola arayüz, yerel iletişim kanalı ve Python işlem belleğinden geçer. Bellekten kesin silinmesi garanti edilmez. Özgün hesabı kaybetmeden önce başka bir yetkili hesapta geri yüklemeyi dene.
+
+### Günlük profil kopyaları
+
+**Günlük kopyalar → Etkinleştir** ile açılır. Başlangıçta kapalıdır. Günün ilk başarılı masaüstü vaka, görüşme, plan veya laboratuvar kaydının ardından doğrulanmış bir SQLite kopyası alınır. Aynı günün sonraki kayıtları, konsol işlemleri veya uygulamanın kapalı olduğu günler için ek kopya alınmaz. Bu yüzden önemli bir değişikliğin ardından ayrıca parolalı yedek al.
+
+Veri klasöründeki `daily` dizininde son yedi kayıt günü tutulur. Yeni kopya ve korumalı liste kaydedildikten sonra yalnız listede yer alan, içerik özeti değişmemiş eski dosya silinir. Kapatma mevcut kopyaları silmez. Kesintide listelenmeyen dosyalar kalabilir. Bir kopyayı geri almak için yeni bir `.sqlite3` yolu seçip ilgili satırda **Ayrı dosyaya çıkar** düğmesine bas. Günlük kopya aynı Windows profiline bağlıdır.
+
+Günlük kopya alınamazsa kayıt başarılı kalır ve ayrıca uyarı gösterilir. Kaydı tekrar göndermeden önce **Kayıtlar** ekranını kontrol et. Teknik hata listesi saat ve sabit kodlardan oluşur. Son 20 olay tutulur ve uygulamayla birlikte kapanır.
+
 ## Konsolda deneme
 
-29 Aralık 2026 · Yalnız Windows, v3 ve kurgusal eğitim verileri. Bu özellik kaynak koddan çalışan konsoldadır. Masaüstü kurulumuna eklenmedi. Standart kurulumda mevcut profile bağlı yedekler çalışmaya devam eder.
+Konsolda şifreleme bileşeni isteğe bağlıdır. Standart kurulumda mevcut profile bağlı yedekler çalışmaya devam eder.
 
 1. Python 3.13 proje ortamında `.\.venv\Scripts\python.exe -m pip install --only-binary=:all: -r requirements-portable.txt` çalıştır. Diğer NutriCore pencerelerini kapat.
-2. Yerel terminalde `.\.venv\Scripts\python.exe -B main.py` ile **37 → 10** seç. **1** mevcut v3 dosyasındaki tüm danışanları ve kayıtlı geçmişi dışa aktarır. Veri klasörü dışında yeni bir `.ncb` dosyasının tam yolunu gir. Onaydan sonra uzun, benzersiz parolanı iki kez gir. Parolayı ayrı sakla. Sıfırlama yoktur.
+2. Yerel terminalde `.\.venv\Scripts\python.exe -B main.py` ile **37 → 10** seç. **1** mevcut danışan dosyasındaki tüm danışanları ve kayıtlı geçmişi dışa aktarır. Veri klasörü dışında yeni bir `.ncb` dosyasının tam yolunu gir. Onaydan sonra uzun, benzersiz parolanı iki kez gir. Parolayı ayrı sakla. Sıfırlama yoktur.
 3. **2** dosyayı doğrular ve kayıt sayılarını gösterir. **3** sayıları gösterdikten sonra onay ister. Onayla birlikte arşiv yeniden okunur. İlk okumayla içerik eşleşirse yeni bir `.sqlite3` dosyasına yazılır. Hedef profil bu dosyayı yeniden açabilmelidir. Mevcut dosyalar değiştirilmez. Etkin veritabanına geçiş yapılmaz.
-4. Özgün profili kaybetmeden önce ayrı hesapta geri yüklemeyi doğrula. Yalnız yedek oluşturuldu mesajına güvenme. V1 ve v2, masaüstü deneme profili, besin kataloğu ve kaydedilmemiş oturumlar kapsam dışıdır. Bağımsız güvenlik incelemesi ve kararlı biçim taahhüdü yoktur.
+4. Özgün profili kaybetmeden önce ayrı hesapta geri yüklemeyi doğrula. Yalnız yedek oluşturuldu mesajına güvenme. Besin kataloğu ve kaydedilmemiş oturumlar kapsam dışıdır. Bağımsız güvenlik incelemesi ve kararlı biçim taahhüdü yoktur.
 
 Konsolun kabul koşulları yanlış parola, iptal ve geçersiz hedefte işlem yapılmaması, doğrulanan içerikle geri okunan tüm kimlik ve kayıtların eşleşmesi ve kaynak dosyanın değişmemesidir. Aşağıdaki daha geniş tasarım ve önceki prototip ölçümleri gelecekteki kapsamı da içerir.
 

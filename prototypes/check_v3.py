@@ -16,6 +16,95 @@ from prototypes.synthetic_v3 import seed
 PASSWORD = "Kurgusal deneme 123!"
 
 
+@pytest.mark.parametrize("version", [1, 2, 3])
+def test_desktop_portable_roundtrip(tmp_path, monkeypatch, version):
+    from app.database import client_migrations
+    from app.services.case_view import example
+    from app.services.desktop import respond
+
+    profile = tmp_path / "profile"
+    profile.mkdir()
+    monkeypatch.setattr(catalog, "ROOT", profile)
+    source = profile / "clients.sqlite3"
+    if version == 3:
+        seed(profile, 2)
+    else:
+        owner = clients.save(example())
+        if version == 2:
+            new = tmp_path / "history"
+            new.mkdir()
+            client_migrations.migrate_v1_to_v2(source, tmp_path / "v1.backup", new / source.name)
+            monkeypatch.setattr(catalog, "ROOT", new)
+            source = new / source.name
+            clients.revise(owner, clients.entries()[0][1], example().revise(name="Second"))
+    original = source.read_bytes()
+    archive = tmp_path / "export.ncb"
+    target = tmp_path / "new.sqlite3"
+    export = dict(action="backup_export", target=str(archive), password=PASSWORD, repeat=PASSWORD)
+    assert "error" in respond(export)
+    assert "error" in respond(dict(export, confirmed=True, repeat="wrong"))
+    assert not archive.exists()
+    saved = respond(dict(export, confirmed=True))
+    assert saved["counts"] == v3.counts(v3.snapshot(source))
+    check = dict(action="backup_check", source=str(archive), password=PASSWORD)
+    assert "error" in respond(dict(check, password="wrong"))
+    preview = respond(check)
+    assert preview["schema"] == version and preview["counts"] == saved["counts"]
+    assert PASSWORD not in str(preview)
+    restore = dict(check, action="backup_restore", target=str(target),
+                   fingerprint=preview["fingerprint"], confirmed=True)
+    assert "error" in respond(dict(restore, fingerprint="0"*64))
+    assert not target.exists()
+    assert respond(restore)["counts"] == preview["counts"]
+    assert "error" in respond(restore)
+    assert v3.same_content(v3.snapshot(source), v3.snapshot(target))
+    assert source.read_bytes() == original
+    assert client_migrations.verify(target)[0] == version
+
+
+@pytest.mark.parametrize("version", [1, 2, 3])
+def test_portable_preserves_empty_schema(tmp_path, version):
+    source = tmp_path / "empty.sqlite3"
+    source.touch()
+    with schema.connection(source, writable=True) as db:
+        schema.create_tables(db, version)
+        db.execute(f"PRAGMA user_version={version}")
+    archive = tmp_path / "empty.ncb"
+    restored = tmp_path / "restored.sqlite3"
+    assert v3.export(source, archive, PASSWORD) == (0, 0, 0)
+    assert v3.read(archive, PASSWORD).version == version
+    v3.restore(archive, restored, PASSWORD)
+    assert v3.snapshot(restored).version == version
+
+
+def test_legacy_header_cannot_hide_workspace_records(tmp_path):
+    source, _, _ = seed(tmp_path, 2)
+    data = v3.snapshot(source)
+    data.version = 2
+    archive = tmp_path / "invalid.ncb"
+    with archive.open("xb") as stream:
+        portable.write_frames(stream, PASSWORD, v3.PREFIX, v3.frames(data), v3.MAX_OWNER)
+    with pytest.raises(ValueError):
+        v3.read(archive, PASSWORD)
+
+
+def test_daily_copy_preserves_full_v3_history(tmp_path, monkeypatch):
+    from app.services import local_backups
+    from app.services.desktop import respond
+
+    profile = tmp_path / "active"
+    profile.mkdir()
+    monkeypatch.setattr(catalog, "ROOT", profile)
+    source, _, _ = seed(profile, 3)
+    local_backups.set_enabled(True)
+    local_backups.after_save()
+    item, = local_backups.status()["copies"]
+    target = tmp_path / "extract.sqlite3"
+    assert respond(dict(action="backup_extract", target=str(target), id=item["id"],
+                        confirmed=True)) == {"restored": True}
+    assert v3.same_content(v3.snapshot(source), v3.snapshot(target))
+
+
 def test_portable_menu(tmp_path, monkeypatch, capsys):
     from app.services import portable_view as view
     from app.services.client_view import client_menu
@@ -281,6 +370,9 @@ def test_exact_ciphertext_limits(tmp_path, monkeypatch, limit):
 
 def test_export_rejects_changed_order_on_readback(tmp_path, monkeypatch):
     source, _, _ = seed(tmp_path, 1)
+    ordered = v3.snapshot(source)
+    assert ordered[::-1].version == ordered.version
+    assert not v3.same_content(ordered, ordered[::-1])
     read = v3.read
     monkeypatch.setattr(v3, "read", lambda *args: read(*args)[::-1])
     with pytest.raises(ValueError, match=portable.INVALID):

@@ -102,6 +102,7 @@ def create_cases(root):
     assert "Kurgusal besin" in returned
 
 
+@pytest.mark.windows_profile
 def test_console_restart_desktop_revision_and_offline_recovery(profile, tmp_path):
     create_cases(profile)
     b, a = desktop(profile, "list")
@@ -171,6 +172,7 @@ def test_console_restart_desktop_revision_and_offline_recovery(profile, tmp_path
     assert "240.00" in output and "Ölçüm A" in output
 
 
+@pytest.mark.windows_profile
 def test_new_visit_keeps_plan_and_lab_bound_to_original_revision(profile):
     console(profile, [
         "1", "Takip A", "2025-01-01", "45", "male", "175", "95",

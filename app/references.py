@@ -36,7 +36,7 @@ SOURCES = build_registry([
         year=2024,
         kind="web",
         url="https://www.cdc.gov/bmi/adult-calculator/bmi-categories.html",
-        checked="2026-12-14",
+        checked="2026-12-29",
     ),
     dict(
         id="espen_icu_2023",

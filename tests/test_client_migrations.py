@@ -33,6 +33,7 @@ def menu(session, *values):
     client_menu(lambda *_: next(answers), session)
 
 
+@pytest.mark.windows_profile
 def test_transfer_and_rollback(paths, tmp_path, monkeypatch):
     source, backup, output = paths
     a = clients.save(example())
@@ -56,6 +57,7 @@ def test_transfer_and_rollback(paths, tmp_path, monkeypatch):
     assert clients.records() == rows
 
 
+@pytest.mark.windows_profile
 def test_empty_v1_and_new_v2_records(paths, monkeypatch):
     clients.remove(clients.save(example()))
     migration.migrate_v1_to_v2(*paths)
@@ -75,6 +77,7 @@ def test_empty_v1_and_new_v2_records(paths, monkeypatch):
     "CREATE TABLE extra(value)", "UPDATE records SET payload=x'FF'",
     "UPDATE records SET id='not-a-uuid'", "UPDATE records SET payload=123",
 ])
+@pytest.mark.windows_profile
 def test_invalid_source_never_published(paths, sql):
     clients.save(example())
     with clients.database(writable=True) as db:
@@ -86,6 +89,7 @@ def test_invalid_source_never_published(paths, sql):
     assert not paths[1].exists() and not paths[2].exists()
 
 
+@pytest.mark.windows_profile
 def test_paths_and_no_overwrite(paths):
     clients.save(example())
     source, backup, output = paths
@@ -103,6 +107,7 @@ def test_paths_and_no_overwrite(paths):
     assert output.read_bytes() == b"keep" and source.read_bytes() == original
 
 
+@pytest.mark.windows_profile
 def test_migration_write_failure_rolls_back(paths, monkeypatch):
     clients.save(example())
     clients.save(example())
@@ -123,6 +128,7 @@ def test_migration_write_failure_rolls_back(paths, monkeypatch):
         assert db.execute("SELECT name FROM sqlite_schema").fetchall() == []
 
 
+@pytest.mark.windows_profile
 def test_conflict_across_interfaces_and_recovery(migrated, paths, tmp_path):
     session = Session()
     menu(session, "2", "1")
@@ -153,6 +159,7 @@ def test_conflict_across_interfaces_and_recovery(migrated, paths, tmp_path):
     assert migration.verify(paths[2]) == (2, 2, 3)
 
 
+@pytest.mark.windows_profile
 def test_single_archive_restores_history_and_preserves_original(migrated, paths):
     session = Session()
     menu(session, "2", "1")
@@ -175,6 +182,7 @@ def test_single_archive_restores_history_and_preserves_original(migrated, paths)
     assert clients.entries() == [original]
 
 
+@pytest.mark.windows_profile
 def test_old_backup_import(paths, monkeypatch):
     legacy = clients.backup(clients.save(example()))
     migration.migrate_v1_to_v2(*paths)
@@ -187,6 +195,7 @@ def test_old_backup_import(paths, monkeypatch):
     assert clients.records()[0] == (key, example())
 
 
+@pytest.mark.windows_profile
 def test_foreign_key_and_swapped_payload(migrated, paths, tmp_path):
     other = clients.save(example())
     with pytest.raises(sqlite3.IntegrityError), clients.database(writable=True) as db:
@@ -210,6 +219,7 @@ def test_first_protection_failure_creates_no_file(paths, monkeypatch):
     assert not paths[0].exists()
 
 
+@pytest.mark.windows_profile
 def test_failed_protection_leaves_history_intact(migrated, paths, monkeypatch):
     key, token, case = clients.entries()[0]
     protect = schema.protect
@@ -228,6 +238,7 @@ def test_failed_protection_leaves_history_intact(migrated, paths, monkeypatch):
     assert migration.verify(paths[2]) == (2, 1, 1)
 
 
+@pytest.mark.windows_profile
 def test_cli(paths, capsys):
     clients.save(example())
     main(["migrate", *map(str, paths)])

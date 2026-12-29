@@ -10,7 +10,7 @@ Proje sahibi kaynak kodun yeniden kullanım ve dağıtım koşullarını henüz 
 
 Deneme paketinde CPython lisans metni ve çalışma zamanı paketlerinin dağıtım bilgileri bulunur. Yerel paketlerin bildirdiği lisanslar Pydantic, pydantic_core, annotated-types ve typing-inspection için MIT, typing_extensions için PSF-2.0'dır. Bu liste tam bir dağıtım denetimi değildir.
 
-Dağıtım öncesinde Python, Rust, web arayüzü, simgeler, besin tabloları ve diğer veri kaynakları için köken, sürüm, lisans metni ve bildirimleri tek tek kontrol et. Konsoldaki isteğe bağlı PyNaCl ve yerel kitaplıkları masaüstü paketine eklenecekse ayrıca incele.
+Parolalı yedekleme için yeni deneme paketi PyNaCl, cffi ve pycparser içerir. Kurulu paket üstverilerinde sırasıyla Apache-2.0, MIT-0 ve BSD-3-Clause bildirildi. Yerel kitaplıklar dahil tüm bildirimleri ayrıca incele. Dağıtım öncesinde Python, Rust, web arayüzü, simgeler, besin tabloları ve diğer veri kaynakları için köken, sürüm, lisans metni ve bildirimleri tek tek kontrol et.
 
 ## Yayın kontrolü
 

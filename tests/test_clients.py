@@ -18,6 +18,7 @@ def menu(session, *args):
     client_menu(lambda *_: next(stream), session)
 
 
+@pytest.mark.windows_profile
 def test_workspace_identity_and_isolation():
     session = Session()
     session.workspace.meal_lines.append("independent")
@@ -42,6 +43,7 @@ def test_workspace_identity_and_isolation():
     assert not reopened.workspace.daily_plan
 
 
+@pytest.mark.windows_profile
 def test_same_label_records_keep_independent_plans():
     first = clients.save(example())
     second = clients.save(example())
@@ -62,6 +64,7 @@ def test_non_uuid_cannot_be_used_as_public_key(tmp_path):
     assert not list(tmp_path.iterdir())
 
 
+@pytest.mark.windows_profile
 def test_persistent_snapshot(tmp_path):
     case = example().revise(name="Kurgusal Örnek")
     key = clients.save(case)
@@ -72,6 +75,7 @@ def test_persistent_snapshot(tmp_path):
         db.execute("DELETE FROM records")
 
 
+@pytest.mark.windows_profile
 def test_backup_recovery():
     case = example()
     key = clients.save(case)
@@ -89,6 +93,7 @@ def test_backup_recovery():
     assert clients.records()[0][1] == case
 
 
+@pytest.mark.windows_profile
 def test_duplicate_and_cancel(tmp_path):
     session = Session()
     session.add(example())
@@ -103,6 +108,7 @@ def test_duplicate_and_cancel(tmp_path):
 
 @pytest.mark.parametrize("sql", ["PRAGMA user_version=2", "PRAGMA application_id=0",
                                  "CREATE TABLE other(value)"])
+@pytest.mark.windows_profile
 def test_refuse_incompatible_database(sql):
     clients.save(example())
     with clients.database(writable=True) as db:
@@ -111,6 +117,7 @@ def test_refuse_incompatible_database(sql):
         clients.save(example())
 
 
+@pytest.mark.windows_profile
 def test_corrupt_copy_isolated():
     case = example()
     key = clients.save(case)

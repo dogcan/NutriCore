@@ -18,6 +18,16 @@ aside button[aria-current=true] { background:#ceefdc; color:#164638 }
 main { min-width:0 }
 header { padding:0 4.5%; height:73px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; font-size:14px; background:var(--surface) }
 .content { margin:auto; max-width:1190px; padding:36px 4.5% }
+aside { overflow-y:auto }
+.backups { display:grid; gap:18px; max-width:960px }
+.backup-nav,.backup-row,.backup-warning { display:flex; align-items:center; gap:10px; flex-wrap:wrap }
+.backup-row,.backup-warning { justify-content:space-between }
+.backup-nav [aria-pressed=true],.backup-note { background:var(--hover); color:var(--accent) }
+.backup-nav [aria-pressed=true] { border-color:var(--accent) }
+.backup-note { border-radius:10px; padding:14px 16px }
+.backup-file,.backup-password { display:grid; gap:12px; grid-template-columns:minmax(0,1fr) auto; align-items:end }
+.backup-password { grid-template-columns:repeat(auto-fit,minmax(210px,1fr)) }
+.backups section > :is([role=status],[role=alert]) { margin-top:18px }
 h1 { font-size:clamp(24px,2.3vw,32px); font-weight:660; letter-spacing:-.8px }
 h3 { font-size:18px; font-weight:640 }
 .columns { display:grid; grid-template-columns:1.12fr 1fr; align-items:start; gap:22px }

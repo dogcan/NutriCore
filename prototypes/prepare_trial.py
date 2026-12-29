@@ -17,6 +17,7 @@ def prepare(destination):
             if line.partition("==")[0] in required]
     if len(pins) != len(required):
         raise RuntimeError("Runtime dependency list changed")
+    pins.extend((ROOT / "requirements-portable.txt").read_text().splitlines())
     with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
         packages = Path(tmp) / "dependencies"
         subprocess.run([sys.executable, "-I", "-m", "pip", "install", "--only-binary=:all:",
@@ -33,7 +34,7 @@ def prepare(destination):
                                                          "test", "tests", "ensurepip", "idlelib"))
         (runtime / "python313._pth").write_text("DLLs\nLib\npackages\n.\n", encoding="ascii")
         subprocess.run([str(runtime / "python.exe"), "-I", "-B", "-c",
-                        "from app.services.desktop import main; from app.database import clients"],
+                        "from app.services.desktop import main, respond; from app.services import portable_v3"],
                        cwd=runtime, check=True, timeout=60)
         runtime.rename(destination)
 
