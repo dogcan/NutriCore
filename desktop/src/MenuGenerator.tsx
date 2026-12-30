@@ -8,16 +8,19 @@ type Choice = {key:string, name:string, fdc:string, grams:string}
 type Options = Record<string,Choice[][]>
 type Slot = {kind:string, choices:string[], extra:Portion[][], row?:number}
 type Goal = {low:string, high:string, required:boolean}
+type Limits = Record<string,{low:string, high:string}>
+type Span = {meal:number|null,code:string,unit:string,low:string,high:string,sign:string,limit:string}
 type Total = {code:string, unit:string, value:string, status:string, difference:string}
 export type GeneratedMeal = {
   name:string, at:string, locked:boolean, changedRow?:number,
   measures?:Record<string,Measure & {count:string}>,
+  amounts?:Record<string,string>,
   lines:{fdc?:string, recipe?:number, revision?:number, name:string, original:string, grams:string}[]
 }
 type Preview = {
   token:string, checked:number, distinct:number, violations:number, incomplete:number,
   failures:Record<string,number>, candidates:{meals:GeneratedMeal[], totals:Total[], matched:string[]}[]
-  removed:number, reasons:string[]
+  removed:number, reasons:string[], ranges?:Span[]
 }
 type Props = {meals:Meal[], date:string, auto:boolean, apply:(next:GeneratedMeal[])=>void}
 const labels:Record<string,string> = {energy:'Enerji',protein:'Protein',carb_total:'Toplam KH',fat:'Yağ'}
@@ -46,6 +49,34 @@ function selection(options:Options, kind:string):Slot {
     row:kind==='replace' ? 0 : undefined}
 }
 
+function MealLimits({name,limits,change}:{name:string,limits:Limits,change:(v:Limits)=>void}) {
+  const count=Object.keys(limits).length
+  function edit(code:string,side:string,value:string) {
+    const next={...limits,[code]:{...(limits[code] ?? {low:'',high:''}),[side]:value}}
+    if (!next[code].low && !next[code].high) delete next[code]
+    change(next)
+  }
+  return <details className="mt-2 text-sm">
+    <summary>Öğün sınırları · {count ? count+' öge zorunlu' : 'İsteğe bağlı'}</summary>
+    <p className="my-2 muted">Yazdığın her sınır zorunlu ve dahildir. Boş taraf serbesttir.
+      Sabit satırlar da öğün toplamına katılır. Bu sınırlar yalnız bu aramada kullanılır.</p>
+    {Object.entries(labels).map(([code,label])=><div className="meal-limit" key={code}>
+      <strong>{label} ({code==='energy'?'kcal':'g'})</strong>
+      <input aria-label={name+' '+label+' alt sınırı'} inputMode="decimal" placeholder="En az"
+        value={limits[code]?.low ?? ''} onChange={e=>edit(code,'low',e.target.value)}/>
+      <input aria-label={name+' '+label+' üst sınırı'} inputMode="decimal" placeholder="En çok"
+        value={limits[code]?.high ?? ''} onChange={e=>edit(code,'high',e.target.value)}/>
+    </div>)}
+    {!!count && <button type="button" onClick={()=>change({})}>Bu öğünün sınırlarını temizle</button>}
+  </details>
+}
+
+function boundText({low,high}:Limits[string]) {
+  if (!low) return 'en çok '+decimal(high)
+  if (!high) return 'en az '+decimal(low)
+  return low===high ? decimal(low) : decimal(low)+'–'+decimal(high)
+}
+
 export function MenuGenerator({meals,date,auto,apply}:Props) {
   const owner = useOwner()
   const [options,setOptions] = useState<Options>()
@@ -53,6 +84,7 @@ export function MenuGenerator({meals,date,auto,apply}:Props) {
   const [excluded,setExcluded] = useState<CatalogItem[]>([])
   const [preferred,setPreferred] = useState<CatalogItem[]>([])
   const [targets,setTargets] = useState(()=>goals())
+  const [mealLimits,setMealLimits] = useState<Limits[]>(()=>meals.map(()=>({})))
   const [reviewed,setReviewed] = useState(false)
   const [result,setResult] = useState<Preview>()
   const [index,setIndex] = useState(0)
@@ -109,7 +141,7 @@ export function MenuGenerator({meals,date,auto,apply}:Props) {
     const settings = slots.map(slot=>({...slot,extra:slot.extra.map(group=>group.map(
       ({fdc,recipe,revision,unit,measure,low,high,step})=>({fdc,recipe,revision,unit,measure,low,high,step})))}))
     const input = {client:owner?.client,case:owner?.case,date,meals,
-      scenario:{reviewed,targets,slots:settings,excluded:excluded.map(item=>item.fdc),preferred:preferred.map(item=>item.fdc)}}
+      scenario:{reviewed,targets,mealLimits,slots:settings,excluded:excluded.map(item=>item.fdc),preferred:preferred.map(item=>item.fdc)}}
     setError('')
     setBusy(accept?'Seçim yeniden doğrulanıyor…':'Menüler karşılaştırılıyor…')
     try {
@@ -192,6 +224,10 @@ export function MenuGenerator({meals,date,auto,apply}:Props) {
                 </button>}
               </details>}
               {kind==='locked' && <p className="muted text-sm">{m.lines.map(r=>r.name+' '+r.grams+' g').join(', ')}</p>}
+              <MealLimits name={m.name} limits={mealLimits[i]} change={next=>{
+                clear()
+                setMealLimits(mealLimits.map((v,j)=>i===j ? next : v))
+              }}/>
             </div>
           })}
           <FoodList items={excluded} change={items=>{clear();setExcluded(items)}}/>
@@ -231,10 +267,22 @@ export function MenuGenerator({meals,date,auto,apply}:Props) {
         <p>{fmt(result.checked)} birleşim · {fmt(result.incomplete)} eksik veri · {fmt(result.violations)} sınır ihlali
           {' · '}<strong>{fmt(result.distinct)} farklı içerik</strong></p>
         {!candidate && <p className="mt-2">Bu seçeneklerle uygun aday yok. Zorunlu sınırları ve içerikleri kontrol et.</p>}
+        {!!result.ranges?.length && <div className="my-3">
+          <strong>Seçeneklerin karşılayamadığı sınırlar</strong>
+          {result.ranges.map(r=><p key={r.code+':'+r.meal}>
+            {r.meal ? meals[r.meal-1].name : 'Gün'} · {labels[r.code]} ·
+            {' '}{boundText(r)} {r.unit} mevcut · {r.sign==='>='?'en az':'en çok'} {decimal(r.limit)} {r.unit} gerekli
+          </p>)}
+          <p className="muted">Dışlamalardan sonra her öge ayrı hesaplandı. Ara değerlerin hepsi seçilemeyebilir.</p>
+        </div>}
         {Object.entries(result.failures).map(([key,n])=>{
-          const [code,side,missing] = key.split(':')
-          return <p key={key} className="muted">{labels[missing ?? code]} {missing?'eksik':side==='low'?'altında':'üstünde'} · {fmt(n)}</p>
+          const [code,side,third] = key.split(':')
+          const missing=code==='eksik'
+          const meal=Number(missing ? side : third)
+          return <p key={key} className="muted">{meal ? meals[meal-1].name : 'Gün'} · {labels[missing ? third : code]}
+            {' '}{missing?'eksik':side==='low'?'altında':'üstünde'} · {fmt(n)}</p>
         })}
+        {Object.keys(result.failures).length>1 && <p className="muted">Bir birleşim birden fazla satırda sayılabilir.</p>}
         {candidate && <>
           <p className="muted">Yalnız gramları değişen menüler tek içerik sayılır. Her içerikten en yakın aday tutulur.</p>
           <div className="flex gap-2 flex-wrap my-3">
@@ -244,6 +292,10 @@ export function MenuGenerator({meals,date,auto,apply}:Props) {
           <div className="generator-results">
             {candidate.meals.map((entry,i)=><div className="metric" key={i}>
               <strong>{entry.at} · {entry.name}</strong>
+              {Object.entries(entry.amounts ?? {}).map(([code,value])=><p key={code} className="meal-check">
+                <Check size={14} className="inline"/> {labels[code]} <span title={decimal(value)}>{summaryNumber(value)}</span>
+                {' '+(code==='energy'?'kcal':'g')} · {boundText(mealLimits[i][code])}
+              </p>)}
               <p className="muted mb-2">{entry.locked?'Kilitli · Korunacak':entry.changedRow!==undefined?
                 'Yalnız '+(entry.changedRow+1)+'. satır değişecek':
                 meals[i].lines.length ? meals[i].lines.length+' satır değişecek' : 'Yeni içerik'}</p>

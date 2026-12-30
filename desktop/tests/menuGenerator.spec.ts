@@ -31,6 +31,11 @@ test.beforeEach(async ({page})=>{
           return [{fdc:'99',name:'Ders malzemesi'}]
         }
         if (p.action==='menu_preview' || p.action==='menu_apply') {
+          if (p.scenario.mealLimits?.[0]?.energy?.high==='20') {
+            return {token:'none',checked:8,distinct:0,incomplete:0,violations:8,candidates:[],
+              failures:{'energy:high:1':8,'eksik:2:protein':1},
+              ranges:[{meal:1,code:'energy',unit:'kcal',low:'50',high:'75',sign:'<=',limit:'20'}]}
+          }
           const candidates = ['50','75'].map((grams,i)=>({
             matched:[],
             meals:p.meals.map((m:any,j:number)=>{
@@ -43,7 +48,8 @@ test.beforeEach(async ({page})=>{
                 lines:m.lines.map((_:any,k:number)=>k===slot.row
                   ? {recipe:5,revision:2,name:'Ders çorbası',grams:'200'}
                   : {name:'Korumalı',grams:'90'})}
-              return {name:m.name,at:m.at,locked:false,lines:[{fdc:String(i+1),name:'Yeni '+i,grams}]}
+              return {name:m.name,at:m.at,locked:false,lines:[{fdc:String(i+1),name:'Yeni '+i,grams}],
+                amounts:p.scenario.mealLimits?.[j]?.energy ? {energy:grams} : undefined}
             }),
             totals:[{code:'energy',unit:'kcal',value:p.scenario.slots[0].kind==='replace'
               ? '1749.999999999999999999' : String(3*Number(grams)),status:'altında',difference:'-0.000000000000000001'}]
@@ -252,6 +258,36 @@ test('catalog measure shows source and clears amounts and approval on unit chang
   await expect(low).toHaveValue('')
   await expect(box.getByText('Editöre uygula')).toHaveCount(0)
   await expect(box.getByLabel(/Kurgusal hedefleri/)).not.toBeChecked()
+})
+
+test('meal bounds survive template changes and invalidate consent and stale candidates',async ({page})=>{
+  await nav(page,'Menü editörü')
+  const box=panel(page)
+  await prepare(page)
+  const slot=box.locator('.generator-slot').first()
+  await slot.getByText(/Öğün sınırları/).click()
+  const high=slot.getByLabel('Kahvaltı Enerji üst sınırı')
+  await high.fill('20')
+  await expect(box.getByText('Editöre uygula')).toHaveCount(0)
+  await expect(box.getByLabel(/Kurgusal hedefleri/)).not.toBeChecked()
+  await box.getByLabel('Kahvaltı için içerik').selectOption('Öğle')
+  await expect(high).toHaveValue('20')
+  await box.getByLabel(/Kurgusal hedefleri/).check()
+  await box.getByText('Alternatifleri oluştur').click()
+  await expect(box.getByText(/Kahvaltı · Enerji · 50–75 kcal mevcut · en çok 20 kcal gerekli/)).toBeVisible()
+  await expect(box.getByText('Kahvaltı · Enerji üstünde · 8')).toBeVisible()
+  await expect(box.getByText('Öğle · Protein eksik · 1')).toBeVisible()
+  await expect(box.getByText('Editöre uygula')).toHaveCount(0)
+  await high.fill('80')
+  await box.getByLabel(/Kurgusal hedefleri/).check()
+  await box.getByText('Alternatifleri oluştur').click()
+  await expect(box.locator('.meal-check')).toContainText('50 kcal · en çok 80')
+  await box.getByText(/Alternatif 2 ·/).click()
+  await expect(box.locator('.meal-check')).toContainText('75 kcal · en çok 80')
+  await slot.getByText('Bu öğünün sınırlarını temizle').click()
+  await expect(high).toHaveValue('')
+  await expect(box.getByText('Alternatifleri oluştur')).toBeDisabled()
+  await expect(page.getByLabel('Net gram')).toHaveCount(0)
 })
 
 test('client change discards a pending result and auto draft is disclosed before apply',async ({page})=>{

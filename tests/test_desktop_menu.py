@@ -158,6 +158,129 @@ def only_meal(data, *groups):
     data["scenario"]["slots"] = [dict(kind="custom", extra=list(groups))]
 
 
+def energy(low="", high=""):
+    return {"energy": dict(low=low, high=high)}
+
+
+def test_conflicting_meal_bounds_stop_before_catalog_access(data, monkeypatch):
+    def unexpected():
+        pytest.fail("catalog opened despite conflicting bounds")
+    monkeypatch.setattr("app.services.desktop_menu.read_catalog", unexpected)
+    scenario = data["scenario"]
+    scenario["targets"]["energy"].update(low="1700", high="1800", required=True)
+    scenario["mealLimits"] = [energy("600"), energy("700"), energy("500,0001")]
+    error = respond(data)["error"]
+    assert "1800.0001 > 1800 kcal" in error and "Kahvaltı 600" in error
+    scenario["mealLimits"] = [energy("", "400"), energy("", "600"), energy("", "699,9999")]
+    assert "1699.9999 < 1700 kcal" in respond(data)["error"]
+
+
+@pytest.mark.parametrize("bad", [None, [], [None], [{"sugar": {}}], [{"energy": {}}],
+                                energy("20"), [energy("5", "4")], [energy("-1")],
+                                [energy("0,00001")], [energy("NaN")], [energy("", False)]])
+def test_invalid_meal_limits_are_not_silently_ignored(data, bad):
+    only_meal(data, [PEAR])
+    data["scenario"]["mealLimits"] = bad
+    assert "error" in respond(data)
+
+
+def test_binding_meal_endpoints_confirm_and_invalidate_prior_approval(data):
+    only_meal(data, [dict(PEAR, low="50", high="150", step="50")])
+    scenario = data["scenario"]
+    # FDC 169118 contains 57 kcal/100 g. The nonbinding daily target remains 1750.
+    scenario["mealLimits"] = [energy("57", "57")]
+    result = respond(data)
+    assert result["checked"] == 3 and result["violations"] == 2
+    assert result["failures"] == {"energy:low:1": 1, "energy:high:1": 1}
+    meal = apply(data, result)["meals"][0]
+    assert meal["amounts"] == {"energy": "57"} and meal["lines"][0]["grams"] == "100"
+    scenario["mealLimits"] = [energy("56", "58")]
+    assert "değişti" in apply(data, result)["error"]
+    scenario["targets"]["energy"].update(low="57", required=True)
+    scenario["mealLimits"] = [energy("57", "57")]
+    assert respond(data)["distinct"] == 1
+
+
+def test_unbounded_meal_and_locked_values_are_scoped(data):
+    data["meals"][1]["lines"] = [dict(fdc="169118", grams="100")]
+    scenario = data["scenario"]
+    scenario["slots"][1] = dict(kind="locked")
+    scenario["targets"]["energy"].update(low="1000", high="3000", required=True)
+    scenario["mealLimits"] = [energy("", "700"), energy("57", "57"), {}]
+    result = respond(data)
+    assert result["candidates"] and result["candidates"][0]["meals"][1]["amounts"]["energy"] == "57"
+    scenario["mealLimits"][1] = energy("58")
+    assert "Kilitli satırlar" in respond(data)["error"]
+    scenario["mealLimits"] = [energy("1500"), {}, energy("1500")]
+    assert "3057 > 3000 kcal" in respond(data)["error"]
+    scenario["mealLimits"] = [energy("", "400"), {}, energy("", "500")]
+    assert "957 < 1000 kcal" in respond(data)["error"]
+
+
+def test_replacing_one_line_preserves_partial_lock_without_capping_meal(data):
+    only_meal(data, [PEAR])
+    data["meals"][0]["lines"] = [dict(fdc="169118", grams="100"), dict(fdc="171688", grams="50")]
+    scenario = data["scenario"]
+    scenario["slots"][0].update(kind="replace", row=1)
+    scenario["mealLimits"] = [energy("114", "114")]
+    scenario["targets"]["energy"].update(low="114", required=True)
+    assert respond(data)["candidates"][0]["meals"][0]["amounts"] == {"energy": "114"}
+    scenario["targets"]["energy"].update(required=False)
+    scenario["mealLimits"] = [energy("", "56")]
+    assert "57 > 56 kcal" in respond(data)["error"]
+
+
+def test_range_explanation_ignores_exclusions_and_does_not_invent_zero(data):
+    only_meal(data, [dict(PEAR, high="150", step="50"), dict(fdc="171688", unit="g", low="10")])
+    scenario = data["scenario"]
+    scenario["excluded"] = ["171688"]
+    scenario["mealLimits"] = [energy("", "0")]
+    result = respond(data)
+    assert not result["candidates"] and result["removed"] == 1
+    assert result["ranges"] == [dict(meal=1, code="energy", unit="kcal", low="57", high="85.5",
+                                     sign="<=", limit="0")]
+    scenario["mealLimits"] = [{}]
+    scenario["targets"]["energy"].update(low="90", required=True)
+    assert respond(data)["ranges"] == [dict(meal=None, code="energy", unit="kcal", low="57",
+                                             high="85.5", sign=">=", limit="90")]
+    with catalog.catalog() as db:
+        db.execute("""DELETE FROM food_nutrients WHERE nutrient_code='energy'
+                      AND food_id=(SELECT id FROM foods WHERE external_id='169118')""")
+    result = respond(data)
+    assert result["incomplete"] == 2 and not result["ranges"]
+
+
+def test_no_false_impossibility_inside_discrete_range_and_no_change_for_empty_limits(data):
+    only_meal(data, [dict(PEAR, high="150", step="50")])
+    before = respond(data)
+    data["scenario"]["mealLimits"] = [energy()]
+    assert respond(data)["candidates"] == before["candidates"]
+    data["scenario"]["mealLimits"] = [energy("60", "61")]
+    result = respond(data)
+    assert not result["candidates"] and not result["ranges"] and result["violations"] == 2
+
+
+@pytest.mark.parametrize("code", ["protein", "carb_total", "fat"])
+def test_macro_limits_use_per_meal_values_and_daily_sums(data, code):
+    data["meals"] = data["meals"][:2]
+    scenario = data["scenario"]
+    scenario["slots"] = [dict(kind="custom", extra=[[PEAR]]) for _ in range(2)]
+    with catalog.read_catalog() as db:
+        amount, = db.execute("""SELECT n.amount FROM food_nutrients n JOIN foods f ON f.id=n.food_id
+            WHERE f.external_id='169118' AND n.nutrient_code=?""", (code,)).fetchone()
+    scenario["mealLimits"] = [{code: dict(low=str(amount), high=str(amount))}, {}]
+    scenario["targets"][code].update(low="99", high="", required=True)
+    result = respond(data)
+    assert result["ranges"][0]["meal"] is None
+    assert Fraction(result["ranges"][0]["high"]) == 2 * Fraction(str(amount))
+    scenario["targets"][code].update(required=False)
+    candidate = respond(data)["candidates"][0]
+    assert Fraction(candidate["meals"][0]["amounts"][code]) == Fraction(str(amount))
+    assert "amounts" not in candidate["meals"][1]
+    scenario["mealLimits"][0][code].update(low="", high="0")
+    assert respond(data)["failures"] == {f"{code}:high:1": 1}
+
+
 def bread_slice():
     rows = respond(dict(action="menu_search", term="172688"))
     bread = next(r for r in rows if r.get("fdc") == "172688")

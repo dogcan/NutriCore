@@ -14,6 +14,28 @@ Hedef, kilit veya besin seçimi değişince yeniden onay gerekir. Öğün düzen
 
 Tabloda hedef aralığı, toplam ve fark yan yana görünür. Toplam ve fark için en fazla dört ondalık gösterilir. Çok küçük farklar üstel biçimde yazılır. Ayrıntı için değerin üzerine gel. Sınır denetimi ekran için yuvarlamadan önce yapılır.
 
+### Öğün sınırları
+
+Her öğünün altındaki **Öğün sınırları** bölümünde enerji, protein, toplam karbonhidrat ve yağ için alt sınır, üst sınır veya ikisini birlikte yazabilirsin. Girilen her sınır zorunludur. Sınıra eşit değerler kabul edilir. Yalnız **En az** alanını doldurursan üst sınır konmaz. Yalnız **En çok** alanını doldurursan o değer üst sınır olur. Sıfır geçerli bir sınırdır. Boş alan o yönde kısıtlama getirmez.
+
+Bu sınırlar kilitli öğünlere de uygulanır. Tek satır değiştirirken aynı öğünün kalan satırları toplama dahildir. Hazır seçenek grubunu değiştirdiğinde sınırlar o öğünde kalır. **Bu öğünün sınırlarını temizle** yalnız o öğünün sınırlarını kaldırır. Değişiklikten sonra tekrar onay gerekir. Sınırlar arşive kaydedilmez.
+
+**Kurgusal deneme.** Başlangıçtaki üç öğün ve tüm hazır seçeneklerle **Örnek hedefleri doldur** düğmesine bas. Günlük enerjiyi 1700–1800 kcal yap ve günlük hedeflerden yalnız enerjiyi zorunlu işaretle. Ardından üç öğüne şu sınırları gir.
+
+| Öğün | Öge | En az | En çok |
+|---|---|---:|---:|
+| Kahvaltı | Enerji (kcal) | 400 | 500 |
+| Öğle | Protein (g) | 20 | boş |
+| Akşam | Yağ (g) | boş | 25 |
+
+Tercih veya dışlama eklemezsen 1536 birleşimden 55 tanesi tüm sınırları sağlar. Altı farklı içerik kalır. Panel en fazla üç alternatif gösterir. Seçilen alternatifte sınır yazdığın her ögenin öğün toplamı ilgili kartta görünür. Bu değerler yazılım denemesi içindir.
+
+### Aday çıkmadığında
+
+- Günlük zorunlu üst sınır, öğünlerin zorunlu alt sınırları toplamından küçükse arama başlamaz. Tüm öğünlerin üst sınırları biliniyorsa günlük alt sınır için de benzer kontrol yapılır. Kilitli öğünlerin gerçek değerleri kullanılır.
+- Kahvaltıdaki hazır seçeneklerle enerji üst sınırına deneme için 20 kcal yazarsan mevcut seçenekler 384,58–545,72 kcal arasında kalır. Panel karşılanamayan sınırı gösterir. Başka bir seçeneğin miktarını veya sınırını kendiliğinden değiştirmez.
+- En düşük ve en yüksek değerler, dışlamalardan sonra her öge için ayrı hesaplanır. Ara değerler veya farklı ögelerin uçları aynı menüde bulunmayabilir. Tek başına aralığın dışında kalan sınır yoksa ihlal ve eksik veri sayılarını incele. Bir birleşim birkaç sınırı aynı anda aşabilir.
+
 ### Dört zorunlu aralıkla deneme
 
 Boş bir örnek günde Kahvaltı, Öğle ve Akşam için başlangıç seçeneklerini koru. **Örnek hedefleri doldur** düğmesine bas. Enerjiyi 1700–1800 kcal olarak değiştir. Protein 80–90 g, toplam karbonhidrat 220–225 g, yağ 55–60 g kalsın. Dört satırda da **Zorunlu** kutusunu işaretle. Tercih ve dışlama listelerini boş bırak. Bu sayılar yazılımı denemek için seçildi.

@@ -13,7 +13,7 @@ from app.engine.daily import analyze_day
 from app.engine.menu_search import Rule, SearchControl
 from app.engine.optimization import FIELDS, parse
 from app.engine.targets import Target
-from app.services import menu_choices, workspace
+from app.services import menu_choices, menu_limits, workspace
 from app.services.desktop_plan import build_entries, target_decimal, target_rows
 from app.services.menu_builder import Food, Pattern, resolve_slots
 from app.services.menu_daily import UNITS
@@ -69,7 +69,7 @@ GROUPS = {
     ),
 }
 LABELS = {fdc: label for groups in GROUPS.values() for group in groups for fdc, label, _ in group}
-VERSION = "editor-v2"
+VERSION = "editor-v3"
 
 
 def options():
@@ -149,6 +149,9 @@ def _resolve(payload, control):
         raise ValueError("Kurgusal hedefleri, içerikleri ve miktarları doğrula.")
     stamp(payload["date"])
     targets, rules = _goals(scenario["targets"])
+    meals = payload["meals"]
+    scoped = menu_limits.meal_rules(scenario["mealLimits"], meals) if "mealLimits" in scenario else ()
+    menu_limits.check_bounds(rules, scoped, meals)
     client, case = payload.get("client"), payload.get("case")
     saved = workspace.records(client, case) if client is not None or case is not None else ()
     with read_catalog() as db:
@@ -159,19 +162,23 @@ def _resolve(payload, control):
         if preferred & excluded:
             raise ValueError("Aynı besini tercih ve dışlama listelerine birlikte ekleyemezsin.")
         fixed = build_entries(db, locked.values(), saved)
+        if fixed:
+            day = analyze_day(fixed)
+            nutrients = {n.code: n.value for n in day.nutrients}
+            positions = ", ".join(str(i+1) for i in locked)
+            for rule in rules:
+                value = nutrients.get(rule.code)
+                name = FIELDS[rule.code][0]
+                if value is None or value.complete_amount is None:
+                    raise ValueError(f"Kilitli öğünlerde {name} verisi eksik. Öğün sırası {positions}.")
+                if rule.sign == "<=" and value.amount > rule.limit:
+                    raise ValueError(f"Kilitli öğünler ({positions}) {name} üst sınırını aşıyor. "
+                                     f"{target_decimal(value.amount)} > {rule.limit} {rule.unit}.")
+            values = {i+1: {n.code: n.value.complete_amount for n in meal.nutrients}
+                      for i, meal in zip(locked, day.meals, strict=True)}
+            menu_limits.check_bounds(rules, scoped, meals, values, replacements)
         choices = resolve_slots(db, patterns.values())
     control.check()
-    if fixed:
-        nutrients = {n.code: n.value for n in analyze_day(fixed).nutrients}
-        positions = ", ".join(str(i+1) for i in locked)
-        for rule in rules:
-            value = nutrients.get(rule.code)
-            name = FIELDS[rule.code][0]
-            if value is None or value.complete_amount is None:
-                raise ValueError(f"Kilitli öğünlerde {name} verisi eksik. Öğün sırası {positions}.")
-            if rule.sign == "<=" and value.amount > rule.limit:
-                raise ValueError(f"Kilitli öğünler ({positions}) {name} üst sınırını aşıyor. "
-                                 f"{target_decimal(value.amount)} > {rule.limit} {rule.unit}.")
     pools = dict(zip(patterns, choices, strict=True))
     for i, entry in zip(locked, fixed, strict=True):
         if i in replacements:
@@ -192,7 +199,7 @@ def _resolve(payload, control):
             allowed.update((code, source) for code, source, _ in item.ingredients)
     denied = frozenset(key for key in allowed if key[0] in excluded)
     request = Request(client or "session", case or "session", " ".join(usda.SOURCE), VERSION,
-                      slots, rules, frozenset(allowed - denied), denied, targets,
+                      slots, rules + scoped, frozenset(allowed - denied), denied, targets,
                       preferred=frozenset(key for key in allowed if key[0] in preferred))
     return request, locked.keys() - replacements.keys(), replacements, items.values(), measures
 
@@ -222,6 +229,11 @@ def _alternative(candidate, locked, replacements, original, request, measures):
             meal["changedRow"] = replacements[i]
         meals.append(meal)
     day = analyze_day(candidate.entries)
+    for rule in request.rules:
+        if rule.meal:
+            nutrients = day.meals[rule.meal - 1].nutrients
+            value = next(n.value.complete_amount for n in nutrients if n.code == rule.code)
+            meals[rule.meal - 1].setdefault("amounts", {})[rule.code] = target_decimal(value)
     values = {n.code: n.value.complete_amount for n in day.nutrients}
     totals = target_rows(day, request.targets)
     for row in totals:
@@ -250,6 +262,8 @@ def _generate(payload):
         reasons.add(detail)
     candidates = [_alternative(c, locked, replacements, payload["meals"], request, measures)
                   for c in result.candidates]
+    ranges = (menu_limits.available_ranges(request, removed, control)
+              if not candidates and result.checked and not applying else [])
     # The Python process is short-lived. Check all inputs, including unselected
     # catalog items, across calls. The digest is a change detector, not authority.
     state = [VERSION, request.client, request.case, payload["date"], payload["meals"], payload["scenario"],
@@ -261,7 +275,7 @@ def _generate(payload):
             raise ValueError("Önizleme veya katalog değişti. Adayları yeniden oluştur.")
         return {"meals": candidates[payload["index"]]["meals"]}
     return dict(token=token, candidates=candidates, checked=result.checked, distinct=result.distinct,
-                removed=len(removed), reasons=sorted(reasons),
+                removed=len(removed), reasons=sorted(reasons), ranges=ranges,
                 incomplete=result.incomplete, violations=result.violations, failures=dict(result.failures))
 
 

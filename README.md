@@ -1,6 +1,6 @@
 # NutriCore
 
-**Birinci geliştirme hedefi** · [Hastalık profillerine göre otomatik menü oluşturma ana planı](docs/automatic-menu.md). [Masaüstü günlük menü denemesi](docs/desktop.md#günlük-menü-oluşturma) kurgusal hedeflerle üçe kadar alternatif sunar. [Katalogdan besin ve tarif ekleme](docs/desktop.md#katalogdan-öğün-kurma), porsiyon aralıkları ve tek satır değişimi desteklenir. Hastalık profili uygulanmaz. [Haftalık Python örneği](docs/automatic-menu.md#30-aralık-2026--s14s16-haftalık-deneme) tek gün yenilemeyi ve alışveriş listesini gösterir. [Gramaj optimizasyonu](docs/optimization.md) açık menü üzerinde çalışır.
+**Birinci geliştirme hedefi** · [Hastalık profillerine göre otomatik menü oluşturma ana planı](docs/automatic-menu.md). [Masaüstü günlük menü denemesi](docs/desktop.md#günlük-menü-oluşturma) kurgusal hedeflerle üçe kadar alternatif sunar. [Katalogdan besin ve tarif ekleme](docs/desktop.md#katalogdan-öğün-kurma), porsiyon aralıkları ve tek satır değişimi desteklenir. [Öğün sınırları](docs/desktop.md#öğün-sınırları) günlük hedeflerle birlikte denetlenir. [Aday çıkmadığında](docs/desktop.md#aday-çıkmadığında) karşılanamayan sınırları inceleyebilirsin. Hastalık profili uygulanmaz. [Haftalık Python örneği](docs/automatic-menu.md#30-aralık-2026--s14s16-haftalık-deneme) tek gün yenilemeyi ve alışveriş listesini gösterir. [Gramaj optimizasyonu](docs/optimization.md) açık menü üzerinde çalışır.
 
 [Windows testleri](docs/windows-trial.md) · [Deneysel parolalı yedekleme](docs/portable-backup.md) · [Lisans ve dağıtım durumu](docs/distribution.md)
 

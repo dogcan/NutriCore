@@ -333,6 +333,30 @@ Son kontroller 04:51 TSİ'de tamamlandı. Testlerle birlikte geçen süre yakla�
 
 **Çalışma kaydı.** M08 için 10 dakika ayrıldı. 05:22–05:30 TSİ arasında yaklaşık 8 dakika geçti. Geçici profillerde 1440 Python testi, 58 ek kurulum, yedekleme ve v3 testi, 31 Edge testi ve bir Rust bağlantı testi geçti. Geliştirme derlemesi sınandı. Kurulu paketin doğrulaması ve A4 bağımsız incelemesi açık. Sonraki teknik iş, günlük ve öğün bazlı kısıtların çakışma nedenlerini menü üretilmeden önce göstermek.
 
+### 30 Aralık 2026 · S22–S23 öğün sınırları ve çözümsüz günler
+
+**S22.** [Öğün sınırları](desktop.md#öğün-sınırları) enerji, protein, toplam karbonhidrat ve yağ için isteğe bağlıdır. Kullanıcı bir sınır yazarsa bu sınır bağlayıcıdır ve eşitlik kabul edilir. [Python ön kontrolü](../app/services/menu_limits.py) öğünlerin alt sınırları toplamını zorunlu günlük üst sınırla, tüm üst sınırlar biliniyorsa bunların toplamını zorunlu günlük alt sınırla karşılaştırır. Bu işlem için katalog gerekmez. İkinci kontrolde salt okunur işlemde çözülen sabit öğünün iki sınırı da gerçek değerine eşitlenir. Yalnız bir satır değişecekse kalan satırların toplamı alt sınırı yükseltebilir. Yeni satırın katkısı aramada hesaba girer. Eksik katkı sıfır kabul edilmez.
+
+**S23.** [Aday çıkmadığında](desktop.md#aday-çıkmadığında) dışlanmayan seçeneklerin her öge için bilinen en düşük ve en yüksek değerleri alınır. Gün için her öğünün alt ve üst uçları ayrı toplanır. Bir öğünde o ögenin hiçbir değeri tam değilse günlük aralık gösterilmez. Yalnız sınırın kesin olarak dışında kalan aralıklar raporlanır. Farklı ögelerin uçları farklı menülerden gelebilir. Ayrık miktar adımlarından veya birden çok sınırın etkileşiminden doğan her çözümsüzlüğün tek bir nedeni bulunamayabilir.
+
+| Senaryo | Deneme ve kapsam |
+|---|---|
+| M04 | İki elle girilen kapsamda çelişki sınandı. Windows'ta kahvaltı alt sınırı 1750,0001 kcal, günlük zorunlu üst sınır 1750 kcal iken arama durdu. Birden çok hastalık profili bu deneyin dışında. |
+| M05 | [Python testinde](../tests/test_desktop_menu.py) 57 kcal sabit katkı, 56 kcal üst sınırı aştı. İkinci 57 kcal satır eklenince 114 kcal eşitlik koşulu sağlandı. |
+| M11 | Öğün sınırı değişince aday aynı kalsa bile eski onayla uygulama reddedildi. [Tarayıcı denemesinde](../desktop/tests/menuGenerator.spec.ts) alanlar korunurken sonuç ve onay temizlendi. |
+
+**Bağımsız sayım.** Üç öğünün her biri için 0–3 arasındaki tam sayılardan seçilen 10 kapalı aralık, günlük 1–9 arasındaki 45 kapalı aralık ve ikinci öğün için üç durum kullanıldı. İkinci öğün serbestti, tam 2 birime kilitliydi veya en az 2 birimi sabitti. Her durumda izinli tam sayı üçlüleri doğrudan sayıldı. 135.000 karşılaştırmanın 60.900'ünde çelişki, 74.100'ünde kesişim bulundu. Ön kontrolle fark yoktu. Bu deneme tek ögedeki aralık hesabını kapsar.
+
+**Katalog denemesi.** Kılavuzdaki örnekte günlük enerji 1700–1800 kcal, kahvaltı 400–500 kcal, öğle proteini en az 20 g ve akşam yağı en çok 25 g olarak girildi. Diğer günlük hedefler örnek değerlerde yalnız sıralama için kullanıldı. Geçici SQLite kataloğunda `food_nutrients` tablosundan kesirlerle hesaplanan 1536 birleşimin 55'i sınırları sağladı. Altı farklı içerikten gösterilen üç adayın dört günlük toplamı ve üç öğün değeri bağımsız hesapla eşleşti. İhlal sayıları da eşleşti. Bir birleşim birden fazla ihlalde sayılabilir.
+
+| Aday | Günlük enerji (kcal) | Kahvaltı (kcal) | Öğle proteini (g) | Akşam yağı (g) |
+|---|---:|---:|---:|---:|
+| 1 | 1784,18 | 465,08 | 29,085 | 20,855 |
+| 2 | 1781,18 | 462,08 | 29,085 | 20,855 |
+| 3 | 1727,57 | 465,22 | 50,14 | 20,995 |
+
+**Çalışma kaydı.** 12 dakika ayrıldı. 05:35–05:45 TSİ arasında yaklaşık 10 dakika geçti. Geçici profillerde 1460 Python testi, 58 ek kurulum, yedekleme ve v3 testi, 32 Edge testi ve bir Rust bağlantı testi geçti. Windows geliştirme derlemesinde sonuçsuz arama, yeniden onay, alternatif uygulama, geri alma ve yeniden açma sınandı. Gerçek kullanıcı kayıtları kullanılmadı. Kurulum paketi ve klinik profil doğrulaması kapsam dışındadır.
+
 ## 11. Kabul senaryoları
 
 | Kimlik | Kurgusal deneme | Beklenen kanıt |
