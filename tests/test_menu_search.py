@@ -1,3 +1,4 @@
+from concurrent.futures import CancelledError
 from dataclasses import replace
 from decimal import Decimal as D
 from itertools import permutations
@@ -7,7 +8,8 @@ import pytest
 from app.engine.daily import Entry
 from app.engine.meal import Item, Line, Nutrient
 from app.engine.menu_catalog import review
-from app.engine.menu_search import Rule, intersect, search
+from app.engine import menu_search
+from app.engine.menu_search import Rule, SearchControl, intersect, search
 from app.engine.nutrient_totals import total
 
 
@@ -150,7 +152,6 @@ def test_index_fallback_for_gaps_and_scoped_rules():
 
 
 def test_index_prunes_before_day_aggregation(monkeypatch):
-    from app.engine import menu_search
     from unittest.mock import Mock
     combine = Mock(wraps=menu_search.combine_meals)
     monkeypatch.setattr(menu_search, "combine_meals", combine)
@@ -161,7 +162,6 @@ def test_index_prunes_before_day_aggregation(monkeypatch):
 
 
 def test_wide_limits_never_return_an_incomplete_result(monkeypatch):
-    from app.engine import menu_search
     with pytest.raises(ValueError, match="Arama yapılmadı"):
         search(catalog() * 3, SIX, wide=True)
     monkeypatch.setattr(menu_search, "MAX_TRIALS", 5)
@@ -204,3 +204,43 @@ def test_unverified_recipe_cannot_remove_locked_slot(patch, reason):
     assert checked.slots == ((),)
     with pytest.raises(ValueError, match="seçenek"):
         search(checked.slots, SIX)
+
+
+def test_cancel_index_when_every_ending_is_rejected(monkeypatch):
+    calls = []
+    original = menu_search.bisect_left
+
+    def observed(*args, **kwargs):
+        calls.append(1)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(menu_search, "bisect_left", observed)
+    control = SearchControl(cancelled=lambda: bool(calls))
+    rules = (rule("impossible", ">=", 1000),)
+    with pytest.raises(CancelledError, match="iptal"):
+        search(catalog(), rules, control=control)
+    assert len(calls) == 1
+    assert search(catalog(), rules).violations == 64
+
+
+def test_deadline_discards_partial_full_scan_at_exact_boundary(monkeypatch):
+    calls = []
+    original = menu_search.combine_meals
+
+    def observed(meals):
+        calls.append(1)
+        return original(meals)
+
+    monkeypatch.setattr(menu_search, "combine_meals", observed)
+    monkeypatch.setattr(menu_search, "monotonic", lambda: 10 + len(calls))
+    with pytest.raises(TimeoutError, match="süre"):
+        search(catalog(), (rule("all", ">=", 0),), indexed=False, control=SearchControl(deadline=12))
+    assert len(calls) == 2
+
+
+def test_invalid_search_controls():
+    for deadline in (True, float("nan"), float("inf"), "10"):
+        with pytest.raises(ValueError):
+            SearchControl(deadline=deadline)
+    with pytest.raises(ValueError):
+        SearchControl(cancelled=False)

@@ -26,11 +26,18 @@ class Dish:
 
 
 @dataclass(frozen=True)
+class RecipeGrams:
+    recipe_id: int
+    revision: int
+    quantities: tuple[Decimal, ...]
+
+
+@dataclass(frozen=True)
 class Pattern:
     name: str
     at: str
     # One selection per component, e.g. a main dish AND a side.
-    components: tuple[tuple[Food | Dish, ...], ...]
+    components: tuple[tuple[Food | Dish | RecipeGrams, ...], ...]
 
 
 def _size(patterns, wide):
@@ -49,10 +56,10 @@ def _size(patterns, wide):
                     if not isinstance(option.fdc, str) or not option.fdc.isascii() or not option.fdc.isdigit():
                         raise ValueError("Geçersiz FDC kimliği.")
                     values = option.quantities
-                elif isinstance(option, Dish):
+                elif isinstance(option, (Dish, RecipeGrams)):
                     if any(type(v) is not int or v < 1 for v in (option.recipe_id, option.revision)):
                         raise ValueError("Tarif kimliği ve sürümü gerekli.")
-                    values = option.servings
+                    values = option.servings if isinstance(option, Dish) else option.quantities
                 else:
                     raise ValueError("Geçersiz öğün seçeneği.")
                 if not values or any(not isinstance(v, Decimal) or not v.is_finite()
@@ -69,12 +76,14 @@ def _size(patterns, wide):
 
 
 def _lines(db, option, items):
-    if isinstance(option, Dish):
+    if isinstance(option, (Dish, RecipeGrams)):
         key = ("recipe", option.recipe_id)
         if key not in items:
             items[key] = recipe_item(db, recipes.load(db, option.recipe_id))
         if items[key].recipe_revision != option.revision:
             raise ValueError("Tarif sürümü değişti. Seçenekleri yeniden yükle.")
+        if isinstance(option, RecipeGrams):
+            return tuple(Line(items[key], n) for n in option.quantities)
         return tuple(Line(items[key], n, "porsiyon") for n in option.servings)
     key = ("food", option.fdc)
     if key not in items:
@@ -93,15 +102,26 @@ def build_slots(patterns, *, root=None, wide=False):
     """Resolve all options in one read-only transaction before multiplying slots."""
     patterns = tuple(patterns)
     _size(patterns, wide)
-    slots, items = [], {}
     with read_catalog(root) as db:
         db.execute("BEGIN")
-        for pattern in patterns:
-            groups = []
-            for component in pattern.components:
-                lines = tuple(line for option in component for line in _lines(db, option, items))
-                if len(set(lines)) != len(lines):
-                    raise ValueError("Aynı bileşende tekrarlı besin ve miktar.")
-                groups.append(lines)
-            slots.append(tuple(Entry(pattern.name, pattern.at, lines) for lines in product(*groups)))
+        return _resolve(db, patterns)
+
+
+def resolve_slots(db, patterns):
+    """Use the caller's read transaction when resolving locked meals alongside patterns."""
+    patterns = tuple(patterns)
+    _size(patterns, False)
+    return _resolve(db, patterns)
+
+
+def _resolve(db, patterns):
+    slots, items = [], {}
+    for pattern in patterns:
+        groups = []
+        for component in pattern.components:
+            lines = tuple(line for option in component for line in _lines(db, option, items))
+            if len(set(lines)) != len(lines):
+                raise ValueError("Aynı bileşende tekrarlı besin ve miktar.")
+            groups.append(lines)
+        slots.append(tuple(Entry(pattern.name, pattern.at, lines) for lines in product(*groups)))
     return tuple(slots)

@@ -1,10 +1,13 @@
+from concurrent.futures import CancelledError
 from dataclasses import replace
 from decimal import Decimal
+from fractions import Fraction
 
 import pytest
 
 from app.database import catalog, usda
-from app.services.menu_week import _choose, simulate_week
+from app.engine.menu_search import SearchControl
+from app.services.menu_week import _choose, renew_day, shopping_list, simulate_week
 from prototypes.weekly_menu import SCENARIOS, four_meals, run, schedule
 
 
@@ -75,3 +78,94 @@ def test_repetition_ignores_grams_and_prevents_consecutive_main(sample):
     different = replace(candidate, entries=(*candidate.entries[:-1], alternate))
     with pytest.raises(ValueError, match="tekrar"):
         _choose(((candidate,), (different,), (same,)))
+
+
+@pytest.fixture(scope="module")
+def selected(sample):
+    return simulate_week(sample[2])
+
+
+def test_renew_one_day_rechecks_both_neighbours_and_preserves_the_rest(sample, selected):
+    days = sample[2]
+    original = tuple(s.index for s in selected)
+    assert original == (0, 1, 0, 1, 2, 0, 2)
+    with pytest.raises(ValueError, match="kısa listede"):
+        renew_day(selected, days, day=days[2].day)
+    renewed = renew_day(selected, days, day=days[5].day)
+    assert renewed[:5] == selected[:5] and renewed[6] == selected[6]
+    assert renewed[5].index == 2
+    assert tuple(s.index for s in selected) == original
+
+
+def test_renewed_week_ingredients_match_manual_batch_calculation(sample, selected):
+    days = sample[2]
+    renewed = renew_day(selected, days, day=days[-1].day)
+    assert renewed[:-1] == selected[:-1] and renewed[-1].index == 1
+    rows = {r.fdc: r for r in shopping_list(renewed, days)}
+    assert len(rows) == 20
+    # 9.5 soup servings, six per batch, plus nine cacık servings.
+    assert rows["172420"].net_g == 200 * Fraction(19, 12)
+    assert rows["173468"].net_g == 5 * Fraction(19, 12)  # No outside salt.
+    assert rows["174158"].net_g == 1500 * Fraction(19, 12) + 48 * 9
+    assert rows["171413"].net_g == 20 * Fraction(19, 12) + 165
+    assert rows["173904"].net_g == 390
+    assert rows["168878"].net_g == 3610 and rows["168878"].raw_g is None
+    assert all(r.packages is None for r in rows.values())
+    assert [(c.day, c.meal, c.line, c.recipe_id, c.revision)
+            for c in rows["172420"].contributions] == [(d.day, "Öğle", 1, 1, 1) for d in days]
+
+
+def test_recheck_rejects_stale_day_inputs_and_bad_indices(sample, selected):
+    days = sample[2]
+    first, *rest = days
+    for changed in (replace(first, exercise=replace(first.exercise, age=first.exercise.age+1)),
+                    replace(first, request=replace(first.request, rules_version="changed"))):
+        with pytest.raises(ValueError, match="değişti"):
+            renew_day(selected, (changed, *rest), day=days[-1].day)
+    for index in (-1, True, 3):
+        with pytest.raises(ValueError, match="seçim"):
+            shopping_list((replace(selected[0], index=index), *selected[1:]), days)
+    with pytest.raises(ValueError, match="Yedi"):
+        shopping_list(selected[:-1], days)
+    with pytest.raises(ValueError, match="tekrar"):
+        shopping_list((replace(selected[0], index=1), *selected[1:]), days)
+
+
+def test_renewal_and_shopping_share_one_deadline_across_days(sample, selected, monkeypatch):
+    from app.engine import menu_search
+    from app.services import menu_week
+
+    days = sample[2]
+    original = menu_week.simulate_day
+    finished = []
+
+    def observed(*args, **kwargs):
+        result = original(*args, **kwargs)
+        finished.append(kwargs["day"])
+        return result
+
+    monkeypatch.setattr(menu_week, "simulate_day", observed)
+    monkeypatch.setattr(menu_search, "monotonic", lambda: len(finished))
+    with pytest.raises(TimeoutError):
+        renew_day(selected, days, day=days[-1].day, control=SearchControl(deadline=1))
+    assert finished == [days[0].day]
+    with pytest.raises(CancelledError):
+        shopping_list(selected, days, control=SearchControl(cancelled=lambda: True))
+    assert finished == [days[0].day]
+
+
+def test_demo_traces_ingredients_and_never_prints_partial_results(sample, monkeypatch, capsys, tmp_path):
+    from prototypes import weekly_shopping
+
+    monkeypatch.setattr(weekly_shopping, "four_meals", lambda root: sample[:2])
+    monkeypatch.setattr("tempfile.tempdir", str(tmp_path))
+    weekly_shopping.main(["--gun", "7", "--izle", "173468"])
+    output = capsys.readouterr().out
+    assert "2027-01-05 yenilendi" in output and "20 malzeme" in output
+    assert "95/12 g" in output and output.count("Tarif 1 v1") == 7
+    monkeypatch.setattr(weekly_shopping, "monotonic", lambda: 0)
+    monkeypatch.setattr("app.engine.menu_search.monotonic", lambda: 1)
+    with pytest.raises(SystemExit) as stopped:
+        weekly_shopping.main(["--sure", "1"])
+    result = capsys.readouterr()
+    assert stopped.value.code == 1 and not result.out and "süre doldu" in result.err

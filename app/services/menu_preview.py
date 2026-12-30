@@ -5,7 +5,7 @@ from fractions import Fraction
 
 from app.engine.daily import Entry
 from app.engine.menu_catalog import Rejection, review
-from app.engine.menu_search import Rule, search
+from app.engine.menu_search import UNLIMITED, Rule, search
 from app.engine.targets import Target
 
 
@@ -21,6 +21,7 @@ class Request:
     excluded: frozenset[tuple[str, str]]
     targets: tuple[Target, ...] = ()
     wide: bool = False
+    preferred: frozenset[tuple[str, str]] = frozenset()
 
     def __post_init__(self):
         if not all(isinstance(v, str) and v.strip() for v in
@@ -28,6 +29,8 @@ class Request:
             raise ValueError("Danışan, vaka, katalog ve kural sürümü gerekli.")
         if len({t.code for t in self.targets}) != len(self.targets):
             raise ValueError("Tekrarlı sıralama hedefi.")
+        if not self.preferred <= self.allowed:
+            raise ValueError("Tercih edilen kaynak izinli olmalı.")
         units = {r.code: r.unit for r in self.rules}
         if any(not t.code.strip() or not t.unit.strip() or units.get(t.code, t.unit) != t.unit
                for t in self.targets):
@@ -117,45 +120,68 @@ def _rank(candidate):
     return tuple((d is None, d) for d in candidate.distances)
 
 
-def preview(request):
+def preferred_codes(candidate, preferred):
+    """Count each preferred food once, whether direct or in a reviewed recipe."""
+    matches = set()
+    if preferred:
+        for entry in candidate.entries:
+            for line in entry.lines:
+                item = line.item
+                if (item.fdc, item.source) in preferred:
+                    matches.add(item.fdc)
+                for code, source, _ in item.ingredients:
+                    if (code, source) in preferred:
+                        matches.add(code)
+    return sorted(matches)
+
+
+def preview(request, *, control=UNLIMITED):
+    control.check()
     request = deepcopy(request)
     reviewed = review(request.slots, allowed=request.allowed, excluded=request.excluded)
+    control.check()
     if reviewed.rejected and any(not slot for slot in reviewed.slots):
         return Preview(request, (), reviewed.rejected, 0, 0, 0, (), 0)
-    result = search(reviewed.slots, request.rules, wide=request.wide)
+    result = search(reviewed.slots, request.rules, wide=request.wide, control=control)
     best, cache = {}, {}
     for entries in result.matches:
+        control.check()
         candidate = _verify(entries, request, cache)
         key = _identity(entries)
         if key not in best or _rank(candidate) < _rank(best[key]):
             best[key] = candidate
-    ordered = sorted(best, key=lambda key: (_rank(best[key]), key))
+    ordered = sorted(best, key=lambda key: (_rank(best[key]),
+                                            -len(preferred_codes(best[key], request.preferred)), key))
+    control.check()
     return Preview(request, tuple(best[k] for k in ordered[:3]), reviewed.rejected,
                    result.checked, result.incomplete, result.violations, result.failures, len(best))
 
 
-def confirm(previous, current, index, *, confirmed):
+def confirm(previous, current, index, *, confirmed, control=UNLIMITED):
     """Use a fresh trusted request and the server-held preview, never UI totals."""
     if confirmed is not True or type(index) is not int or not 0 <= index < len(previous.candidates):
         raise ValueError("Geçerli bir aday ve açık onay gerekli.")
     if previous.request != current:
         raise ValueError("Girdiler değişti. Yeniden önizle.")
-    fresh = preview(current)
+    fresh = preview(current, control=control)
     if fresh != previous:
         raise ValueError("Önizleme doğrulanamadı.")
+    control.check()
     return fresh.candidates[index].entries
 
 
-def _check_catalog(request):
+def _check_catalog(request, control):
     """Check every candidate source against one read-only SQLite snapshot."""
     from app.database.catalog import read_catalog
     from app.database.meal import refreshed_line
 
+    control.check()
     with read_catalog() as db:
         db.execute("BEGIN")
         items = {}
         for slot in request.slots:
             for entry in slot:
+                control.check()
                 for line in entry.lines:
                     item = line.item
                     key = (item.fdc, item.recipe_id)
@@ -165,12 +191,13 @@ def _check_catalog(request):
                         raise ValueError("Besin veya tarif değişti. Seçenekleri yeniden yükle.")
 
 
-def preview_catalog(request):
-    _check_catalog(request)
-    return preview(request)
+def preview_catalog(request, *, control=UNLIMITED):
+    _check_catalog(request, control)
+    return preview(request, control=control)
 
 
-def confirm_catalog(previous, current, index, *, confirmed):
-    entries = confirm(previous, current, index, confirmed=confirmed)
-    _check_catalog(current)
+def confirm_catalog(previous, current, index, *, confirmed, control=UNLIMITED):
+    entries = confirm(previous, current, index, confirmed=confirmed, control=control)
+    _check_catalog(current, control)
+    control.check()
     return entries

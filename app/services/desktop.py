@@ -15,6 +15,9 @@ def dispatch(payload):
     if not isinstance(payload, dict):
         raise ValueError
     action = payload.get("action")
+    if action in ("menu_options", "menu_search", "menu_preview", "menu_apply"):
+        from app.services.desktop_menu import handle
+        return handle(payload)
     if action in ("case_draft_read", "case_draft_save", "case_draft_delete"):
         from app.database.case_drafts import operate
         try:

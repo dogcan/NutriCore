@@ -1,5 +1,61 @@
 # NutriCore masaüstü
 
+## Günlük menü oluşturma
+
+**Menü editörü → Günlük menü oluştur** paneli yalnız kurgusal eğitim günleri içindir. Arama için mevcut USDA SR Legacy kataloğu gerekir. Katalog eksikse panel uyarı verir. Dosya oluşturmaz. Hastalık profili, alerjen, intolerans veya çapraz temas açısından otomatik uygunluk kararı vermez.
+
+1. Editörde öğün adlarını ve saatlerini gir. Dolu öğünler başlangıçta kilitlidir. Korumak istediğin öğünde **Öğünü kilitle** seçili kalsın. Diğerlerinde hazır bir şablon, **Kendi gruplarım** veya **Tek satırı değiştir** seç. En az bir öğünün kilidi açık olmalı.
+2. **Besin ve gramları seç** bölümünde izin verdiğin miktarları işaretli bırak. Her gruptan bir seçenek kullanılır. Örneğin aynı gruptaki iki yumurta miktarından yalnız biri seçilir. **Katalogdan seçenek ekle** ile başka besin veya kayıtlı tarif ekleyebilirsin. Gramlar katalogdaki hazırlama biçimine aittir.
+3. Enerji, protein, toplam karbonhidrat ve yağ için birer değer ya da aralık yaz. **Örnek hedefleri doldur** kurgusal deneme sayılarını getirir. Bir satırı **Zorunlu** işaretlersen iki sınır da dahildir. Tek değeri zorunlu yapmak tam eşitlik ister. Diğer hedefler yukarıdan aşağıya öncelik sırasıyla adayları sıralar. Arama hedefleri kaydedilmez. Arşivden açtığın planın kendi hedefleri varsa gün toplamında yine onlar görünür.
+4. İçerikleri kontrol edip onay kutusunu işaretle. **Alternatifleri oluştur** ile en fazla üç farklı içeriği karşılaştır. Tablo, seçili adayın her hedefe göre durumunu ve işaretli farkını gösterir. Yalnız sıralamayı etkileyen bir hedefin dışında kalmak mümkündür.
+5. **Editöre uygula** ile seçimini onayla. Kilitsiz satırlar değişir. **Geri al** ve **Yinele** tüm değişikliği tek adım olarak işler. Otomatik taslak açıksa değişen taslak saklanır. Kalıcı plan için **Ayrı plan kaydet** veya geçerli bir planı güncellerken **Yeni sürüm kaydet** kullan.
+
+Hedef, kilit veya besin seçimi değişince yeniden onay gerekir. Öğün düzenlemek, plan tarihini veya otomatik taslak seçimini değiştirmek, editörden ayrılmak veya danışan değiştirmek paneli sıfırlar. **Vazgeç** bekleyen yanıtın uygulanmasını engeller. Başlatılmış Python işlemi bitene kadar çalışabilir. [Deneme ve sınırlar](automatic-menu.md#30-aralık-2026--s17-masaüstü-günlük-önizlemesi)
+
+Tabloda hedef aralığı, toplam ve fark yan yana görünür. Toplam ve fark için en fazla dört ondalık gösterilir. Çok küçük farklar üstel biçimde yazılır. Ayrıntı için değerin üzerine gel. Sınır denetimi ekran için yuvarlamadan önce yapılır.
+
+### Dört zorunlu aralıkla deneme
+
+Boş bir örnek günde Kahvaltı, Öğle ve Akşam için başlangıç seçeneklerini koru. **Örnek hedefleri doldur** düğmesine bas. Enerjiyi 1700–1800 kcal olarak değiştir. Protein 80–90 g, toplam karbonhidrat 220–225 g, yağ 55–60 g kalsın. Dört satırda da **Zorunlu** kutusunu işaretle. Tercih ve dışlama listelerini boş bırak. Bu sayılar yazılımı denemek için seçildi.
+
+USDA SR Legacy 2018-04 ile 1536 birleşimden dördü tüm aralıkları sağladı. Gram farkları birleştirilince iki ayrı içerik kaldı. Aynı seçeneklerle aşağıdaki toplamları karşılaştırabilirsin.
+
+| Alternatif | Enerji (kcal) | Protein (g) | Toplam KH (g) | Yağ (g) |
+|---|---:|---:|---:|---:|
+| 1 | 1731,32 | 86,543 | 223,9786 | 57,392 |
+| 2 | 1734,32 | 86,773 | 224,2386 | 57,482 |
+
+### Katalogdan öğün kurma
+
+**Kendi gruplarım** ile başla. İlk gruba iki çorba eklediğinde birini seçer. Çorbanın yanında ekmek de bulunacaksa **Yeni grup ekle** ile ikinci grubu oluşturup ekmeği oraya ekle. Mevcut şablonda bir grubun hazır seçeneklerini kaldırıp o gruba kendi seçeneklerini de ekleyebilirsin. Her grupta en az bir miktar kalmalı. Aynı grupta aynı besin ve miktarı iki kez ekleme.
+
+Besinleri FDC numarası, özgün ad veya mevcut Türkçe arama önerileriyle, tarifleri kaydedilmiş adlarıyla ara. FDC kimliğini ve hazırlama biçimini kontrol et. Tarifin malzeme listesi tüm tarife aittir. Pişirme kaybı katsayısı uygulanmaz. Kayıtlı son ağırlık ile porsiyon sayısı kullanılır.
+
+| Arama örneği | Miktar / alt | Üst | Adım | Denenen |
+|---|---:|---:|---:|---|
+| Tek besin, g | 80 | boş | boş | 80 g |
+| Besin veya bitmiş tarif, g | 100 | 150 | 25 | 100, 125, 150 g |
+| 32 g ekmek dilimi, ölçü katı | 1 | 2 | 0,5 | 32, 48, 64 g |
+| 1650 g ve 6 porsiyonluk ders tarifi, porsiyon | 0,5 | 1,5 | 0,5 | 137,5, 275, 412,5 g |
+
+Aralıktaki son adım tam üst sınıra ulaşmalı. Porsiyonun gram karşılığı dört ondalıkla tam yazılamıyorsa **Net gram** seç ve istediğin miktarı kendin gir. En fazla 25.000 günlük birleşim değerlendirilir. Bu sayı dışlamalar uygulanmadan önce kontrol edilir.
+
+**Tek satırı değiştir** ile önce değiştireceğin satırı seç. O satır için bir veya daha çok katalog seçeneği ekle. Aynı öğünün diğer satırları korunur. Günün geri kalanını sabit tutmak için diğer öğünleri kilitli bırak. Uygulamadan önce eski ve yeni miktarları, tüm günün toplamlarını ve hedef farklarını kontrol et.
+
+### Kayıtlı ölçü kullanma
+
+**Katalogdan seçenek ekle** ile bir besin seç. O besine bağlı ölçü varsa **Kayıtlı ölçü** listesinden etiketi, gramı ve kaynağı kontrol et. Kişisel ölçüler kullanıcı tarafından girilir. USDA ölçüleri kendi katalog kayıtlarına aittir. Ölçü yoksa net gram gir. Panel kendiliğinden ölçü eklemez.
+
+Katsayı etiketin tamamı için geçerlidir. Örneğin **2 parça** olarak girilmiş 40 g ölçünün 1,5 katı 60 g eder. Etiketteki 2 ile ayrıca çarpılmaz. Birim değişince miktar, üst sınır ve adım temizlenir. Önizleme seçilen katsayıyı ve gramı birlikte gösterir. Editöre ve arşive net gram aktarılır. Ölçü sonradan değişirse daha önce kaydedilen gramlar korunur.
+
+**Deneme.** Ölçüleri yüklenmiş USDA SR Legacy kataloğunda 172688 numaralı ekmek için 91108 numaralı dilimi seç. Miktara 1,5 gir. Önizlemede 48 g görmelisin. Tariflerde kendi son ağırlığı ve porsiyon sayısı kullanılır.
+
+### Dışlama ve tercihler
+
+**Bu günün dışında bırak** seçilen FDC numarasını doğrudan veya tarif içinde taşıyan öğün seçeneklerini eler. Sabit bir satırda çakışma varsa arama durur. Rapor, elenen öğün seçeneklerinin sayısını ve ilgili satırları gösterir. **Eşitlikte tercih et** yalnız bütün hedeflere uzaklıklar eşitse devreye girer. Bir besin gün içinde kaç kez geçerse geçsin bir kez sayılır.
+
+Bu listeler yalnız açık arama içindir. Kayıtla birlikte saklanmaz. Bir FDC numarası aynı türdeki tüm besinleri temsil etmez. Özellikle alerji, intolerans ve çapraz temas için ayrı inceleme gerekir.
+
 ## Gün toplamı ve hedefler
 
 Hedef içeren bir plan açıldığında porsiyon düzenlemeleriyle karşılaştırma yenilenir. Her satırın ölçeği sıfırdan başlar ve hedef üst sınırı ile gün toplamının büyük olanında biter. Nokta gün toplamını, çizgi tek hedefi, bant hedef aralığını gösterir. Fark aralık içinde sıfırdır, dışında en yakın sınıra göre hesaplanır. Yüzde yalnız pozitif tek hedefte gösterilir. Eksik veride veya ölçek bütünüyle sıfırsa grafik çizilmez. Hedefler kayıt gününe aittir. Şablonlar hedefleri devralmaz.

@@ -4,10 +4,14 @@ No clinical defaults, profile inference, persistence or automatic application.
 """
 from bisect import bisect_left, bisect_right
 from collections import Counter
+from collections.abc import Callable
+from concurrent.futures import CancelledError
 from dataclasses import dataclass
 from decimal import Decimal
 from itertools import product
+from math import isfinite
 from operator import ge, gt, le, lt
+from time import monotonic
 
 from app.engine.daily import Entry, combine_meals
 from app.engine.meal import analyze
@@ -17,6 +21,29 @@ OPERATORS = {"<": lt, "<=": le, ">": gt, ">=": ge}
 MAX_TRIALS = 25_000
 MAX_WIDE_TRIALS = 250_000
 MAX_INDEX_SIZE = 512
+
+
+@dataclass(frozen=True)
+class SearchControl:
+    """One cooperative cancellation signal and absolute monotonic deadline per operation."""
+    cancelled: Callable[[], bool] | None = None
+    deadline: float | None = None
+
+    def __post_init__(self):
+        if self.cancelled is not None and not callable(self.cancelled):
+            raise ValueError("İptal denetimi çağrılabilir olmalı.")
+        if self.deadline is not None and (type(self.deadline) not in (float, int)
+                                          or not isfinite(self.deadline)):
+            raise ValueError("Arama bitiş zamanı sonlu olmalı.")
+
+    def check(self):
+        if self.cancelled is not None and self.cancelled():
+            raise CancelledError("Menü araması iptal edildi.")
+        if self.deadline is not None and monotonic() >= self.deadline:
+            raise TimeoutError("Menü araması için ayrılan süre doldu.")
+
+
+UNLIMITED = SearchControl()
 
 
 @dataclass(frozen=True)
@@ -99,7 +126,7 @@ def _index(values):
     return [value for value, _ in ordered], masks
 
 
-def _screen(slots, analyzed, intervals, rules, failures):
+def _screen(slots, analyzed, intervals, rules, failures, control):
     """Skip whole sets of endings. Fall back for incomplete or mixed data."""
     last = slots[-1]
     if len(last) > MAX_INDEX_SIZE or len(last) < 2 or any(i.meal for i in intervals):
@@ -107,6 +134,7 @@ def _screen(slots, analyzed, intervals, rules, failures):
         return
     definitions, amounts = {}, {}
     for key, meal in analyzed.items():
+        control.check()
         row = {}
         for n in meal.nutrients:
             # Preserve the reference path's errors for mixed definitions.
@@ -121,6 +149,8 @@ def _screen(slots, analyzed, intervals, rules, failures):
         amounts[key] = row
     indexes = {i.code: _index(amounts[id(e)][i.code] for e in last) for i in intervals}
     for prefix in product(*slots[:-1]):
+        # An entire prefix may be rejected without yielding a single candidate.
+        control.check()
         sums = {code: sum((amounts[id(e)][code] for e in prefix), Decimal(0)) for code in indexes}
         allowed = (1 << len(last)) - 1
         for rule in rules:
@@ -141,8 +171,9 @@ def _screen(slots, analyzed, intervals, rules, failures):
             allowed ^= bit
 
 
-def search(slots, rules, *, wide=False, indexed=True):
+def search(slots, rules, *, wide=False, indexed=True, control=UNLIMITED):
     """Each slot contains whole meal alternatives. A singleton locks the meal."""
+    control.check()
     rules = tuple(rules)
     intervals = intersect(rules)
     slots = tuple(tuple(options) for options in slots)
@@ -162,9 +193,15 @@ def search(slots, rules, *, wide=False, indexed=True):
 
     matches, failures = [], Counter()
     incomplete = 0
-    analyzed = {id(e): analyze(e.lines) for slot in slots for e in slot}
-    candidates = _screen(slots, analyzed, intervals, rules, failures) if indexed else product(*slots)
+    analyzed = {}
+    for slot in slots:
+        for entry in slot:
+            control.check()
+            analyzed[id(entry)] = analyze(entry.lines)
+    candidates = (_screen(slots, analyzed, intervals, rules, failures, control)
+                  if indexed else product(*slots))
     for entries in candidates:
+        control.check()
         day = combine_meals(tuple(analyzed[id(e)] for e in entries))
         values = {}
         missing = False
@@ -193,5 +230,6 @@ def search(slots, rules, *, wide=False, indexed=True):
         if len(matches) >= MAX_TRIALS:
             raise ValueError("Uygun aday sınırı aşıldı. Aramayı daralt.")
         matches.append(entries)
+    control.check()
     violations = count - incomplete - len(matches)
     return SearchResult(count, tuple(matches), incomplete, violations, tuple(sorted(failures.items())))

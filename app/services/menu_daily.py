@@ -4,7 +4,7 @@ from decimal import Decimal
 from fractions import Fraction
 
 from app.engine.daily import analyze_day
-from app.engine.menu_search import Rule
+from app.engine.menu_search import UNLIMITED, Rule
 from app.engine.targets import Comparison, compare
 from app.services.menu_sodium import SodiumPreview, simulate
 
@@ -19,7 +19,7 @@ class DailyPreview:
     comparisons: tuple[tuple[Comparison, ...], ...]
 
 
-def simulate_day(request, exercise, *, day, required=()):
+def simulate_day(request, exercise, *, day, required=(), control=UNLIMITED):
     """Require complete data for all targets. Only selected ranges are binding."""
     required = frozenset(required)
     if {t.code: t.unit for t in request.targets} != UNITS or not required <= UNITS.keys():
@@ -34,7 +34,7 @@ def simulate_day(request, exercise, *, day, required=()):
         rules.append(Rule(f"day:{t.code}:low", t.code, t.unit, ">=", low))
         if t.code in required:
             rules.append(Rule(f"day:{t.code}:high", t.code, t.unit, "<=", t.high))
-    result = simulate(replace(request, rules=tuple(rules)), exercise, day=day)
+    result = simulate(replace(request, rules=tuple(rules)), exercise, day=day, control=control)
     rows = []
     for candidate in result.menu.candidates:
         comparisons = tuple(compare(analyze_day(candidate.entries), request.targets))
@@ -48,4 +48,5 @@ def simulate_day(request, exercise, *, day, required=()):
                     or (row.difference > 0) != (exact > Fraction(row.target.high))):
                 raise ValueError(f"Günlük hedef denetimi uyuşmuyor: {row.target.code}")
         rows.append(comparisons)
+    control.check()
     return DailyPreview(result, required, tuple(rows))

@@ -83,6 +83,26 @@ summary { cursor:pointer; font-weight:600 }
 .over { background:var(--hover) }
 .handle:active { cursor:grabbing }
 
+.generator label { display:flex; align-items:center; gap:8px }
+.generator input[type=checkbox] { flex:none; width:18px; height:18px; margin:0; accent-color:var(--accent) }
+.generator-slot { border-bottom:1px solid var(--border); padding:10px 0 }
+.generator-slot select { width:190px; margin:0; height:40px; padding:6px; font-size:14px }
+.generator-goal { display:grid; grid-template-columns:1fr 1fr 1fr 104px; align-items:center; gap:10px; margin:6px 0; font-size:14px }
+.generator-goal input { min-width:0; margin:0; height:39px; font-size:14px }
+.generator-results { display:grid; grid-template-columns:repeat(auto-fit,minmax(186px,1fr)); gap:10px }
+.generator-results p { margin-top:5px }
+.generator [aria-pressed=true] { background:var(--hover); border-color:var(--accent) }
+.generator td,.generator th { padding:7px 4px; border-bottom:1px solid var(--border); font-variant-numeric:tabular-nums }
+.menu-group { margin:10px 0; border-left:3px solid var(--border); padding:4px 0 4px 14px }
+.catalog-portion { background:var(--bg); border-radius:10px; padding:12px; margin:8px 0 }
+.catalog-portion > label select { flex:1; min-width:0; background:var(--surface) }
+.catalog-portion > p, .generator-results small { overflow-wrap:anywhere }
+.portion-fields { display:grid; gap:10px; align-items:end; grid-template-columns:repeat(4,minmax(0,1fr)); margin-top:10px }
+.generator .portion-fields label { display:block }
+.generator .portion-fields :is(input,select) { width:100%; min-width:0; margin-top:5px; height:40px; font-size:14px; background:var(--surface) }
+.portion-fields strong { line-height:40px }
+.menu-picker .hits { margin-top:5px }
+
 :is(.kidney,.diabetes,.review,.sports,.optimize) input[type=checkbox] { flex:none; width:18px; height:18px; margin:0; accent-color:var(--accent) }
 :is(.kidney,.diabetes,.review,.sports,.optimize) th,:is(.kidney,.diabetes,.review,.sports,.optimize) td { padding:10px 6px; border-bottom:1px solid var(--border) }
 :is(.kidney,.diabetes,.review,.sports,.optimize) th:first-child { width:34% }

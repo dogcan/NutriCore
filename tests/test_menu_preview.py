@@ -1,3 +1,4 @@
+from concurrent.futures import CancelledError
 from dataclasses import replace
 from decimal import Decimal as D, localcontext
 from fractions import Fraction
@@ -6,7 +7,7 @@ import pytest
 
 from app.engine.daily import Entry
 from app.engine.meal import Item, Line, Nutrient
-from app.engine.menu_search import Rule
+from app.engine.menu_search import Rule, SearchControl
 from app.engine.nutrient_totals import total
 from app.engine.targets import Target
 from app.services.menu_preview import Request, confirm, preview
@@ -77,6 +78,27 @@ def test_empty_pool_explains_source_and_never_suggests_excluded_option():
     assert result.checked == 0 and not result.candidates
     with pytest.raises(ValueError):
         confirm(result, req, 0, confirmed=True)
+
+
+def test_cancellation_in_last_verification_prevents_confirmation(monkeypatch):
+    from app.services import menu_preview
+
+    req = request(option("a", 5))
+    previous = preview(req)
+    original = menu_preview._verify
+    cancelled = False
+
+    def interrupted(*args):
+        nonlocal cancelled
+        result = original(*args)
+        cancelled = True
+        return result
+
+    monkeypatch.setattr(menu_preview, "_verify", interrupted)
+    control = SearchControl(cancelled=lambda: cancelled)
+    with pytest.raises(CancelledError):
+        confirm(previous, req, 0, confirmed=True, control=control)
+    assert previous == preview(req)
 
 
 @pytest.mark.parametrize("field", ["client", "case", "catalog_version", "rules_version"])

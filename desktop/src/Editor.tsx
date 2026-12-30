@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, Copy, GripVertical, Plus, Redo2, Search, Trash2, Undo2, X } from 'lucide-react'
 import { Diabetes } from './Diabetes'
 import { Optimize } from './Optimize'
+import { MenuGenerator, type GeneratedMeal } from './MenuGenerator'
 import { PlanReview } from './PlanReview'
 import { Kidney } from './Kidney'
 import { PlanArchive } from './PlanArchive'
@@ -95,6 +96,8 @@ export function Editor({active,onDirty}: {active:boolean, onDirty: (dirty:boolea
   const [targetSource,setTargetSource] = useState<string>()
   const [generation,setGeneration] = useState(0)
   const [saving,setSaving] = useState(false)
+  const [date,setDate] = useState(()=>new Date().toLocaleDateString('sv-SE'))
+  const [auto,setAuto] = useState(false)
   const [meals,setMeals] = useState<Meal[]>(() => [meal('Kahvaltı','08:00'),meal('Öğle','12:30'),meal('Akşam','19:00')])
   const [target,setTarget] = useState(meals[0].id)
   const [past,setPast] = useState<Step[]>([])
@@ -175,6 +178,14 @@ export function Editor({active,onDirty}: {active:boolean, onDirty: (dirty:boolea
     apply(step)
   }
 
+  function useAlternative(entries:GeneratedMeal[]) {
+    update(meals.map((m,i)=>entries[i].locked ? m : {
+      ...m, lines:entries[i].lines.map((line,j)=>
+        entries[i].changedRow!==undefined && entries[i].changedRow!==j ? m.lines[j] : {...line,id:++counter})
+    }))
+    setTerm('')
+  }
+
   useEffect(() => {
     if (!active) return
     function shortcut(e:KeyboardEvent) {
@@ -236,9 +247,13 @@ export function Editor({active,onDirty}: {active:boolean, onDirty: (dirty:boolea
       <button className="quiet" title="Yinele (Ctrl+Y)" disabled={!future.length || saving || dragging!==undefined} onClick={()=>travel(true)}><Redo2/>Yinele</button>
       <button disabled={saving} onClick={() => { const m=meal('Ara öğün'); update([...meals,m]); setTarget(m.id) }}><Plus/>Öğün ekle</button>
     </div>
-    {owner ? <PlanArchive owner={owner} meals={meals} load={load} onEdit={()=>onDirty(true)} busy={saving} lock={setSaving}/>
+    {owner ? <PlanArchive owner={owner} meals={meals} load={load} onEdit={()=>onDirty(true)} busy={saving} lock={setSaving}
+        date={date} setDate={setDate} auto={auto} setAuto={setAuto}/>
       : <p className="muted mb-5">Oturum taslağı · Kalıcı kayıt için v3 danışanı aç. Geçişte taslak silinir.</p>}
     <fieldset key={generation} disabled={saving} className="min-w-0">
+    {active && !saving && !owner?.blocked && dragging===undefined &&
+      <MenuGenerator key={JSON.stringify([meals,owner?.client,owner?.case,date,auto])}
+        meals={meals} date={date} auto={auto} apply={useAlternative}/>}
     <section className="mb-5">
       <div className="flex items-end gap-4">
         <label className="grow">Besin veya kayıtlı tarif

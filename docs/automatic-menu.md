@@ -254,6 +254,85 @@ PowerShell ile proje kökünde `.\.venv\Scripts\python.exe -X utf8 -B -m prototy
 
 Bir günde aday yoksa tarih bildirilir. Tekrar koşulları sağlanamıyorsa yalnız incelenen kısa listeler için sonuç bulunamadığı belirtilir. Bu yöntem olası bütün haftaları taramaz. [Testler](../tests/test_menu_week.py) kaynak kaydını, günlük sınırları, farklı gramajla tekrarı, tarihleri ve vaka ayrımını denetler. Kalıcı kayıt, masaüstü, alışveriş listesi ve bağımsız klinik inceleme açık kalır.
 
+### 30 Aralık 2026 · S14–S16 haftalık deneme
+
+Proje kökünde PowerShell ile [örneği](../prototypes/weekly_shopping.py) çalıştır. S13'teki dört öğünlü kurgusal vakayı ve geçici kataloğu kullanır. Menü, alışveriş listesi ve onaylar bellekte kalır.
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 -B -m prototypes.weekly_shopping --gun 7 --izle 173468
+```
+
+| Seçenek | Sonuç |
+|---|---|
+| `--gun 0` | S13 haftasını korur ve alışveriş listesini gösterir. |
+| `--gun 1` … `--gun 7` | Sırayla 30 Aralık 2026 ile 5 Ocak 2027 arasındaki bir günü yeniler. Varsayılan 7. Değişen öğünlerin iki halini gösterir. |
+| `--izle 173468` | Sofra tuzunun gün, öğün, satır, tarif kimliği ve sürümüne göre katkılarını kesirle gösterir. Diğer malzemeler için tablodan FDC kimliği seçilebilir. |
+| `--sure 30` | Geçici katalog hazırlandıktan sonra bütün işlemler için toplam 30 saniye tanır. Süre verilmezse mevcut arama boyutu sınırları geçerlidir. |
+
+**S14 · Tek gün yenileme.** [Haftalık servis](../app/services/menu_week.py) eski seçimleri kullanmadan önce güncel girdilerle yedi günlük önizlemeyi yeniden üretir. Tarih, vaka, beyan, tarif içeriği, kurallar, sonuç veya sürüm değişmişse yeni önizleme gerekir. Çağıran güncel girdileri sağlamalıdır. Servis kullanıcı kataloğunu kendiliğinden okumaz. Altı günün satırları ve gramajları sabit kalır. Seçilen günün en fazla üç adayından aynı içerik çıkarılır. Kalanlar haftalık tekrar koşullarından geçirilir. Kısa liste tükenirse ilk hafta korunur.
+
+**S15 · Malzemeler.** [Hesap motoru](../app/engine/menu_shopping.py) aynı FDC kimliği ve kaynak bilgisine sahip katkıları toplar. Tarifin her malzemesi için net girdi gramını, seçilen porsiyon sayısı / tarifin porsiyon sayısı ile çarpar. Gramla seçilen tarifte çarpan, seçilen gram / bitmiş tarif gramıdır. Tarif verimi ikinci kez uygulanmaz. Doğrudan eklenen besinlerle tarif katkıları birlikte sayılır. Plan dışı tuz beyanı günlük sodyum hesabında kalır.
+
+Katalogdaki hazırlama biçimi korunur. Örneğin 3610 g pişmiş pirincin çiğ karşılığı bilinmiyor. Dönüşüm verilen satırda alım gramı = toplam net gram × örnek çiğ gram / örnek net gram. Paket gramı da verilmişse hafta toplamı bu değere bölünür ve yukarı yuvarlanır. Hesapta Python `Fraction` kullanılır. Tabloda iki ondalık gösterilir. Yalnız yulaf için kurgusal 1:1 dönüşüm ve 250 g paket örneği var. Gerçek satın alma verimi, ürün etiketi ve paket büyüklüğü doğrulanmadı.
+
+| S13 girdileriyle deneme | Malzeme sayısı | Tariflerden tuz (g) | Yulaf (g) |
+|---|---:|---:|---:|
+| İlk hafta | 20 | 25/3 | 375 |
+| 6. gün yenilendi | 21 | 25/3 | 375 |
+| 7. gün yenilendi | 20 | 95/12 | 390 |
+
+İlk beş günün her birinde diğer altı günü sabit tutan farklı bir içerik kısa listede bulunamadı. Üç geçerli haftanın 61 malzeme toplamı, geçici SQLite kataloğundaki `recipe_items`, `recipes` ve `foods` satırları ayrı okunarak yeniden hesaplandı. Tümü eşleşti. Bu tek seferlik karşılaştırma aynı katalog girdilerini kullanır. [Hafta testleri](../tests/test_menu_week.py) elle hesaplanmış çorba, cacık ve doğrudan besin katkılarını, [malzeme testleri](../tests/test_menu_shopping.py) farklı kaynakları, kesirli porsiyonu ve paket sınırının iki yanını denetler.
+
+**S16 · Aramayı durdurma.** [Arama motorundaki](../app/engine/menu_search.py) `SearchControl`, iptal için örneğin `threading.Event.is_set` ve süre için `time.monotonic() + saniye` kabul eder. Aynı bitiş zamanı tüm günlere, doğrulamaya ve yenilemeye iletilir. İptalde `CancelledError`, süre dolduğunda `TimeoutError` oluşur. Tam tarama, hiç aday döndürmeyen erken eleme ve son onay sırasında yarım sonuç sunulmaz. Denetim işlem adımları arasında yapılır. Devam eden tek bir SQLite çağrısını veya kopyalama işlemini anında durdurmaz.
+
+**Çalışma kaydı.** 04:40–04:48 TSİ arasında geliştirme ve ilk karşılaştırmalar 8 dakika sürdü. Ayrılan toplam süre 10 dakikaydı. İlk hedef tek gün yenileme ve alışveriş listesiydi. 04:44'te M09 denetimi eklendi. M09'un Python tarafı sınandı. Masaüstü taslağının korunması, A4 bağımsız incelemesi ve editör onayı açık. Sonraki iş, önizlemeyi editörde göstermeden önce vaka ve katalog değişiminde geç dönen sonuçları sınamak.
+
+Son kontroller 04:51 TSİ'de tamamlandı. Testlerle birlikte geçen süre yaklaşık 11 dakika. Windows ve Python 3.13.16 üzerinde geçici kökte 1410 pytest testi ve 58 ek kurulum, yedekleme ve v3 testi geçti. Edge ile 24 masaüstü testi ve Rust ile bir Python bağlantı testi geçti. Bu son iki kontrol mevcut masaüstü akışlarını kapsar. Haftalık örnek konsolda sınandı.
+
+### 30 Aralık 2026 · S17 masaüstü günlük önizlemesi
+
+**Kapsam.** [Menü editöründeki günlük deneme](desktop.md#günlük-menü-oluşturma) hastalık profili kullanmadan, elle girilen hedeflerle çalışır. Yeni satırlar için kahvaltı, öğle, akşam ve ara öğün grupları tanımlandı. Kullanıcı her gruptan izin verdiği besin ve gramları seçer. Kilitli öğünde mevcut tarifler ve kayıtlı satır referansları korunur. Kilitli öğünlerin katkısı tek başına bağlayıcı üst sınırı aşıyorsa öğün sıraları, miktar ve sınır gösterilir.
+
+**İstek ve onay.** Her Tauri çağrısında yeni bir Python süreci başlar. [Masaüstü servisi](../app/services/desktop_menu.py) v3 danışanı açıksa güncel sürümü denetler. Canlı satırlar ve tüm adaylar aynı salt okunur SQLite işlemi içinde çözülür. İzinli içerik, aktif gün, vaka, hedef, kilit, açık taslak ve önerilerin değişip değişmediği bir SHA-256 özetiyle karşılaştırılır. Özet bir yetkilendirme aracı değildir. Uygulama çağrısı açık onay ister, adayları baştan hesaplar ve yalnız doğrulanan sıradaki öğünleri döndürür. Sonraki plan kaydı ayrı bir işlemdir. Önizleme ile kalıcı kayıt arasında katalog kilitlenmez.
+
+**Arama.** Enerji, protein, toplam karbonhidrat ve yağ sırasıyla değerlendirilir. Dört ögenin de tam olması gerekir. Birleşim sınırı 25.000, istek başına süre sınırı 10 saniyedir. Seçenekler veya hedefler değişince önceki onay temizlenir. [React paneli](../desktop/src/MenuGenerator.tsx) geç dönen yanıtları dikkate almaz. İptal edilen aramanın işletim sistemi süreci hemen sonlanmayabilir. Arama hedefleri yalnız panelde kullanılır ve kayıtlı hedeflerin üzerine yazılmaz.
+
+**Kontrol sonuçları.** Örnek hedeflerde hiçbir aralık zorunlu işaretlenmediğinde 8 × 8 × 24 = 1536 birleşim, 12 farklı içerik ve üç aday elde edildi. [Python testleri](../tests/test_desktop_menu.py) bu üç adayın dört toplamını ham SQLite satırlarından kesirlerle ayrıca hesapladı. Hepsi eşleşti. İkinci adayın enerjisi 1745,82 kcal. Protein 71,858 g ile kurgusal 80–90 g aralığının altında. Bu örnek hedefe yakınlık ile zorunlu aralığı sağlamanın farklı sonuçlarını gösterir.
+
+| Senaryo | Deneme sonucu |
+|---|---|
+| M05 | Kilitli çorba tek başına kurgusal üst sınırı aştığında üretim durdu. |
+| M10 | [Tarayıcı testinde](../desktop/tests/menuGenerator.spec.ts) danışan değişiminden sonra eski aday gösterilmedi. Bekleyen onay elle düzenlenmiş satırları değiştirmedi. |
+| M11 | Hedef değişikliği, tarif revizyonu ve gösterilmeyen bir besinin adındaki değişiklik eski onayı geçersiz kıldı. |
+| M13 | Yerel Windows geliştirme derlemesinde ikinci alternatif uygulandı, tek adımda geri alınıp yinelendi ve ayrı plan olarak kaydedildi. Uygulama yeniden başlatılıp geçici profildeki kurgusal v3 danışan açıldığında 11 satırın gramları ve enerji toplamı eşleşti. |
+
+**Çalışma kaydı.** Önizleme ve kabul denemeleri için 12 dakika ayrıldı. 04:53–05:04 TSİ arasında yaklaşık 11 dakika geçti. 1416 Python testi, 58 ek kurulum ve yedekleme testi, 28 tarayıcı testi ve bir Rust testi geçti. Kurulum paketi dağıtılmadı. A4 için bağımsız bilimsel inceleme, ürün ve alerjen doğrulaması açık. Sonraki iş, katalogdan kullanıcı seçimiyle yeni besin ve tarif alternatifleri tanımlamak.
+
+### 30 Aralık 2026 · S18–S20 katalog ve kişisel seçimler
+
+**Kapsam ve yöntem.** [Katalog seçimi](desktop.md#katalogdan-öğün-kurma) ile mevcut gruplar genişletilebilir, yeni gruplar kurulabilir veya tek satır değiştirilebilir. [Python servisi](../app/services/menu_choices.py) tarifin kayıtlı son ağırlığını ve porsiyon sayısını kullanır. SQLite içinde tarif kimliğine göre sıralı malzemeleri okur. Kullanıcıya tarifin tamamını gösterir. Porsiyonu editörün dört ondalıklı net gramına tam çeviremiyorsa aramayı durdurur. Önizleme yalnız açık aramadaki tercihleri kullanır. Dört hedefin uzaklığı eşit olduğunda, doğrudan veya tarifte yer alan farklı tercihlerin sayısı önceliği belirler.
+
+**Şablon denemesi.** Peynirli kahvaltı, Bakliyat ve tahıl, Piyaz ve salata birlikte 16 × 16 × 8 = 2048 birleşim ve 32 ayrı içerik verdi. Zorunlu sınırı olmayan örnek hedeflerde ilk üç adayın enerjisi 1584,12, 1579,12 ve 1578,32 kcal oldu. Üçü de 1750 kcal örnek hedefinin altında. Şablonlar USDA kayıtlarına dayanır. Yöresel ürün eşdeğerliği veya klinik uygunluk doğrulanmadı.
+
+| Senaryo | Kurgusal denemede gözlenen |
+|---|---|
+| M06 | Çorbadaki sofra tuzu (FDC 173468) dışlandığında üç porsiyon seçeneği elendi. Sabit satırdaki çakışma aramayı durdurdu. Denetim aynı FDC kimliği ve tek katmanlı tariflerle sınırlı. |
+| M08 | Dört ondalıklı gramla temsil edilemeyen tarif porsiyonu reddedildi. Katalogdaki ev ölçüsü için ayrı kontrol gerekiyor. |
+| M11 ve M14 | Değişen tarif sürümü yeni eklemeyi durdurdu. Arşivdeki sabit tarifin eski sürümü, aynı öğünde başka bir satır değişip tekrar kaydedildiğinde korundu. |
+| M13 | Windows geliştirme derlemesi yeniden açıldığında 11 satır ve 1745,82 kcal eşleşti. 150 g bulgur yerine 275 g çorba seçildi, diğer 10 satır korundu. Geri al ve yinele denendi. İkinci plan sürümü kaydedildi. |
+
+**Çalışma kaydı.** 15 dakika ayrıldı. 05:08–05:22 TSİ arasında yaklaşık 14 dakika geçti. 1435 Python, 58 ek kurulum ve yedekleme, 30 tarayıcı ve bir Rust testi geçti. Bağımsız bilimsel inceleme ve alerjen doğrulaması açık.
+
+### 30 Aralık 2026 · S21 katalogdaki ev ölçüleri
+
+**Kayıtlı ölçünün denetimi.** [Ölçü seçimi](desktop.md#kayıtlı-ölçü-kullanma) aynı besindeki etiket, gram, kaynak ve sürüm bilgisine bağlı. SQLite sorgusu `portions` ile `sources` tablolarını besin kimliğine göre okur. Python bu bilgileri önizlemede ve uygulamada yeniden karşılaştırır. Kullanıcının katsayısı tüm ölçünün gramıyla çarpılır. Etiketteki sayı tekrar çarpılmaz. Dört ondalıklı net grama tam dönüşmeyen ölçü reddedilir. Kişisel ölçülerin fiziksel doğruluğu araştırılmadı. Kayıtlı ölçüsü olmayan besin için net gram girişi sürer. Plan kaydı net gramı saklar.
+
+**M08.** Sabit USDA arşivindeki besin 172688, ölçü 91108 için beklenen enerji 252 × 32 / 100 = 80,64 kcal. [Python sınır denemesi](../tests/test_desktop_menu.py) kurgusal üst sınır 80,6399 iken dilimi reddetti, 80,64 iken kabul etti. Katalogda ölçü değiştiğinde seçilmeyen seçenek de önceki onayı geçersiz kıldı. Birim değişikliğinde önceki miktar, adım ve onay [tarayıcıda](../desktop/tests/menuGenerator.spec.ts) temizlendi. Windows uygulamasında 1,5 dilim 48 g olarak uygulandı. Diğer 10 satır aynı kaldı ve geri alma ilk miktarı getirdi. Ev ölçüsüne en yakın değeri seçen otomatik yuvarlama uygulanmıyor.
+
+**Dört zorunlu aralık.** [Kurgusal üç öğünlü örnekte](desktop.md#dört-zorunlu-aralıkla-deneme) 1536 birleşimden 1532 tanesi en az bir sınırı aştı. Kalan dört birleşim iki ayrı içerik verdi. Gösterilen iki adayın dört toplamı da `food_nutrients` satırlarından kesirlerle yeniden hesaplandı. Sekiz karşılaştırmanın tamamı eşleşti. Bu deneme besin verilerinin bilimsel doğruluğunu veya hedeflerin uygunluğunu değerlendirmez.
+
+**Çalışma kaydı.** M08 için 10 dakika ayrıldı. 05:22–05:30 TSİ arasında yaklaşık 8 dakika geçti. Geçici profillerde 1440 Python testi, 58 ek kurulum, yedekleme ve v3 testi, 31 Edge testi ve bir Rust bağlantı testi geçti. Geliştirme derlemesi sınandı. Kurulu paketin doğrulaması ve A4 bağımsız incelemesi açık. Sonraki teknik iş, günlük ve öğün bazlı kısıtların çakışma nedenlerini menü üretilmeden önce göstermek.
+
 ## 11. Kabul senaryoları
 
 | Kimlik | Kurgusal deneme | Beklenen kanıt |

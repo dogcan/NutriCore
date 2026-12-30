@@ -1,6 +1,6 @@
 # Modül durumları
 
-[Otomatik menü araştırması](automatic-menu.md) · Kurgusal katalogda kural kesişimi, bileşen incelemesi ve tek günlük tam tarama prototipi. [Sodyum araştırması](menu-sodium.md) klinik kullanıma açılmadı.
+[Otomatik menü araştırması](automatic-menu.md) · [Günlük masaüstü prototipi](desktop.md#günlük-menü-oluşturma) elle girilen hedeflerle alternatif üretir ve açık onayla editöre uygular. Besin, tarif, [kayıtlı ölçü](desktop.md#kayıtlı-ölçü-kullanma), tek satır değişimi ve [FDC tercihleri](desktop.md#dışlama-ve-tercihler) kullanılabilir. [Haftalık deneme](automatic-menu.md#30-aralık-2026--s14s16-haftalık-deneme) yalnız Python içinde tek gün yenileme ve alışveriş listesi sunar. [Sodyum araştırması](menu-sodium.md) klinik kullanıma açılmadı.
 
 | Sürüm | Kapsam | Durum | Kalan iş örneği |
 |---|---|---|---|

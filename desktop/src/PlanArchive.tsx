@@ -44,12 +44,12 @@ function Changes({owner, selected}:{owner:Owner, selected:Info}) {
 type Opened = Info & {meals:Meal[]}
 type Props = {
   owner:Owner, meals:Meal[], load:(rows:Meal[], dirty:boolean, source?:string)=>void, onEdit:()=>void, busy:boolean, lock:(busy:boolean)=>void
+  date:string, setDate:(value:string)=>void, auto:boolean, setAuto:(value:boolean)=>void
 }
 const titles = {plan:'Plan',meal:'Öğün',draft:'Taslak'}
 const today = () => new Date().toLocaleDateString('sv-SE')
 
-export function PlanArchive({owner, meals, load, onEdit, busy, lock}:Props) {
-  const [date,setDate] = useState(today)
+export function PlanArchive({owner, meals, load, onEdit, busy, lock, date, setDate, auto, setAuto}:Props) {
   const [title,setTitle] = useState('Günlük plan')
   const [note,setNote] = useState('')
   const [list,setList] = useState<Info[]>([])
@@ -60,7 +60,6 @@ export function PlanArchive({owner, meals, load, onEdit, busy, lock}:Props) {
   const [opened,setOpened] = useState<Info>()
   const [error,setError] = useState('')
   const [status,setStatus] = useState('')
-  const [auto,setAuto] = useState(false)
   const [writing,setWriting] = useState(false)
   const lastAuto = useRef<string | undefined>(undefined)
   const lastSave = useRef<string | undefined>(undefined)
