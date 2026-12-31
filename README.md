@@ -1,32 +1,63 @@
 # NutriCore
 
-**Birinci geliştirme hedefi** · [Hastalık profillerine göre otomatik menü oluşturma ana planı](docs/automatic-menu.md). [Masaüstü günlük menü denemesi](docs/desktop.md#günlük-menü-oluşturma) kurgusal hedeflerle üçe kadar alternatif sunar. [Katalogdan besin ve tarif ekleme](docs/desktop.md#katalogdan-öğün-kurma), porsiyon aralıkları ve tek satır değişimi desteklenir. [Öğün sınırları](docs/desktop.md#öğün-sınırları) günlük hedeflerle birlikte denetlenir. [Aday çıkmadığında](docs/desktop.md#aday-çıkmadığında) karşılanamayan sınırları inceleyebilirsin. Hastalık profili uygulanmaz.
+[![Windows CI](https://github.com/dogcan/NutriCore/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/dogcan/NutriCore/actions/workflows/windows.yml)
+[![Sürüm](https://img.shields.io/badge/version-0.9.0-087F76)](CHANGELOG.md)
+![Python 3.13](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
+![Tauri 2](https://img.shields.io/badge/Tauri-2-164E63?logo=tauri&logoColor=white)
 
-[Masaüstü haftalık önizlemesinde](docs/desktop.md#haftalık-menü-oluşturma) günlere ayrı hedef verebilir, tekrar sayısını sınırlayabilir ve istediğin günleri sabitleyip kalanları birlikte yenileyebilirsin. Tek günü yenileyebilir, [son yenilemenin öğünlere ve alışverişe etkisini karşılaştırıp geri alabilir](docs/desktop.md#yenilemeyi-karşılaştırma-ve-geri-alma) ve seçtiğin günü editöre uygulayabilirsin. [V3 haftalık arşivi](docs/desktop.md#haftayı-kaydetme-ve-yeniden-açma) yedi günü karşılaştırma hedefleriyle birlikte kaydeder. Kayıtlı haftayı ve alışveriş listesini katalog olmadan inceleyebilirsin. [Haftalık Python örneği](docs/automatic-menu.md#30-aralık-2026--s14s16-haftalık-deneme) tarihli kurgusal girdiler kullanır. [Gramaj optimizasyonu](docs/optimization.md) açık menü üzerinde çalışır.
+NutriCore, beslenme ve diyetetik eğitimi için Türkçe bir Windows uygulamasıdır. USDA kataloğundan besin ve tarif seçebilir, günlük veya haftalık menüler oluşturabilir ve porsiyon değişikliklerinin besin ögelerine etkisini inceleyebilirsin.
 
-[Haftalık alışveriş listesinde](docs/desktop.md#çiğ-alım-ve-paket-hesabı) kendi ölçümüne göre çiğ alım gramını ve paket sayısını hesaplayabilirsin. [Paket fiyatı](docs/desktop.md#paket-fiyatı-ve-haftalık-maliyet) girersen bilinen tutarların ara toplamını, tüm malzemeleri fiyatlandırırsan haftalık toplamı görürsün. Tutarları [haftalık bütçenle karşılaştırabilir](docs/desktop.md#haftalık-bütçeyle-karşılaştırma) ve arşivden bu hesapları dayanaklarıyla yazdırabilirsin. Ölçümler, fiyatlar ve bütçe kaydedilmez.
+[Hızlı başlangıç](#hızlı-başlangıç) · [Masaüstü kılavuzu](docs/desktop.md) · [Bilimsel standartlar](SCIENTIFIC_STANDARDS.md) · [Yol haritası](ROADMAP.md) · [English overview](#english-overview)
 
-[Windows testleri](docs/windows-trial.md) · [Deneysel parolalı yedekleme](docs/portable-backup.md) · [Lisans ve dağıtım durumu](docs/distribution.md)
+> [!IMPORTANT]
+> Yalnızca kurgusal vakalar kullan. NutriCore geliştirme aşamasındadır. Bağımsız klinik doğrulaması tamamlanmamıştır. Tanı veya tedavi kararı için kullanılmamalıdır.
 
-**v0.9.0 sonrası bütünleştirme** · Yalnız kurgusal eğitim vakaları kullan. Bir prototip temel akışı gösterir. Profesyonel kullanım için güvenlik, veri kurtarma, kullanılabilirlik ve bilimsel doğrulama ayrıca belgelenmelidir. [Özelliklerin güncel kapsamı](ROADMAP.md) · [Danışan takibi](docs/followup.md) · [V3 plan ve ölçüm arşivi](docs/client-workspace.md) · [Çevrimdışı geçiş](docs/client-migration.md).
+## Hızlı başlangıç
 
-### Clinical Nutrition Decision Support & Diet Planning Engine
+Windows’ta Git ve Python 3.13 kuruluysa PowerShell’i aç. Aşağıdaki komutlar projeyi indirir, sanal ortamı hazırlar ve **konsolu** başlatır.
 
-![Version](https://img.shields.io/badge/version-0.9.0-red)
-![Python](https://img.shields.io/badge/Python-3.13-yellow)
-![Status](https://img.shields.io/badge/status-in_development-orange)
+```powershell
+git clone https://github.com/dogcan/NutriCore.git
+Set-Location NutriCore
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe main.py
+```
 
-NutriCore is a modular clinical nutrition software project
-designed to support evidence-based nutritional assessment,
-anthropometric calculations and personalized diet planning.
+1. **Kataloğu hazırla.** İlk kurulumda **23 → 1** ile projedeki USDA SR Legacy arşivini içe aktar. Mevcut bir kataloğun varsa [veri ve geçiş notlarını](ARCHITECTURE.md#besin-kataloğu) incele.
+2. **İlk öğününü kur.** **33 → 1** ile `173424` kodlu haşlanmış yumurtayı seç. Gram girişi için `0`, miktar için `50` yaz. Aynı adımlarla `171688` kodlu elmadan 150 g ekle.
+3. **Sonucu incele.** **33 → 6** ile besinlerin katkılarını karşılaştır. Eksik miktarlar sıfır sayılmaz. Bu örnek için danışan kaydı gerekmez.
 
-The long-term goal is a professional desktop application for dietitians, with flexible nutrition targets, sports nutrition tools, and practical meal plans that reflect individual needs, allergies, food preferences, budgets, and living conditions.
+Görsel editörü kullanmak için [Windows masaüstü derleme adımlarını](#windows-desktop-in-v040) izle. [Windows deneme paketi](docs/windows-trial.md) · [Lisans ve dağıtım](docs/distribution.md)
 
-[Meal guide](docs/meal.md) · [Scientific standards](SCIENTIFIC_STANDARDS.md) · [Architecture](ARCHITECTURE.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md)
+## Menü planlama
 
-The desktop interface, console and linked project guides are in Turkish.
+| Ne yapmak istiyorsun? | Nereden başlamalısın? |
+| --- | --- |
+| Günlük alternatifleri karşılaştırmak | [Günlük menü oluştur](docs/desktop.md#günlük-menü-oluşturma) ile en fazla üç alternatif üret. [Öğün sınırlarını](docs/desktop.md#öğün-sınırları) belirle veya [aday çıkmama nedenini](docs/desktop.md#aday-çıkmadığında) incele. |
+| Bir haftayı planlamak | [Tarihe özel hedefler](docs/desktop.md#haftalık-menü-oluşturma) gir, korumak istediğin günleri sabitle ve [yenilemenin etkisini karşılaştır](docs/desktop.md#yenilemeyi-karşılaştırma-ve-geri-alma). |
+| Sodyum veya karbonhidrat hesabını denemek | Kayıtlı bir v3 eğitim vakasında [sodyum sınırlarını](docs/desktop.md#haftada-günlük-sodyum-sınırları) veya [Tip 2 örneğinde öğünlerin karbonhidrat payını](docs/desktop.md#haftalık-kh-dağılımı-ve-tarihli-öğün-sınırları) incele. İki deneme ayrı çalışır. Hedefleri sen girersin. |
+| Alışverişi hesaplamak | [Çiğ miktar ve paket sayısını](docs/desktop.md#çiğ-alım-ve-paket-hesabı) hesapla, [fiyatları](docs/desktop.md#paket-fiyatı-ve-haftalık-maliyet) gir ve toplamı [haftalık bütçeyle karşılaştır](docs/desktop.md#haftalık-bütçeyle-karşılaştırma). |
+| Planı saklamak | [Haftayı kaydet](docs/desktop.md#haftayı-kaydetme-ve-yeniden-açma) ve yedi günlük planı katalog olmadan yeniden aç. Fiyatlar, ölçümler ve bütçe alışveriş listesiyle kaydedilmez. |
 
-> **Educational use only.** Use fictional data only. See the [disclaimer](#disclaimer).
+### Örnek ekran
+
+Kurgusal bir haftada kahvaltıyı seçtiğinde her günün öğün sınırını, karbonhidrat miktarını ve günlük toplam içindeki payını birlikte görebilirsin.
+
+![Haftalık KH karşılaştırması. İlk gün kahvaltıda 48,7536 g karbonhidrat, günlük toplamın yaklaşık %23,14’ünü oluşturuyor.](docs/images/weekly-carbs.png)
+
+**Proje rehberleri** · [Otomatik menü planı](docs/automatic-menu.md) · [Danışan takibi](docs/followup.md) · [V3 arşivi](docs/client-workspace.md) · [Çevrimdışı geçiş](docs/client-migration.md) · [Yedekleme](docs/portable-backup.md) · [Mimari](ARCHITECTURE.md)
+
+## English overview
+
+NutriCore is a Windows desktop and console application for nutrition education. Explore USDA food data, compare daily and weekly meal plans, and review how portion sizes affect nutrient totals. The interface and project guides are in Turkish.
+
+**Use fictional cases only.** The software has not undergone independent clinical validation. See the [disclaimer](#disclaimer).
+
+[Installation](#installation) · [First meal](#build-your-first-meal) · [Console menus](#menu-guide) · [Testing](#testing) · [Developer](#developer)
+
+<details>
+<summary><strong>Features, technology stack and module guides</strong></summary>
 
 ## Current Features
 
@@ -89,7 +120,7 @@ Use the desktop menu editor or console Menu 40 to review hypertension, cardiovas
 
 ## Diabetes and kidney disease
 
-The diabetes module includes an optional insulin arithmetic exercise for fictional adult cases. Select delivery method and insulin type separately. Enter a 24-hour total including basal and bolus insulin. A rough ratio estimate is shown separately. Only a manually entered meal ratio can produce the theoretical carbohydrate component. Never use the result to inject insulin, adjust a pump or correct glucose. See the [exercise guide in Turkish](docs/diabetes.md#insülin-ünitesi-alıştırması).
+The diabetes module includes an optional insulin arithmetic exercise for fictional adult cases. Select delivery method and insulin type separately. Enter a 24-hour total including basal and bolus insulin. A rough ratio estimate is shown separately. Only a manually entered meal ratio can produce the theoretical carbohydrate component. Never use the result to inject insulin, adjust a pump or correct glucose. See the [exercise guide in Turkish](docs/diabetes.md#i̇nsülin-ünitesi-alıştırması).
 
 The desktop and console include [carbohydrate counting](docs/diabetes.md) by food, meal and day. The optional advanced exercise compares a learner's carbohydrate estimate with planned grams. It displays manually entered insulin-to-carbohydrate ratios, insulin sensitivity factors and fictional pre- and post-meal glucose values. Entries stay in memory. No insulin dose is recommended.
 
@@ -102,23 +133,6 @@ Menu 38 compares a fictional adult chronic kidney disease scenario with a daily 
 Open the desktop menu editor to search the local USDA catalog and saved recipes. Change net grams, reorder meals and drag items between meals or use the destination selector. Daily totals, energy distribution and incomplete nutrient values update automatically.
 
 Import USDA through console Menu 23 first. Switching clients clears the editor after confirmation when there are edits. V3 adds a separate plan archive. Case snapshots exclude the plan. See the [editor guide in Turkish](docs/editor.md).
-
-## Windows desktop in v0.4.0
-
-The initial Turkish interface supports light and dark themes, fictional case snapshots, live BMI and the adult reference weight interval. The full console application remains available.
-
-With the project's Python environment ready, install Node 22.12+ and a Windows Rust toolchain with a linker and WebView2. Run these commands from the repository root.
-
-```powershell
-cd desktop
-npm ci
-npm run build
-cd src-tauri
-cargo build --locked --features custom-protocol
-.\target\debug\nutricore.exe
-```
-
-This is a local build tied to the checkout and its Python environment. Keep WebView2Loader.dll beside the executable when using GNU. See the [desktop guide in Turkish](docs/desktop.md).
 
 ## Fictional client records in v0.3.6
 
@@ -161,6 +175,8 @@ The example below combines 50 g of hard-boiled egg, 150 g of apple with skin, an
 
 The soup's final water content is unknown, so **≥** marks the known contribution from the egg and apple. **—** means no contribution could be calculated. Missing values never count as zero.
 
+</details>
+
 ## Installation
 
 With Git and Python 3.13 installed, open PowerShell and run the following commands.
@@ -180,6 +196,23 @@ From the project directory, run the following command to start NutriCore again.
 ```powershell
 .\.venv\Scripts\python.exe main.py
 ```
+
+## Windows desktop in v0.4.0
+
+The initial Turkish interface supports light and dark themes, fictional case snapshots, live BMI and the adult reference weight interval. The full console application remains available.
+
+With the project's Python environment ready, install Node 22.12+ and a Windows Rust toolchain with a linker and WebView2. Run these commands from the repository root.
+
+```powershell
+Set-Location desktop
+npm ci
+npm run build
+Set-Location src-tauri
+cargo build --locked --features custom-protocol
+.\target\debug\nutricore.exe
+```
+
+This is a local build tied to the checkout and its Python environment. Keep WebView2Loader.dll beside the executable when using GNU. See the [desktop guide in Turkish](docs/desktop.md).
 
 ## Build your first meal
 
@@ -209,6 +242,9 @@ You can build a meal without opening a case. Each console case has its own meal 
 | 41 | Laboratory measurements, report intervals and earlier sample comparisons |
 | 42 | Training loads, meal timing, carbohydrate, protein and BCAAs |
 | 43 | Portion optimization with a preview and explicit confirmation |
+| 44 | Daily plan archive and saved drafts |
+| 45 | Laboratory measurement history |
+| 46 | [Fictional client follow-up](docs/followup.md) |
 
 NutriCore covers selected components of GLIM and EWGSOP2. It compares unintentional weight loss against GLIM criteria and grip strength and appendicular skeletal muscle mass index against EWGSOP2 thresholds. These comparisons do not constitute a full assessment.
 
@@ -223,6 +259,11 @@ NutriCore covers selected components of GLIM and EWGSOP2. It compares unintentio
 The test suite includes checks for scenario eligibility, missing nutrients and comparison boundaries. The [isolated PowerShell test command](AGENTS.md#güvenli-test) uses temporary databases. Software testing and clinical validation are separate processes.
 
 ## Development Roadmap
+
+[Current development priorities](ROADMAP.md) · [Automated menu planning](docs/automatic-menu.md)
+
+<details>
+<summary>Milestones and planned work</summary>
 
 Checked items represent implemented software features. Clinical validation is tracked separately.
 
@@ -273,6 +314,8 @@ These goals remain open. Their full scope has no separate release date.
 - [ ] Clinical conflict detection
 - [ ] Scientific literature monitoring
 - [ ] Local AI integration
+
+</details>
 
 ## Scientific Principles
 
