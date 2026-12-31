@@ -1,5 +1,7 @@
 from copy import deepcopy
+from datetime import date, timedelta
 from fractions import Fraction
+from itertools import product
 import json
 import shutil
 
@@ -309,6 +311,303 @@ def dated_input(data):
         "2027-01-05": {"protein": dict(low="3.30", high="12", required=False)},
     })
     return scenario
+
+
+@pytest.fixture
+def carb_week(data):
+    scenario = dated_input(data)
+    client, case = clients.save_versioned(example())
+    data.update(client=client, case=case)
+    options = scenario["slots"][0]["extra"][0]
+    with catalog.catalog() as db:
+        for i, item in enumerate(options, 1):
+            item.pop("high")
+            item.pop("step")
+            db.execute("""UPDATE food_nutrients SET amount=? WHERE nutrient_code='carb_total'
+                          AND food_id=(SELECT id FROM foods WHERE external_id=?)""", (i*10, item["fdc"]))
+    data["meals"].append(dict(name="Sabit", at="15:00", lines=[dict(fdc=options[2]["fdc"], grams="100")]))
+    scenario["slots"].append(dict(kind="locked"))
+    scenario["targets"]["carb_total"].update(low="1", high="120", required=True)
+    scenario["dayTargets"] = {}
+    scenario["mealLimits"] = [dict(carb_total=dict(low="8", high="80")), dict(carb_total=dict(low="30", high=""))]
+    start = date.fromisoformat(data["date"])
+    fields = scenario["weekType2Carbs"] = {}
+    for i in range(7):
+        day = (start + timedelta(days=i)).isoformat()
+        fields[day] = dict(client=client, case=case, date=day, scope=True, matched=True, approved=True,
+                           source=f" Kart {i} ", profile="T2", code="carb_total", unit="g",
+                           schedule=[dict(name=m["name"], at=m["at"]) for m in data["meals"]],
+                           limits=[dict(low="", high=""), dict(low="", high="")])
+    return data
+
+
+@pytest.mark.windows_profile
+def test_week_type2_separate_meal_bounds_and_exact_shares_follow_dates(carb_week, monkeypatch):
+    from app.services import desktop_menu
+    scenario = carb_week["scenario"]
+    fields = scenario["weekType2Carbs"]
+    first, second, *rest = fields
+    fields[first]["limits"][0].update(low="10", high="15")
+    fields[second]["limits"][0].update(low="20", high="20")
+    fields[rest[-1]]["limits"][0].update(low="0", high="90")
+    calls = []
+    ranked = desktop_menu.ranked_pool
+
+    def count(request, *, control):
+        calls.append(request)
+        return ranked(request, control=control)
+
+    monkeypatch.setattr(desktop_menu, "ranked_pool", count)
+    week = respond(carb_week)
+    assert len(calls) == 3
+    assert [c["carbs"]["meals"][0]["percent"] for c in week["candidates"][:2]] == ["25", "40"]
+    assert week["candidates"][-1]["carbBounds"][0] == dict(low="8", high="80")
+    rotated = week_action(carb_week, week, 0, action="menu_week_rotate", heldDates=[first, second])
+    assert rotated["selection"][:2] == week["selection"][:2]
+    assert all(i != j for i, j in zip(rotated["selection"][2:], week["selection"][2:]))
+    renewed = week_action(carb_week, rotated, 4, action="menu_week_renew")
+    assert renewed["selection"][4] != rotated["selection"][4]
+    options = scenario["slots"][0]["extra"][0]
+    amounts = {item["fdc"]: i*10 for i, item in enumerate(options, 1)}
+    for result in (week, rotated, renewed):
+        for i, (day, row) in enumerate(zip(fields, result["candidates"], strict=True)):
+            assert (row["date"], row["carbSource"]) == (day, f"Kart {i}")
+            amount = amounts[row["meals"][0]["lines"][0]["fdc"]]
+            assert row["carbs"]["exactGrams"] == str(amount + 30)
+            assert Fraction(row["carbs"]["meals"][0]["exactPercent"]) == Fraction(100*amount, amount+30)
+    assert week_action(carb_week, renewed, 1) == dict(date=second, meals=renewed["candidates"][1]["meals"])
+
+
+@pytest.mark.windows_profile
+def test_week_type2_failing_last_date_never_returns_a_partial_week(carb_week):
+    scenario = carb_week["scenario"]
+    last = "2027-01-05"
+    limit = scenario["weekType2Carbs"][last]["limits"][0]
+    limit["high"] = "10"
+    week = respond(carb_week)
+    assert week["candidates"][-1]["carbs"]["exactGrams"] == "40"
+    limit["high"] = "9,9999"
+    failed = respond(carb_week)
+    assert failed["failedDate"] == last and not failed["candidates"] and failed["carbSource"] == "Kart 6"
+    assert failed["failures"]["carb_total:high:1"] == 8
+    assert "shopping" not in failed and "selection" not in failed
+    assert last in week_action(carb_week, week, 0)["error"]
+    limit["high"] = "10"
+    with catalog.catalog() as db:
+        db.execute("""DELETE FROM food_nutrients WHERE nutrient_code='carb_total'
+                      AND food_id=(SELECT id FROM foods WHERE external_id='169118')""")
+    missing = respond(carb_week)
+    assert missing["failedDate"] == last and missing["incomplete"] == 1
+
+
+@pytest.mark.windows_profile
+def test_week_type2_checks_each_declaration_and_intersection_before_catalog(carb_week, monkeypatch):
+    monkeypatch.setattr("app.services.desktop_menu.read_catalog", lambda: pytest.fail("catalog opened"))
+    scenario = carb_week["scenario"]
+    fields = scenario["weekType2Carbs"]
+    last = "2027-01-05"
+    for invalid in (None, [], {}, {**fields, "2027-01-06": fields[last]}):
+        assert "error" in respond(dict(carb_week, scenario=dict(scenario, weekType2Carbs=invalid)))
+    for change in (dict(source=""), dict(scope=False), dict(date="2027-01-04"), dict(unit="mg"),
+                   dict(approved=False), dict(schedule=[]), dict(limits=None), dict(limits=[{}])):
+        invalid = {**fields, last: dict(fields[last], **change)}
+        assert last in respond(dict(carb_week, scenario=dict(scenario, weekType2Carbs=invalid)))["error"]
+    assert "ayrı" in respond(dict(carb_week, scenario=dict(scenario, weekSodium=dict.fromkeys(fields))))["error"]
+    assert "error" in respond(dict(carb_week, action="menu_preview", scenario=dict(
+        targets=scenario["targets"], reviewed=True, slots=scenario["slots"], weekType2Carbs=fields)))
+    scenario["dayTargets"][last] = dict(carb_total=dict(low="50", high="60", required=False))
+    assert last in respond(carb_week)["error"]
+    scenario["dayTargets"].clear()
+    fields[last]["limits"][0]["high"] = "7"
+    error = respond(carb_week)["error"]
+    assert last in error and "8 > 7 g" in error
+    fields[last]["limits"][0]["high"] = ""
+    scenario["mealLimits"][0] = {}
+    assert "1. öğün" in respond(carb_week)["error"]
+
+
+@pytest.mark.windows_profile
+def test_week_type2_lock_and_day_target_are_checked_on_their_own_date(carb_week):
+    scenario = carb_week["scenario"]
+    day = "2027-01-03"
+    fields = scenario["weekType2Carbs"][day]
+    fields["limits"][1]["low"] = "30.0001"
+    error = respond(carb_week)["error"]
+    assert day in error and "Kilitli satırlar" in error
+    fields["limits"][1]["low"] = "30"
+    scenario["dayTargets"][day] = dict(carb_total=dict(low="50", high="", required=True))
+    fields["limits"][0]["low"] = "20.0001"
+    error = respond(carb_week)["error"]
+    assert day in error and "50.0001 > 50 g" in error
+
+
+@pytest.mark.windows_profile
+def test_week_type2_rechecks_all_dates_and_archives_only_daily_comparison_targets(carb_week):
+    scenario = carb_week["scenario"]
+    day = "2027-01-05"
+    fields = scenario["weekType2Carbs"][day]
+    scenario["dayTargets"][day] = dict(carb_total=dict(low="50", high="", required=True))
+    week = respond(carb_week)
+    fields["limits"][0]["low"] = "10"
+    assert "değişti" in week_action(carb_week, week, 0)["error"]
+    fields["limits"][0]["low"] = ""
+    fields["source"] = "Başka kart"
+    for action in ("menu_week_apply", "menu_week_renew", "menu_week_rotate", "menu_week_save", "menu_week_purchase"):
+        assert "değişti" in week_action(carb_week, week, 0, action=action, title="Deneme")["error"]
+    owner = dict(client=carb_week["client"], case=carb_week["case"])
+    assert respond(dict(owner, action="plan_list")) == []
+    fresh = respond(carb_week)
+    assert fresh["shopping"] == week["shopping"]
+    saved = week_action(carb_week, fresh, 0, action="menu_week_save", title="Deneme")
+    archived = respond(dict(owner, action="plan_week", id=saved["id"]))
+    assert len(archived["days"]) == 7
+    assert archived["days"][-1]["targets"]["carb_total"] == dict(low="50", high="50")
+    assert archived["days"][0]["targets"]["carb_total"] == dict(low="1", high="120")
+    assert archived["days"][-1]["totals"]["carb_total"] == "50"
+    for key in ("Başka kart", "carbBounds", "weekType2Carbs", "carbSource"):
+        assert key not in json.dumps(archived, ensure_ascii=False)
+    clients.revise(owner["client"], owner["case"], example())
+    assert "sürümü değişti" in week_action(carb_week, fresh, 0)["error"]
+
+
+@pytest.fixture
+def sodium_week(data):
+    scenario = dated_input(data)
+    client, case = clients.save_versioned(example())
+    data.update(client=client, case=case)
+    start = date.fromisoformat(data["date"])
+    declarations = {}
+    for i in range(7):
+        day = (start + timedelta(days=i)).isoformat()
+        # Same effective food bound for all seven dates, seven distinct declarations.
+        declarations[day] = dict(client=client, case=case, date=day, scope=True, eligible=True,
+                                 exclusions=True, saltConfirmed=True, approved=True, source=f"Kart {i}",
+                                 saltG=str(i / 4), upperMg=str(1000 + 100 * i), sign="<")
+    scenario["weekSodium"] = declarations
+    return data
+
+
+@pytest.mark.windows_profile
+def test_week_sodium_checks_original_dates_even_for_shared_pools(sodium_week, monkeypatch):
+    from app.services import desktop_menu
+    data = sodium_week
+    scenario = data["scenario"]
+    scenario.pop("dayTargets")
+    calls = []
+    ranked = desktop_menu.ranked_pool
+
+    def count(request, *, control):
+        calls.append(request)
+        return ranked(request, control=control)
+
+    monkeypatch.setattr(desktop_menu, "ranked_pool", count)
+    week = respond(data)
+    assert len(calls) == 1 and len(week["candidates"]) == 7
+    dates = list(scenario["weekSodium"])
+    rotated = week_action(data, week, 0, action="menu_week_rotate", heldDates=[dates[0]])
+    assert rotated["candidates"][0] == week["candidates"][0]
+    assert all(week["selection"][i] != rotated["selection"][i] for i in range(1, 7))
+    renewed = week_action(data, rotated, 2, action="menu_week_renew")
+    assert renewed["selection"][2] != rotated["selection"][2]
+    with catalog.read_catalog() as db:
+        for result in (week, rotated, renewed):
+            for i, row in enumerate(result["candidates"]):
+                assert row["date"] == dates[i]
+                assert row["sodiumLimit"] == dict(sign="<", source=f"Kart {i}", outsideMg=str(i*100),
+                                                   upperMg=str(1000+i*100), foodLimitMg="1000")
+                line, = row["meals"][0]["lines"]
+                per100, = db.execute("""SELECT amount FROM food_nutrients JOIN foods ON foods.id=food_id
+                                        WHERE external_id=? AND nutrient_code='na'""", (line["fdc"],)).fetchone()
+                food = Fraction(str(per100))*Fraction(line["grams"])/100
+                assert Fraction(row["sodium"]["exactFood"]) == food
+                assert Fraction(row["sodium"]["exactTotal"]) == food + i*100 < 1000 + i*100
+    assert week_action(data, renewed, 2) == dict(date=dates[2], meals=renewed["candidates"][2]["meals"])
+
+
+@pytest.mark.windows_profile
+def test_week_sodium_rejects_one_day_at_equality_and_never_averages(sodium_week):
+    data = sodium_week
+    day = "2026-12-31"
+    fields = data["scenario"]["weekSodium"][day]
+    with catalog.catalog() as db:
+        # The date-specific energy target requires exactly 100 g of pear.
+        db.execute("""UPDATE food_nutrients SET amount=10 WHERE nutrient_code='na'
+                      AND food_id=(SELECT id FROM foods WHERE external_id='169118')""")
+    fields.update(upperMg="110", sign="<=")
+    week = respond(data)
+    assert week["candidates"][1]["sodium"]["exactTotal"] == "110"
+    assert week["dailyStats"][day]["distinct"] == 1
+    fields["sign"] = "<"
+    failed = respond(data)
+    assert failed["failedDate"] == day and not failed["candidates"] and failed["failures"]["ht:food-na"]
+    assert failed["sodium"] == dict(source="Kart 1", sign="<", outsideMg="100", upperMg="110", foodLimitMg="10")
+    assert "selection" not in failed and "shopping" not in failed
+    assert day in week_action(data, week, 4)["error"]
+    fields["sign"] = "<="
+    with catalog.catalog() as db:
+        db.execute("""DELETE FROM food_nutrients WHERE nutrient_code='na'
+                      AND food_id=(SELECT id FROM foods WHERE external_id='169118')""")
+    missing = respond(data)
+    assert missing["failedDate"] == day and missing["failures"]["eksik:gün:na"] == 2
+
+
+@pytest.mark.windows_profile
+def test_week_sodium_requires_seven_matching_declarations_before_catalog_read(sodium_week, monkeypatch):
+    data = sodium_week
+    monkeypatch.setattr("app.services.desktop_menu.read_catalog", lambda: pytest.fail("catalog opened"))
+    scenario = data["scenario"]
+    declarations = scenario["weekSodium"]
+    last = "2027-01-05"
+    for invalid in (None, [], {}, {**declarations, "2027-01-06": declarations[last]}):
+        assert "error" in respond(dict(data, scenario=dict(scenario, weekSodium=invalid)))
+    assert "error" in respond(dict(data, action="menu_preview", scenario=dict(
+        targets=scenario["targets"], reviewed=True, slots=scenario["slots"], weekSodium=declarations)))
+    assert "error" in respond(dict(data, scenario=dict(scenario, sodium=declarations[last])))
+    assert "v3" in respond(dict(data, client=None, case=None))["error"]
+    good = declarations.pop(last)
+    assert last in respond(data)["error"]
+    for change in (dict(client="other"), dict(case="old"), dict(date="2027-01-04"), dict(source=""),
+                   dict(saltG=""), dict(saltG="4"), dict(saltConfirmed=1), dict(approved=False),
+                   dict(scope=False), dict(sign=">"), dict(upperMg="0"), dict(age=45)):
+        declarations[last] = dict(good, **change)
+        assert last in respond(data)["error"], change
+
+
+@pytest.mark.windows_profile
+def test_week_sodium_revalidates_unselected_days_and_excludes_declarations_from_storage(sodium_week):
+    data = sodium_week
+    week = respond(data)
+    owner = dict(client=data["client"], case=data["case"])
+    fields = data["scenario"]["weekSodium"]["2027-01-05"]
+    fields.update(source="Başka kart", saltG="1.75", upperMg="1700")
+    for action in ("menu_week_apply", "menu_week_renew", "menu_week_rotate", "menu_week_save", "menu_week_purchase"):
+        assert "değişti" in week_action(data, week, 0, action=action, title="Deneme")["error"]
+    assert respond(dict(owner, action="plan_list")) == []
+    fresh = respond(data)
+    assert fresh["selection"] == week["selection"] and fresh["shopping"] == week["shopping"]
+    pear = next(r for r in fresh["shopping"] if r["fdc"] == PEAR["fdc"])
+    basis = dict(fdc=pear["fdc"], source=pear["source"], net="100", raw="100", package="", evidence="Deneme")
+    purchase = week_action(data, fresh, 0, action="menu_week_purchase", basis=basis)
+    assert purchase["grams"] == pear["grams"]
+    saved = week_action(data, fresh, 0, action="menu_week_save", title="Deneme")
+    archived = respond(dict(owner, action="plan_week", id=saved["id"]))
+    assert len(archived["days"]) == 7
+    assert "sodium" not in json.dumps(archived) and "Başka kart" not in json.dumps(archived, ensure_ascii=False)
+    assert all("na" not in day["targets"] for day in archived["days"])
+    clients.revise(data["client"], data["case"], example())
+    assert "sürümü değişti" in week_action(data, fresh, 0)["error"]
+
+
+@pytest.mark.windows_profile
+def test_week_sodium_locks_report_the_affected_date(sodium_week):
+    data = sodium_week
+    data["meals"].append(dict(name="Sabit", at="16:00", lines=[dict(fdc="169118", grams="100")]))
+    data["scenario"]["slots"].append(dict(kind="locked"))
+    with catalog.catalog() as db:
+        db.execute("""UPDATE food_nutrients SET amount=10 WHERE nutrient_code='na'
+                      AND food_id=(SELECT id FROM foods WHERE external_id='169118')""")
+    data["scenario"]["weekSodium"]["2027-01-03"].update(upperMg="410")
+    assert "2027-01-03 · Kilitli öğünler (2)" in respond(data)["error"]
 
 
 def test_week_uses_one_pool_per_effective_setting_and_rechecks_every_day(data, monkeypatch):
@@ -712,6 +1011,278 @@ PEAR = dict(fdc="169118", low="100", unit="g")
 def only_meal(data, *groups):
     data["meals"] = data["meals"][:1]
     data["scenario"]["slots"] = [dict(kind="custom", extra=list(groups))]
+
+
+@pytest.fixture
+def carb_day(data):
+    client, case = clients.save_versioned(example())
+    data.update(client=client, case=case)
+    scenario = data["scenario"]
+    scenario["type2Carbs"] = dict(client=client, case=case, date=data["date"], profile="T2",
+        scope=True, matched=True, approved=True, source=" Ders kartı ", code="carb_total", unit="g",
+        schedule=[dict(name=m["name"], at=m["at"]) for m in data["meals"]])
+    scenario["targets"]["carb_total"].update(low="35", high="45", required=True)
+    scenario["mealLimits"] = [dict(carb_total=dict(low=low, high=high))
+                              for low, high in [("", "0"), ("8", "10"), ("25", "")]]
+    scenario["slots"] = [dict(kind="custom", extra=[[dict(PEAR, fdc=fdc)]])
+                         for fdc in ("171688", "169118", "171284")]
+    with catalog.catalog() as db:
+        for fdc, grams in (("171688", 0), ("169118", 10), ("171284", 30)):
+            db.execute("""UPDATE food_nutrients SET amount=? WHERE nutrient_code='carb_total'
+                          AND food_id=(SELECT id FROM foods WHERE external_id=?)""", (grams, fdc))
+        db.execute("""UPDATE food_nutrients SET amount=3 WHERE nutrient_code='fiber'
+                      AND food_id=(SELECT id FROM foods WHERE external_id='169118')""")
+        db.execute("""INSERT INTO food_nutrients
+                      SELECT food_id,'carb_available',6,quality,source_id,source_record FROM food_nutrients
+                      WHERE nutrient_code='carb_total' AND food_id=(SELECT id FROM foods WHERE external_id='169118')""")
+    return data
+
+
+@pytest.mark.windows_profile
+def test_type2_uses_total_carbs_and_actual_day_denominator(carb_day, tmp_path):
+    data = carb_day
+    paths = [tmp_path / name for name in ("foods.sqlite3", "clients.sqlite3")]
+    before = [p.read_bytes() for p in paths]
+    result = respond(data)
+    assert result["carbSource"] == "Ders kartı"
+    candidate, = result["candidates"]
+    assert candidate["carbs"] == dict(exactGrams="40", meals=[
+        dict(exactGrams=str(g), exactPercent=str(p), percent=str(p)) for g, p in [(0, 0), (10, 25), (30, 75)]])
+    assert [m["amounts"]["carb_total"] for m in candidate["meals"]] == ["0", "10", "30"]
+    assert apply(data, result, carbs={"exactGrams": "99"}) == {"meals": candidate["meals"]}
+    assert [p.read_bytes() for p in paths] == before
+    fields = data["scenario"]["type2Carbs"]
+    fields["source"] = "Yeni kart"
+    assert "değişti" in apply(data, result)["error"]
+    fields["source"] = " Ders kartı "
+    data["scenario"]["mealLimits"][1]["carb_total"]["low"] = "8.001"
+    assert "değişti" in apply(data, result)["error"]
+    del data["scenario"]["type2Carbs"]
+    plain = respond(data)
+    assert "carbSource" not in plain and "carbs" not in plain["candidates"][0]
+    assert plain["candidates"][0]["meals"] == candidate["meals"]
+    assert "değişti" in apply(data, result)["error"]
+
+
+@pytest.mark.windows_profile
+def test_type2_missing_total_cannot_fall_back_to_available_carbs(carb_day):
+    result = respond(carb_day)
+    with catalog.catalog() as db:
+        db.execute("""DELETE FROM food_nutrients WHERE nutrient_code='carb_total'
+                      AND food_id=(SELECT id FROM foods WHERE external_id='169118')""")
+    missing = respond(carb_day)
+    assert missing["incomplete"] == 1 and not missing["candidates"]
+    assert missing["failures"] == {"eksik:gün:carb_total": 1, "eksik:2:carb_total": 1}
+    assert "değişti" in apply(carb_day, result)["error"]
+
+
+@pytest.mark.windows_profile
+def test_type2_rejects_invalid_scope_or_unconfirmed_bounds_before_catalog(carb_day, monkeypatch):
+    data = carb_day
+    scenario = data["scenario"]
+    fields = scenario["type2Carbs"]
+    monkeypatch.setattr("app.services.desktop_menu.read_catalog", lambda: pytest.fail("catalog opened"))
+    for change in (dict(profile="T1"), dict(client="other"), dict(case="old"), dict(date="2026-12-31"),
+                   dict(scope=1), dict(matched=False), dict(approved=1), dict(source=" "), dict(source="a\nb"),
+                   dict(source="x"*161), dict(code="carb_available"), dict(unit="mg"), dict(age=45),
+                   dict(schedule=fields["schedule"][::-1]), dict(insulin=True)):
+        assert "error" in respond(dict(data, scenario=dict(scenario, type2Carbs=dict(fields, **change)))), change
+    assert "v3" in respond(dict(data, client=None, case=None))["error"]
+    assert "tek günde" in respond(week_request(deepcopy(data)))["error"]
+    assert "ayrı" in respond(dict(data, scenario=dict(scenario, sodium={})))["error"]
+    scenario["targets"]["carb_total"]["required"] = False
+    assert "zorunlu" in respond(data)["error"]
+    scenario["targets"]["carb_total"]["required"] = True
+    scenario["mealLimits"][1] = {}
+    assert "2. öğün · Öğle" in respond(data)["error"]
+    scenario["mealLimits"][1] = {"carb_total": dict(low="21", high="")}
+    assert "46 > 45 g" in respond(data)["error"]
+
+
+@pytest.mark.windows_profile
+def test_type2_meal_boundary_lock_and_version_change(carb_day):
+    data = carb_day
+    data["scenario"]["slots"][1] = dict(kind="locked")
+    line = dict(fdc="169118", grams="100")
+    data["meals"][1]["lines"] = [line]
+    result = respond(data)
+    assert result["candidates"][0]["meals"][1]["locked"]
+    line["grams"] = "100.001"
+    assert "10.0001 > 10 g" in respond(data)["error"]
+    line["grams"] = "99.999"
+    assert respond(data)["candidates"][0]["carbs"]["meals"][1]["exactGrams"] == "99999/10000"
+    line["grams"] = "100"
+    clients.revise(data["client"], data["case"], example())
+    assert "sürümü değişti" in apply(data, result)["error"]
+
+
+@pytest.mark.windows_profile
+def test_type2_recipe_share_matches_raw_ingredients(carb_day):
+    scenario = carb_day["scenario"]
+    scenario["slots"][2] = dict(kind="custom", extra=[[dict(SOUP, low="1", high="1")]])
+    scenario["mealLimits"][2]["carb_total"]["low"] = "0"
+    scenario["targets"]["carb_total"].update(low="1", high="500")
+    with catalog.read_catalog() as db:
+        batch = sum(Fraction(str(g))*Fraction(str(amount))/100 for g, amount in db.execute("""
+            SELECT i.net_g,n.amount FROM recipe_items i JOIN food_nutrients n ON i.food_id=n.food_id
+            WHERE n.nutrient_code='carb_total'"""))
+    candidate, = respond(carb_day)["candidates"]
+    totals = candidate["carbs"]
+    assert Fraction(totals["exactGrams"]) == 10 + batch/6
+    assert Fraction(totals["meals"][2]["exactPercent"]) == 100 * batch / (60 + batch)
+    assert sum(Fraction(m["exactPercent"]) for m in totals["meals"]) == 100
+
+
+@pytest.fixture
+def sodium_day(data):
+    client, case = clients.save_versioned(example())
+    data.update(client=client, case=case)
+    only_meal(data, [PEAR])
+    data["scenario"]["sodium"] = dict(client=client, case=case, date=data["date"], scope=True,
+        eligible=True, exclusions=True, saltConfirmed=True, approved=True, source=" Örnek kart ",
+        saltG="1,25", upperMg="2000", sign="<")
+    with catalog.catalog() as db:
+        db.execute("""UPDATE food_nutrients SET amount=1500 WHERE nutrient_code='na'
+                      AND food_id=(SELECT id FROM foods WHERE external_id='169118')""")
+    return data
+
+
+@pytest.mark.windows_profile
+def test_sodium_day_equality_revalidation_and_read_only_apply(sodium_day, tmp_path):
+    data = sodium_day
+    fields = data["scenario"]["sodium"]
+    paths = [tmp_path / name for name in ("foods.sqlite3", "clients.sqlite3")]
+    before = [p.read_bytes() for p in paths]
+    result = respond(data)
+    assert not result["candidates"] and result["failures"] == {"ht:food-na": 1}
+    assert result["ranges"] == [dict(meal=None, code="na", unit="mg", low="1500", high="1500",
+                                     sign="<", limit="1500")]
+    assert not result["separate"]
+    fields["sign"] = "<="
+    result = respond(data)
+    assert result["sodium"] == dict(source="Örnek kart", sign="<=", upperMg="2000",
+                                    outsideMg="500", foodLimitMg="1500")
+    candidate, = result["candidates"]
+    assert candidate["sodium"] == dict(foodMg="1500", totalMg="2000", exactFood="1500", exactTotal="2000")
+    assert apply(data, result, sodium={"totalMg": "1"}) == {"meals": candidate["meals"]}
+    assert [p.read_bytes() for p in paths] == before
+    for key, value in (("source", "Yeni kaynak"), ("upperMg", "2000.01"), ("saltG", "0"), ("sign", "<")):
+        old, fields[key] = fields[key], value
+        assert "değişti" in apply(data, result)["error"]
+        fields[key] = old
+    fields.update(saltG="0", upperMg="1500.01", sign="<")
+    assert respond(data)["candidates"][0]["sodium"]["exactTotal"] == "1500"
+    fields["upperMg"] = "1499,99"
+    assert not respond(data)["candidates"]
+
+
+@pytest.mark.windows_profile
+def test_sodium_requires_complete_declaration_for_current_v3_day(sodium_day):
+    data = sodium_day
+    fields = data["scenario"]["sodium"]
+    for key, value in (("client", "other"), ("case", "old"), ("date", "2026-12-29"),
+                       ("scope", False), ("eligible", 1), ("exclusions", False), ("approved", False),
+                       ("saltConfirmed", 1), ("source", " "), ("source", "a\nb"), ("source", "a"*161),
+                       ("saltG", ""), ("saltG", None), ("saltG", "-1"), ("saltG", "5"),
+                       ("upperMg", 2000), ("sign", ">="), ("age", 45), ("unit", "g")):
+        scenario = dict(data["scenario"], sodium={**fields, key: value})
+        assert "error" in respond(dict(data, scenario=scenario)), key
+    assert "error" in respond(dict(data, scenario=dict(data["scenario"], sodium=None)))
+    assert "v3" in respond(dict(data, client=None, case=None))["error"]
+    assert "tek günlük" in respond(week_request(deepcopy(data)))["error"]
+    fields["saltG"] = "0"
+    result = respond(data)
+    other, revision = clients.save_versioned(example())
+    assert "danışana" in apply(data, result, client=other, case=revision)["error"]
+    clients.revise(data["client"], data["case"], example())
+    assert "sürümü değişti" in apply(data, result)["error"]
+
+
+@pytest.mark.windows_profile
+def test_sodium_day_locks_missing_data_and_explicit_zero(sodium_day):
+    data = sodium_day
+    fields = data["scenario"]["sodium"]
+    locked = deepcopy(data)
+    locked["meals"].append(dict(name="Öğle", at="12:00", lines=[dict(fdc=PEAR["fdc"], grams="100")]))
+    locked["scenario"]["slots"].append(dict(kind="locked"))
+    assert "Kilitli öğünler (2)" in respond(locked)["error"]
+    with catalog.catalog() as db:
+        db.execute("UPDATE food_nutrients SET amount=0 WHERE nutrient_code='na'")
+    fields.update(sign="<=", saltG="5")
+    assert respond(data)["candidates"][0]["sodium"]["exactTotal"] == "2000"
+    with catalog.catalog() as db:
+        db.execute("DELETE FROM food_nutrients WHERE nutrient_code='na'")
+    result = respond(data)
+    assert result["incomplete"] == 1 and result["failures"] == {"eksik:gün:na": 1}
+    assert not result["candidates"] and not result["ranges"]
+    assert "Sodyum verisi eksik" in respond(locked)["error"]
+    del data["scenario"]["sodium"]
+    assert "sodium" not in respond(data)["candidates"][0]
+
+
+@pytest.mark.windows_profile
+def test_sodium_default_day_matches_independent_catalog_enumeration(data):
+    client, case = clients.save_versioned(example())
+    data.update(client=client, case=case)
+    data["scenario"]["sodium"] = dict(client=client, case=case, date=data["date"], scope=True,
+        eligible=True, exclusions=True, saltConfirmed=True, approved=True, source="S33",
+        saltG="1,25", upperMg="1300", sign="<")
+    options = respond({"action": "menu_options"})
+    groups = [group for m in data["meals"] for group in options[m["name"]]]
+    with catalog.read_catalog() as db:
+        sodium = {fdc: Fraction(str(amount)) for fdc, amount in db.execute("""
+            SELECT f.external_id,n.amount FROM foods f JOIN food_nutrients n ON f.id=n.food_id
+            WHERE n.nutrient_code='na' AND n.amount IS NOT NULL""")}
+
+    def total(rows):
+        return 500 + sum(sodium[row["fdc"]] * Fraction(row["grams"]) / 100 for row in rows)
+
+    days = list(product(*groups))
+    allowed = [rows for rows in days if total(rows) < 1300]
+    distinct = {tuple(r["fdc"] for r in rows) for rows in allowed}
+    result = respond(data)
+    assert (result["checked"], result["incomplete"]) == (len(days), 0) == (1536, 0)
+    assert result["violations"] == len(days) - len(allowed) == 69
+    assert result["distinct"] == len(distinct) == 12
+    assert len(result["candidates"]) == 3
+    for candidate in result["candidates"]:
+        rows = [row for meal in candidate["meals"] for row in meal["lines"]]
+        assert Fraction(candidate["sodium"]["exactTotal"]) == total(rows) < 1300
+
+
+@pytest.mark.windows_profile
+def test_tiny_positive_sodium_and_rounded_equality_do_not_change_decisions(sodium_day):
+    data = sodium_day
+    data["scenario"]["sodium"].update(upperMg="1", saltG="0")
+    for amount, display in (("0.00001", "<0.0001"), ("0.99999", "≈1"), ("1.00001", None)):
+        with catalog.catalog() as db:
+            db.execute("""UPDATE food_nutrients SET amount=? WHERE nutrient_code='na'
+                          AND food_id=(SELECT id FROM foods WHERE external_id='169118')""", (amount,))
+        result = respond(data)
+        if display is None:
+            assert result["violations"] == 1 and not result["candidates"]
+        else:
+            sodium = result["candidates"][0]["sodium"]
+            assert sodium["totalMg"] == display and Fraction(sodium["exactTotal"]) == Fraction(amount)
+
+
+@pytest.mark.windows_profile
+def test_sodium_recipe_and_meal_constraints_keep_exact_contributions(sodium_day):
+    data = sodium_day
+    only_meal(data, [dict(SOUP, low="1", high="1")])
+    data["scenario"]["mealLimits"] = [energy(low="1")]
+    with catalog.read_catalog() as db:
+        batch = sum(Fraction(str(g))*Fraction(str(amount))/100 for g, amount in db.execute("""
+            SELECT i.net_g,n.amount FROM recipe_items i JOIN food_nutrients n ON i.food_id=n.food_id
+            WHERE n.nutrient_code='na'"""))
+    result = respond(data)
+    candidate, = result["candidates"]
+    assert Fraction(candidate["sodium"]["exactFood"]) == batch/6
+    assert Fraction(candidate["sodium"]["exactTotal"]) == batch/6 + 500
+    assert "energy" in candidate["meals"][0]["amounts"]
+    with catalog.catalog() as db:
+        db.execute("UPDATE food_nutrients SET amount=amount+1 WHERE nutrient_code='na'")
+    assert "değişti" in apply(data, result)["error"]
 
 
 def energy(low="", high=""):

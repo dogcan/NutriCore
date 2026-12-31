@@ -59,6 +59,9 @@ def check_bounds(daily, rules, meals, fixed=None, replacements=()):
             if i - 1 not in replacements:
                 bounds[code, i, "<="] = value
     for rule in daily:
+        if rule.code not in UNITS:
+            # The optional daily sodium check has no per-meal bounds.
+            continue
         upper = rule.sign == "<="
         parts = []
         for i, meal in enumerate(meals, 1):
@@ -101,6 +104,7 @@ def failed_intervals(rules, result):
 def available_ranges(request, removed, control):
     """Outer bounds for each nutrient separately, before enforcing other constraints."""
     spans = {}
+    codes = {rule.code for rule in request.rules}
     for i, slot in enumerate(request.slots, 1):
         for j, entry in enumerate(slot, 1):
             control.check()
@@ -108,7 +112,7 @@ def available_ranges(request, removed, control):
                 continue
             for n in analyze(entry.lines).nutrients:
                 value = n.value.complete_amount
-                if n.code not in UNITS or value is None:
+                if n.code not in codes or value is None:
                     continue
                 key = i, n.code
                 low, high = spans.get(key, (value, value))
@@ -120,7 +124,8 @@ def available_ranges(request, removed, control):
             continue
         low = sum(spans[i, rule.code][0] for i in positions)
         high = sum(spans[i, rule.code][1] for i in positions)
-        if (rule.sign == "<=" and low > rule.limit) or (rule.sign == ">=" and high < rule.limit):
+        if ((rule.sign == "<=" and low > rule.limit) or (rule.sign == "<" and low >= rule.limit)
+                or (rule.sign == ">=" and high < rule.limit)):
             result.append(dict(meal=rule.meal, code=rule.code, unit=rule.unit,
                                low=target_decimal(low), high=target_decimal(high),
                                sign=rule.sign, limit=target_decimal(rule.limit)))

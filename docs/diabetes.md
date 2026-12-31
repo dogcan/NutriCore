@@ -2,6 +2,8 @@
 
 Masaüstünde Menü editörü → Diyabet bölümünü veya konsolda Menü 34’te plan hazırladıktan sonra Menü 39’u aç. Dolu öğünleri kontrol et. Aktif vaka bu karşılaştırmaya otomatik bağlanmaz. Onayladığın örneğin tipi, yaşı ve hedefleri kaydedilmez.
 
+Mevcut planla yapılan bu karşılaştırmadan ayrı olarak, [günlük](desktop.md#tip-2-eğitim-örneğinde-toplam-kh-dağılımı) ve [haftalık](desktop.md#haftalık-kh-dağılımı-ve-tarihli-öğün-sınırları) menü aramasındaki Tip 2 eğitim örneği kayıtlı v3 vakasıyla çalışır. Arama için her tarihte günlük hedef ve her öğünde en az bir toplam KH sınırı gerekir. İki ekran arasında hedef ve onay aktarılmaz.
+
 ## Kullanım
 
 1. Önceden doğrulanmış Tip 1 veya Tip 2 profilini seç. Uygulama 20–120 tam yaş aralığındaki kurgusal yetişkin örnekleriyle sınırlıdır. Gebelik, emzirme ve akut hastalık kapsam dışıdır. Bilinmeyen durumları onaylama.

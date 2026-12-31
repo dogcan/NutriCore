@@ -26,7 +26,7 @@ def difference(amount, goal):
     return None if amount is None or goal is None else amount - goal
 
 
-def evaluate(day, scenario):
+def validate_scope(scenario):
     profile = scenario.get("profile")
     if profile not in PROFILES:
         raise ValueError("Doğrulanmış diyabet tipini seç.")
@@ -35,6 +35,11 @@ def evaluate(day, scenario):
         raise ValueError("Yaşı 20–120 arasında tam yıl olarak gir.")
     if scenario.get("scope") is not True or scenario.get("matched") is not True:
         raise ValueError("Örnek kapsamını ve günlük planı doğrula.")
+    return profile
+
+
+def evaluate(day, scenario):
+    profile = validate_scope(scenario)
     energy = complete(day, "energy", "kcal")
     carbs = complete(day, "carb_total", "g")
     fiber = complete(day, "fiber", "g")

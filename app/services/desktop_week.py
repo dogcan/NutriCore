@@ -156,7 +156,7 @@ def generate(payload, results, render, digest, names, labels, control):
 
     def build(indices):
         choices = [pool[i] for pool, i in zip(pools, indices, strict=True)]
-        candidates = [dict(render(c, result.request), date=d)
+        candidates = [dict(render(c, result.request, d), date=d)
                       for (d, result), c in zip(results.items(), choices, strict=True)]
         rows = _shopping(((d, c.entries) for d, c in zip(dates, choices, strict=True)), names, labels)
         token = digest(["week", indices, candidates, rows])

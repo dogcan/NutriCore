@@ -11,13 +11,14 @@ from time import monotonic
 from pydantic import ValidationError
 
 from app.clinical.laboratory import stamp
+from app.clinical.menu_sodium import SodiumExercise
 from app.database import usda
 from app.database.catalog import read_catalog
 from app.engine.daily import analyze_day
 from app.engine.menu_search import Rule, SearchControl
 from app.engine.optimization import FIELDS, parse
 from app.engine.targets import Target
-from app.services import desktop_week, menu_choices, menu_limits, workspace
+from app.services import desktop_week, menu_carbs, menu_choices, menu_limits, menu_sodium, workspace
 from app.services.desktop_plan import build_entries, target_decimal, target_rows
 from app.services.menu_builder import Food, Pattern, resolve_slots
 from app.services.menu_daily import UNITS
@@ -160,12 +161,11 @@ def _on_date(day):
         raise ValueError(f"{day} · {exc}") from exc
 
 
-def _daily_settings(scenario, start, weekly, scoped, meals):
+def _daily_settings(scenario, start, weekly):
     base = _goals(scenario["targets"])
     if not weekly:
         if "dayTargets" in scenario or "maxRepeats" in scenario:
             raise ValueError("Tarihe özel hedefler ve tekrar sınırı yalnız haftalık aramada kullanılabilir.")
-        menu_limits.check_bounds(base[1], scoped, meals)
         return {None: base}
     check_repeat_limit(scenario.get("maxRepeats", 4))
     if start.toordinal() + 6 > start.max.toordinal():
@@ -183,9 +183,48 @@ def _daily_settings(scenario, start, weekly, scoped, meals):
                 if not isinstance(changes, dict) or not changes or changes.keys() - UNITS.keys():
                     raise ValueError("Tarihe özel hedef ögelerini kontrol et.")
                 goals = _goals({**scenario["targets"], **changes})
-            menu_limits.check_bounds(goals[1], scoped, meals)
             settings[day] = goals
     return settings
+
+
+def _sodium(fields, client, case, day, age):
+    required = {"client", "case", "date", "scope", "eligible", "exclusions", "saltConfirmed",
+                "saltG", "upperMg", "sign", "source", "approved"}
+    if not isinstance(fields, dict) or fields.keys() != required:
+        raise ValueError("Günlük sodyum sınırını ve beyanları kontrol et.")
+    source = fields["source"]
+    if not isinstance(source, str) or not source.strip().isprintable() or not 1 <= len(source.strip()) <= 160:
+        raise ValueError("Sodyum sınırının kaynağını 1–160 yazdırılabilir karakterle belirt.")
+    exercise = SodiumExercise(
+        client=fields["client"], case=fields["case"], day=stamp(fields["date"]), age=age,
+        scope=fields["scope"], eligible=fields["eligible"], exclusions_reviewed=fields["exclusions"],
+        matched=fields["approved"], approved=fields["approved"], source=source.strip(),
+        standard_salt=fields["saltConfirmed"], outside_only=fields["saltConfirmed"],
+        extra_salt_g=fields["saltG"], upper_mg=fields["upperMg"], sign=fields["sign"])
+    return menu_sodium.prepare(exercise, client=client, case=case, day=day)
+
+
+def _sodium_fields(scenario, weekly, settings):
+    if "sodium" in scenario:
+        if weekly or "weekSodium" in scenario:
+            raise ValueError("Tek günlük sodyum beyanı yalnız tek günlük aramada kullanılabilir.")
+        return {None: scenario["sodium"]}
+    if "weekSodium" not in scenario:
+        return {}
+    fields = scenario["weekSodium"]
+    if not weekly or not isinstance(fields, dict) or fields.keys() - settings.keys():
+        raise ValueError("Sodyum beyanları yalnız seçilen haftanın yedi tarihine ait olmalı.")
+    for day in settings:
+        if day not in fields:
+            raise ValueError(f"{day} · Günlük sodyum beyanı eksik.")
+    return fields
+
+
+def _sodium_limit(check):
+    limits = check.budget
+    return dict(source=check.exercise.source, sign=limits.sign,
+                upperMg=target_decimal(limits.upper_mg), outsideMg=target_decimal(limits.outside_mg),
+                foodLimitMg=target_decimal(limits.food_limit_mg))
 
 
 def _resolve(payload, control):
@@ -194,11 +233,40 @@ def _resolve(payload, control):
         raise ValueError("Kurgusal hedefleri, içerikleri ve miktarları doğrula.")
     start = stamp(payload["date"])
     meals = payload["meals"]
-    scoped = menu_limits.meal_rules(scenario["mealLimits"], meals) if "mealLimits" in scenario else ()
+    common = menu_limits.meal_rules(scenario["mealLimits"], meals) if "mealLimits" in scenario else ()
     weekly = payload["action"].startswith("menu_week")
-    settings = _daily_settings(scenario, start, weekly, scoped, meals)
+    settings = _daily_settings(scenario, start, weekly)
     client, case = payload.get("client"), payload.get("case")
-    saved = workspace.records(client, case) if client is not None or case is not None else ()
+    declarations = _sodium_fields(scenario, weekly, settings)
+    week_carbs = menu_carbs.weekly_fields(scenario, weekly, settings)
+    scoped = {}
+    for day, (_, rules) in settings.items():
+        with _on_date(day):
+            scoped[day] = (menu_carbs.dated_limits(common, week_carbs[day]["limits"], meals)
+                           if week_carbs else common)
+            menu_limits.check_bounds(rules, scoped[day], meals)
+    sodium = {}
+    if "type2Carbs" in scenario or week_carbs:
+        if "type2Carbs" in scenario and weekly:
+            raise ValueError("Tip 2 KH denemesi yalnız tek günde ve sodyum denemesinden ayrı kullanılabilir.")
+        if declarations:
+            raise ValueError("Tip 2 KH denemesi sodyum denemesinden ayrı kullanılabilir.")
+        saved, age = workspace.records_with_age(client, case)
+        for day, (_, rules) in settings.items():
+            with _on_date(day):
+                fields = ({k: v for k, v in week_carbs[day].items() if k != "limits"}
+                          if week_carbs else scenario["type2Carbs"])
+                menu_carbs.validate(fields, client=client, case=case, day=stamp(day) if weekly else start,
+                                    age=age, meals=meals, rules=rules + scoped[day])
+    elif declarations:
+        saved, age = workspace.records_with_age(client, case)
+        for day, (targets, rules) in settings.items():
+            with _on_date(day):
+                check = _sodium(declarations[day], client, case, stamp(day) if weekly else start, age)
+                sodium[day] = check
+                settings[day] = targets, (*rules, check.rule)
+    else:
+        saved = workspace.records(client, case) if client is not None or case is not None else ()
     with read_catalog() as db:
         db.execute("BEGIN")
         patterns, locked, replacements, measures = _patterns(db, payload["meals"], scenario["slots"])
@@ -220,10 +288,15 @@ def _resolve(payload, control):
                         name = FIELDS[rule.code][0]
                         if value is None or value.complete_amount is None:
                             raise ValueError(f"Kilitli öğünlerde {name} verisi eksik. Öğün sırası {positions}.")
+                        if rule.code == "na" and (value.amount > rule.limit or
+                                                  (rule.sign == "<" and value.amount == rule.limit)):
+                            raise ValueError(f"Kilitli öğünler ({positions}) ve plan dışı tuz sodyum sınırıyla "
+                                             f"çelişiyor. Besinlerden {target_decimal(value.amount)} mg, "
+                                             f"gereken {rule.sign} {target_decimal(rule.limit)} mg.")
                         if rule.sign == "<=" and value.amount > rule.limit:
                             raise ValueError(f"Kilitli öğünler ({positions}) {name} üst sınırını aşıyor. "
                                              f"{target_decimal(value.amount)} > {rule.limit} {rule.unit}.")
-                    menu_limits.check_bounds(rules, scoped, meals, values, replacements)
+                    menu_limits.check_bounds(rules, scoped[date], meals, values, replacements)
         choices = resolve_slots(db, patterns.values())
         names = {}
         if weekly:
@@ -250,10 +323,10 @@ def _resolve(payload, control):
     denied = frozenset(key for key in allowed if key[0] in excluded)
     preferred_keys = frozenset(key for key in allowed if key[0] in preferred)
     requests = {date: Request(client or "session", case or "session", " ".join(usda.SOURCE), VERSION,
-                              slots, rules + scoped, frozenset(allowed - denied), denied, targets,
+                              slots, rules + scoped[date], frozenset(allowed - denied), denied, targets,
                               preferred=preferred_keys)
                 for date, (targets, rules) in settings.items()}
-    return requests, locked.keys() - replacements.keys(), replacements, items.values(), measures, names
+    return requests, locked.keys() - replacements.keys(), replacements, items.values(), measures, names, sodium
 
 
 def _alternative(candidate, locked, replacements, original, request, measures):
@@ -307,7 +380,7 @@ def _generate(payload):
     if applying and (payload.get("confirmed") is not True or type(payload.get("index")) is not int):
         raise ValueError("Alternatif seçimi ve açık onay gerekli.")
     control = SearchControl(deadline=monotonic() + 10)
-    requests, locked, replacements, items, measures, names = _resolve(payload, control)
+    requests, locked, replacements, items, measures, names, sodium = _resolve(payload, control)
     cache, results = {}, {}
     for date, request in requests.items():
         key = request.targets, request.rules
@@ -333,8 +406,28 @@ def _generate(payload):
         removed.add((issue.meal, issue.option))
         reasons.add(detail)
 
-    def render(candidate, daily=request):
-        return _alternative(candidate, locked, replacements, payload["meals"], daily, measures)
+    week_carbs = payload["scenario"].get("weekType2Carbs")
+
+    def render(candidate, daily=request, date=None):
+        row = _alternative(candidate, locked, replacements, payload["meals"], daily, measures)
+        if "type2Carbs" in payload["scenario"] or week_carbs:
+            with _on_date(date):
+                row["carbs"] = menu_carbs.distribution(candidate, daily.rules)
+                if week_carbs:
+                    row["carbSource"] = week_carbs[date]["source"].strip()
+                    row["carbBounds"] = menu_carbs.displayed_limits(daily.rules, row["meals"])
+        if sodium:
+            # Identical food bounds may share a pool even when outside salt differs.
+            # Check the selected portions against the original declaration for this date.
+            with _on_date(date):
+                check = sodium[date]
+                food = candidate.amounts[daily.rules.index(check.rule)]
+                total = check.total(food)
+                row["sodium"] = dict(foodMg=_mg(food), totalMg=_mg(total),
+                                     exactFood=str(food), exactTotal=str(total))
+                if weekly:
+                    row["sodiumLimit"] = _sodium_limit(check)
+        return row
 
     # The Python process is short-lived. Check all inputs, including unselected
     # catalog items, across calls. The digest is a change detector, not authority.
@@ -355,6 +448,12 @@ def _generate(payload):
             stats["dailyStats"] = {d: _stats(r) for d, r in results.items()}
         return week if applying or saving or payload["action"] == "menu_week_purchase" else dict(week, **stats)
     candidates = [render(c) for c in result.candidates]
+    if sodium:
+        stats["sodium"] = _sodium_limit(sodium[failed])
+    if "type2Carbs" in payload["scenario"]:
+        stats["carbSource"] = payload["scenario"]["type2Carbs"]["source"].strip()
+    if week_carbs and failed:
+        stats["carbSource"] = week_carbs[failed]["source"].strip()
     ranges = (menu_limits.available_ranges(request, removed, control)
               if not candidates and result.checked and not applying else [])
     token = digest(candidates)
@@ -365,6 +464,13 @@ def _generate(payload):
         return {"meals": candidates[payload["index"]]["meals"]}
     return dict(token=token, candidates=candidates, ranges=ranges, **stats,
                 **menu_limits.failed_intervals(request.rules, result))
+
+
+def _mg(value):
+    if 0 < value * 10000 < 1:
+        return "<0.0001"
+    text = format(value, ".4f").rstrip("0").rstrip(".")
+    return text if Decimal(text) == value else "≈" + text
 
 
 def handle(payload):

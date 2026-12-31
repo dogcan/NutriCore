@@ -57,3 +57,17 @@ Proje kökünde PowerShell ile `.\.venv\Scripts\python.exe -B -m prototypes.sodi
 Kurgusal sınır < 2000 mg ve dış tuz 1 g seçildiğinde, [deneme servisi](../app/services/menu_sodium.py) besinler için < 1600 mg kullanır. En düşük toplam A+C+E ve dış katkıyla 300+400+500+400 = 1600 mg olur. G içeren dört aday eksiktir. Kalan sekiz adayın toplamları 1600 (bir), 1800 (üç), 2000 (üç) ve 2200 mg (bir) olur. Açık sınırda dört, kapalı sınırda yedi farklı aday geçer. En fazla üçü gösterilir. Sıralama hedefi verilmediğinden sıra kimliklere dayanır.
 
 Gösterilen her adayda kesirle hesaplanan besin katkısına dış katkı bir kez eklenir. Sonuç özgün sınır ve işaretle tekrar karşılaştırılır. [Testler](../tests/test_menu_sodium.py) eşitliği, ek tuzun sıfır veya eksik olmasını, doğrulanmayan beyanları, kilitli öğünü ve ek zorunlu öge eksikliğini kapsar. Örnek salt okunurdur. Masaüstüne uygulama veya kalıcı kayıt yoktur.
+
+## S33 · Günlük editör denemesi
+
+31 Aralık 2026 · [Günlük aramada](desktop.md#günlük-sodyum-denemesi) S8 ile aynı kapsam ve hesap kullanılır. NA-01 için [WHO 2012, kapsam notu](https://www.ncbi.nlm.nih.gov/sites/books/NBK133292/) ve NA-02 için [WHO, 11 Mayıs 2026, Sodium and salt converter](https://www.who.int/news-room/fact-sheets/detail/sodium-reduction) tekrar kontrol edildi. Standart tuz için 400 mg/g yaklaşık dönüşüm kullanılır. Gebelik ve emzirme dahil bazı durumları dışarıda tutmak NutriCore denemesinin ek kısıtıdır. WHO referansı arama sınırı olarak atanmaz.
+
+NA-03 girdisi yalnız açık v3 vaka sürümü ve plan günü için beyan edilen kurgusal üst sınırdır. Kayıtlı yaş kullanılır. Uzman kimliği, beyan edilen kaynak, ürün bileşimi, ek tuzun tarifte sayılıp sayılmadığı ve dışlamaların doğruluğu otomatik olarak doğrulanamaz. Yeni klinik eşik veya tanı kuralı yoktur. Editöre uygulandıktan sonra standart günlük hesap yalnız plan satırlarını toplar.
+
+[Bağımsız aritmetik kontroller](../tests/test_desktop_menu.py) S1 eşitliğini, tarifteki katkıyı, eksik ve sıfır sodyumu, yuvarlamayı ve üç öğünlü örnekte tüm miktar birleşimlerini kapsar. Sodyum için 0,99999 mg ekranda yaklaşık 1 mg görünse de < 1 mg sınamasını geçer. 1,00001 mg geçmez. Sıfırdan büyük ve 0,0001 mg altındaki değerler ayrı gösterilir. Bu sayılar yalnız yazılım hassasiyetini sınar. Dış uzman incelemesi açık kalır.
+
+## S34 · Yedi günlük kurgusal deneme
+
+31 Aralık 2026 · [Haftalık arama](desktop.md#haftada-günlük-sodyum-sınırları) S33 hesabını yedi ayrı tarihe uygular. Aynı vaka için her günün beyanı ayrı zorunludur. Tek bir günün sınırını haftaya yayma veya haftalık ortalama ile karar verme yoktur. NA-01–03 kapsamı değişmedi.
+
+Örnek olarak bir gün 1,25 g dış tuz ve < 1.300 mg, diğer gün 1,5 g dış tuz ve < 1.400 mg beyan edilsin. İki günde de besinler için < 800 mg kalır. Aynı 752 mg besin katkısı ilk gün 1.252 mg, diğer gün 1.352 mg toplam verir. Aday araması paylaşılabilir. Son kontrol ve kaynak her tarih için ayrıdır. Bu değerler klinik hedef önerisi değildir.

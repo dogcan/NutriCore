@@ -14,6 +14,28 @@ Hedef, kilit veya besin seçimi değişince yeniden onay gerekir. Öğün düzen
 
 Tabloda hedef aralığı, toplam ve fark yan yana görünür. Toplam ve fark için en fazla dört ondalık gösterilir. Çok küçük farklar üstel biçimde yazılır. Ayrıntı için değerin üzerine gel. Sınır denetimi ekran için yuvarlamadan önce yapılır.
 
+### Günlük sodyum denemesi
+
+Kayıtlı bir v3 danışanı aç. Günlük arama hedeflerinin altındaki **Günlük sodyum sınırını dene** seçeneğini işaretle. Bu seçenek yalnız kurgusal eğitim örneğinde kullanılır. Hastalık profili veya varsayılan sodyum sınırı atanmaz.
+
+1. Plan tarihini ve açık vakayı kontrol et. Kurgusal sınırı mg cinsinden gir ve kaynağını yaz. **< Altında** eşitliği reddeder. **≤ En çok** eşitliği kabul eder.
+2. Planın dışında kalan standart tuzu gramla belirt. Tariflerde ve besinlerde zaten sayılan tuzu yeniden ekleme. Ek tuz yoksa **0** yaz. Miktar belirsizse veya tuz ikamesi kullanılıyorsa bu denemeyi kullanma. İki sayı için de en fazla beş tam ve iki ondalık basamak girilebilir.
+3. Kapsamı, dışlamaları ve beyanı kontrol et. Tüm gün için sınırı onayladıktan sonra genel arama onayını ver. Sodyum sınırı zorunludur. Enerji ve makro hedefleri önceki gibi çalışır.
+4. Alternatif seçerken besinlerden gelen sodyumu, dış katkıyı ve toplamı karşılaştır. Örneğin 1.500 mg besin katkısı ve 1,25 g dış tuzla toplam 2.000 mg olur. Bu kurgusal örnek < 2.000 mg koşulunu karşılamaz, ≤ 2.000 mg koşulunu karşılar. Karar gösterimden önce verilir. Kesirli değeri görmek için miktarın üzerine gel.
+
+Eksik sodyum verisi olan birleşim sunulmaz. Kilitli satırlar ile dış tuz sınırı tek başına ihlal ederse arama durur. Girdi değişince yeniden onay gerekir. Haftalık aramaya geçmek için denemeyi kapat. **Editöre uygula** yalnız öğünleri aktarır. Dış tuz, sınır, kaynak ve onaylar taslağa veya arşive yazılmaz. Sonradan değiştirilen plan için bu denetim kendiliğinden yenilenmez. [Kaynaklar ve hesap kapsamı](menu-sodium.md#s33--günlük-editör-denemesi)
+
+### Tip 2 eğitim örneğinde toplam KH dağılımı
+
+Kayıtlı bir v3 vakasıyla **Günlük menü oluştur** panelini aç. **Tip 2 eğitim örneği · Toplam KH dağılımını dene** seçeneği tek gün içindir. Haftalık arama ve sodyum denemesi kapalı olmalıdır. [Kapsam ve kaynaklar](menu-carbs.md)
+
+1. Açık vakayı ve plan tarihini kontrol et. Günlük **Toplam KH** hedefini gramla gir ve **Zorunlu** kutusunu işaretle. Üst alanı boş bırakırsan tam eşitlik aranır. Örnek hedefler kurgusaldır.
+2. Her öğün için en az bir gram sınırı yaz. Alt ve üst sınırlar dahildir. Öğün tablosu ile **Öğün sınırları** aynı değerleri gösterir. Boş bıraktığın taraf serbesttir. Sıfır girersen sınır olarak uygulanır.
+3. Kaynağı kişisel bilgi eklemeden yaz. Kurgusal örneğin kapsamını, öğün sırasını, saatleri ve hedefleri doğrula. Son olarak genel arama onayını ver. Bir girdi değişirse önizleme kapanır ve yeniden onay gerekir.
+4. **Alternatifleri oluştur** ile her adayın öğünlerini karşılaştır. Örneğin bir öğünde 10 g, günün tamamında 40 g toplam KH varsa o öğünün payı %25 olur. Kesirli sonucu görmek için miktarın veya payın üzerine gel. Eksik toplam KH verisi olan birleşimler elenir.
+
+**Editöre uygula** yalnız seçilen öğünleri aktarır. Kaynak ve arama hedefleri arşive yazılmaz. Denemeyi kapatırsan günlük ve öğünlük gram sınırları aramada kalır. Gerekmeyen sınırları ayrıca temizle. [Diyabet bölümündeki karşılaştırma](diabetes.md) ayrı çalışır.
+
 ### Öğün sınırları
 
 Her öğünün altındaki **Öğün sınırları** bölümünde enerji, protein, toplam karbonhidrat ve yağ için alt sınır, üst sınır veya ikisini birlikte yazabilirsin. Girilen her sınır zorunludur. Sınıra eşit değerler kabul edilir. Yalnız **En az** alanını doldurursan üst sınır konmaz. Yalnız **En çok** alanını doldurursan o değer üst sınır olur. Sıfır geçerli bir sınırdır. Boş alan o yönde kısıtlama getirmez.
@@ -84,7 +106,7 @@ Bu listeler yalnız açık arama içindir. Kayıtla birlikte saklanmaz. Bir FDC 
 1. **Menü editörü → Günlük menü oluştur** panelinde **Haftalık menü oluştur** kutusunu işaretle. Hafta başlangıcını ve tekrarı denetlenecek öğünü seç. İlk denemede üç varsayılan öğünü, akşam denetimini ve örnek hedefleri kullanabilirsin.
 2. **Haftalık tekrar üst sınırı** ile denetlenen öğünün ilk satırındaki her besin veya tarifin en fazla kaç gün görüneceğini seç. Sınır 1–4 gündür. Varsayılan 4 gündür. Aynı besin veya tarif bu satırda iki gün üst üste gelemez. Gramaj değişikliği farklı içerik sayılmaz.
 3. **Ortak günlük hedefler** alanını doldur. **Tarihe özel hedefler** altında günü ve o gün değişecek ögeleri seç. Her biri için değer veya aralık girip zorunluluğunu belirle. İşareti kaldırınca ortak ayara dönersin. Hafta başlangıcını değiştirirsen yalnız yeni aralığa giren tarihler kullanılır. Tüm özel hedefleri temizleme düğmesi aralık dışındakileri de siler.
-4. Girdileri gözden geçirip **Haftayı oluştur** düğmesine bas. Saatler, seçenekler, kilitler, dışlamalar, tercihler ve öğün sınırları ortaktır. Her gün kendi zorunlu sınırlarını sağlamalıdır. Bir gün için uygun aday yoksa ilk başarısız tarihin sonuçları görünür. Hafta oluşursa bir tarihi seçerek o günün birleşim sayılarını, öğünlerini, hedeflerini ve toplamlarını incele. **Yalnız bu günü yenile** diğer altı günü korur. Seçilen gün için uygun başka içerik bulunamazsa ilk seçim korunur.
+4. Girdileri gözden geçirip **Haftayı oluştur** düğmesine bas. Saatler, seçenekler, kilitler, dışlamalar, tercihler ve temel öğün sınırları ortaktır. Tip 2 eğitim örneğinde tarihli ek KH sınırları da uygulanır. Her gün kendi zorunlu sınırlarını sağlamalıdır. Bir gün için uygun aday yoksa ilk başarısız tarihin sonuçları görünür. Hafta oluşursa bir tarihi seçerek o günün birleşim sayılarını, öğünlerini, hedeflerini ve toplamlarını incele. **Yalnız bu günü yenile** diğer altı günü korur. Seçilen gün için uygun başka içerik bulunamazsa ilk seçim korunur.
 5. Birden fazla günü değiştirmek için koruyacağın her tarihi seçip **Bu günü sabit tut** kutusunu işaretle. **Serbest günleri yenile** düğmesindeki sayı kaç günün değişeceğini gösterir. Yedi gün de sabitse önce en az birini serbest bırak. Sabit bir günü tek başına yenilemek için de işareti kaldır.
 6. **Haftalık alışveriş listesi** yedi günün toplamını gösterir. Malzemeyi açarak tam gram miktarını ve her katkının tarihini, öğününü, satırını ve varsa tarif sürümünü gör. Kesirler tam miktarı, ≈ yaklaşık gösterimi belirtir. 0,01 g altındaki pozitif toplamlar ayrı gösterilir. Pişmiş gıdanın gramı doğrudan çiğ satın alma miktarı olarak kullanılamaz.
 7. Haftanın tamamını saklamak istiyorsan önce [haftayı kaydet](#haftayı-kaydetme-ve-yeniden-açma). **Seçilen günü uygula** onayından sonra editör o günün tarihini ve kilitsiz satırlarını alır. **Geri al** ve **Yinele** tarihi ve satırları birlikte değiştirir. Otomatik taslak açıksa seçilen günün taslağı saklanır. Uygulama haftalık önizlemeyi kapatır.
@@ -93,7 +115,29 @@ Toplu yenilemede her serbest tarihin içeriği değişir. Bir menü başka bir t
 
 Yenileme sürerken **Vazgeç** düğmesi bekleyen yanıtı yok sayar. Seçtiğin tarih, sabit günler ve önceki liste ekranda kalır. **Önizlemeyi kapat** veya arama ayarlarında değişiklik yapmak sabit günleri ve onayı temizler. Sabitleme yalnız o önizleme için geçerlidir.
 
-Bu akışta hastalık profili ve sodyum beyanı kullanılmaz. Çiğ alım ve paket hesabı için [ölçüm girmen](#çiğ-alım-ve-paket-hesabı) gerekir. [Python haftalık denemesi](automatic-menu.md#30-aralık-2026--s14s16-haftalık-deneme) ayrı kurgusal girdilerle çalışır.
+Bu akışta hastalık profili atanmaz. Çiğ alım ve paket hesabı için [ölçüm girmen](#çiğ-alım-ve-paket-hesabı) gerekir. [Python haftalık denemesi](automatic-menu.md#30-aralık-2026--s14s16-haftalık-deneme) ayrı kurgusal girdilerle çalışır.
+
+### Haftalık KH dağılımı ve tarihli öğün sınırları
+
+Kayıtlı v3 vakasıyla haftalık aramada **Tip 2 eğitim örneği · Haftalık KH dağılımını dene** kutusunu işaretle. [Kurgusal kapsam](menu-carbs.md#s36--yedi-günlük-kurgusal-deneme) yedi günün her biri için geçerlidir. Sodyum denemesini ayrıca kullanabilirsin.
+
+1. **Ortak günlük hedefler** altında **Toplam KH** satırını doldur ve zorunlu işaretle. Farklı günlerde **Tarihe özel hedefler** bölümünü kullan. Tarihli günlük KH hedefi o gün ortak günlük hedefin yerini alır. Her tarihte geçerli hedef zorunlu olmalıdır.
+2. Her öğün için gram cinsinden en az bir alt veya üst sınır gir. **Ek KH sınırı için tarih** seçimi yukarıdaki tarih seçimiyle birlikte değişir. Bu alandaki sınırlar ortak öğün aralığını yalnızca daraltabilir. Örneğin ortak 8–15 g ve tarihli 10–20 g aralığıyla o gün 10–15 g uygulanır. Boş taraf serbesttir, sıfır geçerli bir sınırdır.
+3. Ortak kaynağı ve gerekiyorsa seçili güne özel kaynağı gir. Özel kaynak boşsa ortak kaynak kullanılır. Kişisel bilgi yazma. Yedi günlük tabloyu, öğünleri ve kapsamı kontrol edip onayla. Bir gün karşılanamıyorsa tarihi ve gerekçeyi incele. Haftalık ortalamaya göre kabul yapılmaz.
+4. **Yedi günün KH dağılımını karşılaştır** bölümünde bir öğün seç. Uygulanan sınır, öğün ve gün toplamı ile o öğünün günlük payını her tarih için görebilirsin. Yenilemeden sonra **Son yenilemeyi karşılaştır** bölümünde değişen günlerin önceki ve yeni paylarını incele.
+
+Hafta başlangıcını değiştirmek veya denemeyi kapatmak ek öğün sınırlarını, kaynakları ve onayları temizler. Ortak öğün sınırları ve günlük hedefler aramada kalır. **Yedi günü kaydet** günlük karşılaştırma hedeflerini planlarla birlikte saklar. Profil beyanı, kaynaklar ve öğün sınırları arşiv veya çıktıya aktarılmaz. **Seçilen günü uygula** editöre yalnız ilgili tarihi ve öğünleri taşır.
+
+### Haftada günlük sodyum sınırları
+
+Kayıtlı v3 vakasının haftalık aramasında **Yedi günün sodyum sınırlarını dene** seçeneğini aç. [Günlük denemenin](#günlük-sodyum-denemesi) kapsamı, birimleri ve kaynak koşulları her tarih için geçerlidir.
+
+1. Yedi tarihin her biri için karşılaştırma işaretini, sodyum üst sınırını (mg), plan dışı standart tuzu (g) ve kurgusal sınırın kaynağını gir. **İlk günü boş günlere kopyala** yalnız hiçbir alanı doldurulmamış tarihleri değiştirir. Miktarı bilinmeyen tuzu sıfır olarak girme.
+2. Her satırı kontrol et ve yedi günü birlikte onayla. Herhangi bir girdi değişince yeniden onay gerekir. Hafta başlangıcını değiştirmek tüm sodyum beyanlarını temizler. Günlük ve haftalık arama arasında geçiş için önce denemeyi kapat.
+3. **Haftayı oluştur** düğmesine bas. Bir gün için aday yoksa ilk başarısız tarihi incele. Haftalık ortalama kullanılmaz. Yedi gün ayrı ayrı mümkün olsa da içerik ve tekrar kuralları haftanın kurulmasını engelleyebilir.
+4. Bir tarih seçerek kaynağı, besin katkısını, dış katkıyı ve toplamı kontrol et. **Yedi günün sodyum toplamları** tablosu tüm tarihleri birlikte gösterir. Yenileme karşılaştırmasında değişen günlerin dış katkı dahil toplamları da görünür.
+
+Plan dışı tuz alışveriş listesine eklenmez. Sodyum beyanı ve dış katkı yalnız arama sırasında kullanılır. Haftayı kaydettiğinde arşiv ve çıktılar bu denetimi içermez. Editöre aktarılan öğünler sonradan değişirse sınırı tekrar denetlemek için yeni bir arama gerekir.
 
 ### Çiğ alım ve paket hesabı
 

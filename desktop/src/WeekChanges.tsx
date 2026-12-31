@@ -1,6 +1,7 @@
 import type {GeneratedMeal, Preview} from './MenuGenerator'
 import type {Ingredient} from './WeekShopping'
 import {decimal, labels} from './menuNumbers'
+import {shareText} from './MenuCarbs'
 
 export type Renewal = {other:Preview, undone:boolean}
 type Day = Preview['candidates'][number]
@@ -31,7 +32,17 @@ function DayChanges({before,after}:{before:Day,after:Day}) {
         const previous=before.totals.find(p=>p.code===t.code)
         return <tr key={t.code}><th>{labels[t.code]} ({t.unit})</th>
           <td>{previous ? decimal(previous.value) : '—'}</td><td>{decimal(t.value)}</td></tr>
-      })}</tbody>
+      })}
+        {before.sodium && after.sodium && <tr><th>Sodyum (mg) · Dış katkı dahil</th>
+          <td title={before.sodium.exactTotal}>{decimal(before.sodium.totalMg)}</td>
+          <td title={after.sodium.exactTotal}>{decimal(after.sodium.totalMg)}</td>
+        </tr>}
+        {before.carbs && after.carbs && after.meals.map((m,i)=><tr key={'carb'+i}>
+          <th>{m.at} · {m.name} · KH payı</th>
+          <td>{shareText(before.carbs!.meals[i])}</td>
+          <td>{shareText(after.carbs!.meals[i])}</td>
+        </tr>)}
+      </tbody>
     </table>
   </details>
 }

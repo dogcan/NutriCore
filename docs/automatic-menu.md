@@ -488,6 +488,64 @@ Sunulan seçimler bağımsız olarak denetlendi. Sonuç alınamayan her örnekte
 
 **Çalışma kaydı.** 03.29–03.36 TSİ arasında uygulama ve denemelere ayrılan 10 dakikanın yaklaşık 7 dakikası kullanıldı. 1.501 Python testi, 60 ek kurulum ve yedekleme testi, 49 Edge testi ve bir Rust bağlantı testi geçti. Windows geliştirme derlemesi tamamlandı. Ek denemede JavaScript’in güvenli tam sayı sınırını aşan kuruş tutarı da bağımsız hesapla eşleşti. Kurgusal denemeler gerçek ürün fiyatlarını, ölçüm doğruluğunu, klinik uygunluğu veya fiziksel yazıcıyı değerlendirmez.
 
+### 31 Aralık 2026 · S33 günlük sodyum denemesini editöre bağlama
+
+**Plan.** A4 için bağımsız uzman incelemesi açık. S8’in kurgusal ve tarihli sınırını kayıtlı v3 vakasının günlük aramasında isteğe bağlı kullan. Dış tuz beyanını, kaynak ve kapsam onayını denetle. M02, M05, M10, M11 ve M13 için eksik veri, kilit, vaka değişikliği, yeniden kontrol ve geri almayı sına. Uygulama ve denemeler için 12 dakika ayrıldı.
+
+**Girdiler ve hesap.** [Editör](desktop.md#günlük-sodyum-denemesi) günlük sınırı, karşılaştırma işaretini, kaynağı ve plan dışı standart tuzu ister. [Python servisi](../app/services/desktop_menu.py) yaşı ve kayıtlı satırları aynı salt okunur işlemde güncel vaka sürümünden alır. [S8 ile ortak denetim](../app/services/menu_sodium.py) aramada dış katkıyı sınırdan düşer. Her adayın besin katkısına dış katkıyı bir kez ekleyip kesirlerle özgün sınırı kontrol eder. Günlük planın kendi toplamı değişmez. SQL şeması ve kayıt biçimi korunur.
+
+**Kabul denemeleri.** [Python testlerinde](../tests/test_desktop_menu.py) sıfır, bilinmeyen değer ve kilitli öğün ayrıldı. Açık sınırda eşitlik reddedildi. Tarif katkısının altı porsiyona bölündüğü ayrıca doğrulandı. Kaynak, katalog, tarih veya vaka sürümü değiştiğinde eski seçim uygulanamadı. [Edge testlerinde](../desktop/tests/menuGenerator.spec.ts) tarih değişimi beyanı temizledi. Kurgusal örnek onaylanıp uygulandı, tek adımda geri alındı ve yinelendi.
+
+**Geçici profil denemesi.** 900 piksel genişliğinde Edge ile derlenmiş arayüz Python servisine bağlandı. Üç hazır öğünde kurgusal < 1.300 mg sınırı ve 1,25 g dış tuz ile 1.536 birleşimin 69’u elendi. 12 farklı içerikten gösterilen üç adayın toplamları 1.238,75 mg, 1.112 mg ve 1.235,75 mg oldu. Katalogdaki 100 g değerlerinden bağımsız kesir hesabı bu üç sonucu doğruladı. İkinci adayın 11 satırı uygulama, geri alma ve yineleme sonrasında eşleşti. Katalog ve danışan dosyalarının baytları değişmedi.
+
+**Tam sayım.** Aynı katalog ve dış katkıyla farklı toplamlar küçükten büyüğe dizildi. İlk, ortadaki ve son değer (956,30 mg, 1.156,40 mg ve 1.334 mg) ile her birinin 0,01 mg altı ve üstü iki işaretle sınandı. Her aramada 1.536 birleşimin toplamı ayrı hesaplandı. 18 aramada eleme ve farklı içerik sayıları tam sayımla eşleşti. Üç arama sonuçsuzdu. Çözümü olan 15 aramanın tamamı aday döndürdü. Sunulan 39 adayın hiçbirinde sodyum sınırı ihlali bulunmadı. Örneğin < 1.156,40 mg ile 779 birleşim, ≤ 1.156,40 mg ile 781 birleşim geçti.
+
+**Sınırlar.** [Kaynak ve kapsam notları](menu-sodium.md#s33--günlük-editör-denemesi) geçerlidir. Kişisel sınırın doğruluğu ve bağımsız bilimsel inceleme açık. Kural haftaya, arşive veya editördeki sonraki değişikliklere taşınmaz. Kurulu uygulamada kabul ve klinik doğrulama yapılmadı.
+
+**Çalışma kaydı.** 16.28–16.43 TSİ arasında uygulama ve denemeler yaklaşık 15 dakika sürdü. Ayrılan 12 dakika, küçük pozitif değerlerin gösterimi için eklenen sınamalar ve ikinci tam test turuyla aşıldı. Son turda 1.507 Python testi, 60 ek kurulum, yedekleme ve v3 testi, 51 Edge testi ve bir Rust bağlantı testi geçti. Windows geliştirme derlemesi tamamlandı.
+
+### 31 Aralık 2026 · S34 haftanın her günü için sodyum denetimi
+
+**Plan.** A4 bağımsız incelemesi açıkken S33 kurgusal denemesini M15 için genişlet. Sınır, işaret, kaynak ve dış tuzu her tarihle eşleştir. Hafta oluşturma, yenileme, alışveriş, uygulama ve arşivleme sırasında yedi günü doğrula. M02, M05, M11 ve M13 için eksik değer, kilit, değişen beyan ve geri almayı sına. Uygulama, test ve geçici profil denemeleri için 15 dakika ayrıldı.
+
+**Hesap ve kayıt.** [Haftalık form](desktop.md#haftada-günlük-sodyum-sınırları) yedi tarih için ayrı beyan ve tüm hafta için kapsam onayı alır. [Python](../app/services/desktop_menu.py) açık v3 vaka sürümünü ve tüm tarihleri doğrular. Etkin besin sınırları ve sıralama hedefleri eşitse aynı arama sonucunu kullanır. [Haftalık seçim](../app/services/desktop_week.py) her günün kesin besin miktarını o günün dış katkısıyla toplar ve özgün işaretle denetler. Yenileme, satın alma hesabı, editöre uygulama ve kayıtta önceki seçim yeniden doğrulanır. SQL şeması değişmedi. Arşiv ve alışveriş listesi dış tuzu içermez.
+
+**M02, M05, M11, M13 ve M15.** [Python testlerinde](../tests/test_desktop_menu.py) tek bir tarihte eşitliği reddeden sınır haftayı durdurdu. Kapalı sınır aynı günü kabul etti. Eksik sodyum, kilitli satır, değişen vaka sürümü ve seçili olmayan bir günün beyanı ayrıca sınandı. [Edge testleri](../desktop/tests/menuGenerator.spec.ts) kısmen doldurulmuş günü korumayı, tarih ve onay değişimini, yedi günlük tabloyu, yenileme karşılaştırmasını ve geri almayı kapsar.
+
+**Bağımsız tam sayım.** 341226 başlangıç değeriyle oluşturulan 48 kurgusal haftada her gün bir satır ve sekiz farklı 100 g seçeneği kullanıldı. Sodyum katkıları 0–70 mg arasında 10 mg aralıklı, tekrar sınırı bir gündü. Haftada 40.320 diziliş denetlendi. Çözümü olan 31 haftanın tamamı üretildi. Üçünde dış katkı tek başına bir günün koşulunu ihlal etti. Kalan 14 haftada ayrı ayrı günler mümkün olsa da yedi farklı içerik birlikte seçilemedi. Kurulan haftalarda bir gün sabitlenince 19 haftada kalan altı gün yenilendi. Diğer 12 haftada çözüm yoktu ve ilk seçim korundu. Sunulan dizilişler tam sayımla eşleşti.
+
+**Geçici profil denemesi.** 900 piksel genişliğinde Edge ve Python birlikte sınandı. İlk altı gün için kurgusal < 1.300 mg sınırı ve 1,25 g plan dışı tuz girildi. 7 Ocak 2027 için 1,5 g dış tuz ve < 1.000 mg sınırıyla aday kalmadı. Son günün sınırı < 1.400 mg seçilince hafta kuruldu. Son günü yenilemek toplamı 1.352 mg'dan 1.399,25 mg'a taşıdı. Diğer altı gün korundu. İki haftanın 14 toplamı ham katalog satırlarından kesirlerle kontrol edildi. Yenilemeyi geri alma ve yineleme, yedi günü kaydedip yeniden okuma, seçilen günü editöre uygulama ve 11 satırı geri alıp yineleme denendi.
+
+**Çalışma kaydı.** 16.44–16.52 TSİ arasında ayrılan 15 dakikanın yaklaşık 8 dakikası kullanıldı. 1.512 Python testi, 60 ek kurulum, yedekleme ve v3 testi, 53 Edge testi ve bir Rust bağlantı testi geçti. Windows geliştirme derlemesi tamamlandı. [Kapsam ve kaynak](menu-sodium.md#s34--yedi-günlük-kurgusal-deneme) değişmedi. Kurulu paket ve bağımsız klinik doğrulama açık.
+
+### 31 Aralık 2026 · S35 Tip 2 eğitim örneğinde toplam KH dağılımı
+
+**Plan.** İkinci profil için A0 kaynak ve kapsam incelemesini, bağımsız örnekleri ve tek günlük editör denemesini hazırla. Kullanıcının tarihli, kaynaklı günlük toplam KH hedefini mevcut öğün sınırlarıyla denetle. M02, M03, M05, M10, M11 ve M13 için eksik veri, birim, kilit, vaka değişimi, onay ve geri alma davranışlarını sına. Kaynak incelemesi, uygulama ve denemelere 15 dakika ayrıldı. A4 dış uzman incelemesi ve A5 profil birleşimi açık kalır.
+
+**Hesap ve kayıt.** [Kaynak ve örnekler](menu-carbs.md) gram cinsinden toplam KH ile sınırlı. [Editör](desktop.md#tip-2-eğitim-örneğinde-toplam-kh-dağılımı) ortak günlük hedef ve öğün sınırlarını kullanır. [Python](../app/services/menu_carbs.py) açık vaka sürümünü, yaşı, tarihi, öğün sırasını, saatleri, kaynağı ve onayı denetler. Her öğünün doğrulanmış katkısını bir kez sayar. Payı adayın gerçek gün toplamından kesirle hesaplar. Yüzde gösterimi sıralamayı ve elemeyi etkilemez. Veri tabanı şeması değişmedi. Hedef ve kaynak kaydedilmez.
+
+**M02, M03, M05, M10, M11 ve M13.** [64 kurgusal birleşimde](../tests/test_menu_carbs.py) eksik, sıfır ve kesirli katkılar denetlendi. [Servis testlerinde](../tests/test_desktop_menu.py) birim, sınırın iki yanı, kilit, tarif katkısı, değişen hedef, kaynak ve vaka sürümü sınandı. [Edge](../desktop/tests/menuGenerator.spec.ts) iki yerden düzenlenen sınırları, yeni onay gereksinimini, tarih değişimini, alternatif seçimini ve geri almayı kapsar. S35 denemesinde ayrı plan kaydı yapılmadı.
+
+**Bağımsız tam sayım.** Geçici SR Legacy kataloğunda üç öğün ve gün toplamı için 36 senaryo çalıştırıldı. Her biri için farklı miktarların en küçüğü, ortadaki ve en büyüğü seçildi. Her eşik tam değerinde ve iki yanında 0,0001 g farkla sınandı. Her senaryoda 1.536 birleşim doğrudan katalog miktarlarından hesaplandı. Toplam 55.296 karşılaştırmada ihlal ve farklı içerik sayıları eşleşti. Çözülebilen 29 örneğin tamamında aday bulundu. Yedi çözümsüz örnekte aday dönmedi. Sunulan 85 adayın gram sınırları ve öğün yüzdeleri bağımsız hesapla eşleşti.
+
+**Geçici profil denemesi.** 900 piksel genişliğinde Edge ile Python birlikte çalıştırıldı. Kurgusal günlük 160–250 g ve öğünler için sırayla 0–75, 30–100, 50–110 g aralıkları denendi. 1.536 birleşimin 792'si elendi. Kalan 12 farklı içerikten üçü sunuldu. İkinci adayda 48,4936 + 98,99 + 62,97 = 210,4536 g toplam KH bulundu. Uygulanan 11 satır geri alınıp yinelendi. Geçici katalog ve danışan dosyaları bayt düzeyinde değişmedi.
+
+**Çalışma kaydı.** 17.11–17.21 TSİ arasında ayrılan 15 dakikanın yaklaşık 10 dakikası kullanıldı. 1.520 Python testi, 60 ek kurulum, yedekleme ve v3 testi, 55 Edge testi ve bir Rust bağlantı testi geçti. Windows geliştirme derlemesi tamamlandı. Kurulu paket, bağımsız klinik inceleme ve profil birleşimi açık.
+
+### 31 Aralık 2026 · S36 haftalık toplam KH ve tarihli öğün sınırları
+
+**Plan.** [Kurgusal haftada](menu-carbs.md#s36--yedi-günlük-kurgusal-deneme) her tarih için günlük hedef, öğün sınırı, kaynak ve gerçekleşen payları denetle. M02, M05, M11, M13 ve M15 kapsamında eksik veri, kilit, değişiklik, yenileme ve kayıt işlemlerini sına. Uygulama ve denemelere 15 dakika ayrıldı. Sodyum ile birleştirme ve klinik onay kapsam dışı.
+
+**Hesap ve kayıt.** [Python](../app/services/menu_carbs.py) her tarihin hedefini, öğün sırasını, kaynağını ve onayını kontrol eder. Ortak ve tarihli öğün sınırlarından daha yüksek alt sınırı ve daha düşük üst sınırı seçer. Kesişim boşsa aramadan önce tarihi ve öğünü bildirir. Aynı hedef ve kurallarla oluşturulan adaylar yeniden kullanılabilir. Her öğünün payı o günün toplamından hesaplanır. [Editör](desktop.md#haftalık-kh-dağılımı-ve-tarihli-öğün-sınırları) yedi günü öğün bazında karşılaştırır. Şema değişmedi. Haftanın yedi planı mevcut işlemle saklanır. Yalnız günlük karşılaştırma hedefleri arşivde kalır.
+
+**M02, M05, M11, M13 ve M15.** [Servis testlerinde](../tests/test_desktop_menu.py) tek bir tarihte eksik katkı, kilit, tarihli hedefle çelişen sınır, değişen kaynak ve vaka sürümü sınandı. [Edge](../desktop/tests/menuGenerator.spec.ts) tarih seçimi, onay, başarısız gün, öğün karşılaştırması, yenileme, geri alma, kaydetme ve uygulamayı kapsar. H1 örneğinde 9,9999 ve 15,0001 g elendi, 10 ve 15 g kabul edildi.
+
+**Bağımsız tam sayım.** 361226 başlangıç değeriyle 60 kurgusal hafta üretildi. İlk öğünde 10–80 g toplam KH içeren sekiz farklı 100 g seçenek, ikinci öğünde sabit 30 g toplam KH ve ilk öğünde bir tekrar sınırı kullanıldı. Hafta başına 40.320 diziliş incelendi. Çözümü olan 37 haftanın tamamı kuruldu. 12 haftada bir gün için aday yoktu. 11 haftada günler ayrı ayrı mümkünken yedi farklı içerik bir araya gelemedi. Bir gün sabitlendiğinde 19 haftada diğer altı gün yenilendi. Kalan 18 haftada tüm serbest günleri değiştiren diziliş yoktu ve önceki seçim korundu. Sunulan dizilişler ve öğün payları bağımsız hesapla eşleşti.
+
+**Geçici profil denemesi.** 900 piksel genişlikte Edge ile gerçek Python servisi birlikte çalıştırıldı. 1–7 Ocak 2027 için günlük 150–300 g, son gün 160–250 g ve ortak öğün üst sınırı 120 g seçildi. Son gün kahvaltı üst sınırı 1 g iken o tarihte aday kalmadı. 62 g ile hafta oluştu. Son gün yenilenince günlük miktar 210,4536 g'dan 169,9586 g'a, kahvaltı payı yaklaşık %23,04'ten %28,69'a değişti. İki haftanın tüm öğünleri ham katalog değerlerinden kesirlerle doğrulandı. Yenileme geri alınıp yinelendi. Yedi günlük kayıt yeniden okundu ve son günü editöre aktardıktan sonra 11 satır geri alınıp yinelendi.
+
+**Çalışma kaydı.** 17.22–17.30 TSİ arasında ayrılan 15 dakikanın yaklaşık 8 dakikası kullanıldı. 1.525 Python testi, 60 ek kurulum, yedekleme ve v3 testi, 57 Edge testi ve bir Rust bağlantı testi geçti. Windows geliştirme derlemesi tamamlandı. Kurulu paket ve bağımsız klinik inceleme açık.
+
 ## 11. Kabul senaryoları
 
 | Kimlik | Kurgusal deneme | Beklenen kanıt |

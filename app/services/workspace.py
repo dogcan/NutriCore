@@ -19,13 +19,20 @@ def _access(owner, case_id, write=False):
     with clients.database(writable=write) as db:
         if db.execute("PRAGMA user_version").fetchone() != (3,):
             raise ValueError("Çalışma kayıtları için danışan şeması v3 gerekli.")
-        if history(db, owner)[-1][0] != case_id:
+        latest_id, case = history(db, owner)[-1]
+        if latest_id != case_id:
             raise clients.RevisionConflict("Vaka sürümü değişti. Taslağı koru ve kaydı yeniden aç.")
-        yield db, read_all(db, owner)
+        yield db, read_all(db, owner), case
+
+
+def records_with_age(owner, case_id):
+    """Read the saved age and plan snapshots at the same verified revision."""
+    with _access(owner, case_id) as (_, rows, case):
+        return rows, case.patient.age
 
 
 def records(owner, case_id):
-    with _access(owner, case_id) as (_, rows):
+    with _access(owner, case_id) as (_, rows, _):
         return rows
 
 
@@ -42,7 +49,7 @@ def latest(rows, record):
 
 def store_plan(owner, case_id, plan: Plan, *, base=None, clear_draft=None):
     """No base means a new plan. An explicit base must still be the head."""
-    with _access(owner, case_id, True) as (db, rows):
+    with _access(owner, case_id, True) as (db, rows, _):
         if plan.source_id:
             find(rows, plan.source_id, ("plan", "meal"))
         if base is not None:
@@ -98,7 +105,7 @@ def store_week(owner, case_id, title, days, control):
              for i, (day, entries, targets) in enumerate(days, 1)]
     if len(plans) != 7 or any(p.day - plans[0].day != timedelta(days=i) for i, p in enumerate(plans)):
         raise ValueError("Yedi ardışık gün gerekli.")
-    with _access(owner, case_id, True) as (db, rows):
+    with _access(owner, case_id, True) as (db, rows, _):
         control.check()
         for batch in weeks(rows):
             if batch[0].case_id == case_id and [r.content for r in batch] == plans:
@@ -139,7 +146,7 @@ def lab_result(rows, data, prior_id=None):
 
 
 def store_lab(owner, case_id, data, prior_id=None):
-    with _access(owner, case_id, True) as (db, rows):
+    with _access(owner, case_id, True) as (db, rows, _):
         inputs, result = lab_result(rows, data, prior_id)
         record = Record(case_id=case_id, content=Measurement(data=inputs, prior_id=prior_id))
         insert(db, owner, record)

@@ -5,6 +5,9 @@ import type {Meal} from './Editor'
 import {WeekShopping, type Ingredient, type Purchase} from './WeekShopping'
 import {WeekChanges, type Renewal} from './WeekChanges'
 import {decimal, labels, summaryNumber} from './menuNumbers'
+import {MenuCarbs, CarbResult, WeekCarbs, carbSettings, emptyCarbs, type CarbInput, type CarbDistribution} from './MenuCarbs'
+import {emptySodium, MenuSodium, SodiumResult, sodiumSettings, WeekSodiumTotals,
+  type SodiumInput, type SodiumLimit, type SodiumAmounts} from './MenuSodium'
 import {Additions, FoodList, measureText, type CatalogItem, type Measure, type Portion} from './MenuChoices'
 
 type Choice = {key:string, name:string, fdc:string, grams:string}
@@ -25,7 +28,11 @@ export type GeneratedMeal = {
 type Stats = {checked:number, distinct:number, violations:number, incomplete:number, failures:Record<string,number>}
 export type Preview = Stats & {
   token:string, dailyStats?:Record<string,Stats>, failedDate?:string,
-  candidates:{meals:GeneratedMeal[], totals:Total[], matched:string[], date?:string}[]
+  sodium?:SodiumLimit
+  carbSource?:string
+  candidates:{meals:GeneratedMeal[], totals:Total[], matched:string[], date?:string,
+    sodium?:SodiumAmounts, sodiumLimit?:SodiumLimit, carbs?:CarbDistribution,
+    carbSource?:string,carbBounds?:Limits[string][]}[]
   selection?:number[], shopping?:Ingredient[], notice?:string
   removed:number, reasons:string[], ranges?:Span[]
   separate?:boolean, gaps?:(Omit<Span,'sign'|'limit'> & {below:number,above:number})[]
@@ -63,11 +70,10 @@ function GoalRow({code,goal,change,day}:{code:string,goal:Goal,change:(g:Goal)=>
   </div>
 }
 
-function DayGoals({dates,targets,values,change}:{
+function DayGoals({dates,targets,values,change,day,select}:{
   dates:string[],targets:Goals,values:Overrides,change:(v:Overrides)=>void
+  day:string,select:(day:string)=>void
 }) {
-  const [selected,select] = useState('')
-  const day=dates.includes(selected) ? selected : dates[0]
   if (!day) return <p role="alert">Yedi günlük aralık için geçerli bir başlangıç tarihi seç.</p>
   const current=values[day] ?? {}
   const custom=dates.filter(d=>values[d])
@@ -107,12 +113,16 @@ function selection(options:Options, kind:string):Slot {
     row:kind==='replace' ? 0 : undefined}
 }
 
+function editedLimits(limits:Limits,code:string,side:string,value:string) {
+  const next={...limits,[code]:{...(limits[code] ?? {low:'',high:''}),[side]:value}}
+  if (!next[code].low && !next[code].high) delete next[code]
+  return next
+}
+
 function MealLimits({name,limits,change}:{name:string,limits:Limits,change:(v:Limits)=>void}) {
   const count=Object.keys(limits).length
   function edit(code:string,side:string,value:string) {
-    const next={...limits,[code]:{...(limits[code] ?? {low:'',high:''}),[side]:value}}
-    if (!next[code].low && !next[code].high) delete next[code]
-    change(next)
+    change(editedLimits(limits,code,side,value))
   }
   return <details className="mt-2 text-sm">
     <summary>Öğün sınırları · {count ? count+' öge zorunlu' : 'İsteğe bağlı'}</summary>
@@ -142,9 +152,13 @@ export function MenuGenerator({meals,date,auto,apply,lockWeek,savedWeek}:Props) 
   const [excluded,setExcluded] = useState<CatalogItem[]>([])
   const [preferred,setPreferred] = useState<CatalogItem[]>([])
   const [targets,setTargets] = useState(()=>goals())
+  const [sodium,setSodium] = useState<SodiumInput>()
+  const [carbs,setCarbs] = useState<CarbInput>()
   const [weekly,setWeekly] = useState(false)
   const [start,setStart] = useState(date)
   const dates=weekDates(start)
+  const [goalDate,setGoalDate]=useState('')
+  const goalDay=dates.includes(goalDate) ? goalDate : dates[0]
   const [dayTargets,setDayTargets] = useState<Overrides>({})
   const [maxRepeats,setMaxRepeats] = useState(4)
   const [heldDates,setHeldDates] = useState<string[]>([])
@@ -176,6 +190,8 @@ export function MenuGenerator({meals,date,auto,apply,lockWeek,savedWeek}:Props) 
     setRenewal(undefined)
     setHeldDates([])
     setSavedWeeks({})
+    setSodium(previous=>previous && {...previous,approved:false})
+    setCarbs(previous=>previous && {...previous,approved:false})
     setReviewed(false)
     setIndex(0)
   }
@@ -197,11 +213,21 @@ export function MenuGenerator({meals,date,auto,apply,lockWeek,savedWeek}:Props) 
     }
   }
 
+  function changeLimits(i:number,next:Limits) {
+    clear()
+    setMealLimits(mealLimits.map((v,j)=>i===j ? next : v))
+  }
+
   function changeSlot(i:number,next:Slot) {
     clear()
     setSlots(slots.map((slot,j)=>i===j ? next : slot))
   }
   const candidate = result?.candidates[index]
+  const sodiumLimit = candidate?.sodiumLimit ?? result?.sodium
+  const carbSource = candidate?.carbSource ?? result?.carbSource
+  const limitNotice = sodium ? 'Sodyum sınırı ve plan dışı tuz aktarılmaz. ' :
+    carbs ? 'KH hedefleri ve kaynak aktarılmaz. ' : ''
+  const archiveNotice = carbs ? 'Günlük karşılaştırma hedefleri saklanır. Öğün sınırları ve kaynaklar aktarılmaz. ' : limitNotice
   const selectedDate = candidate?.date ?? ''
   const held = heldDates.includes(selectedDate)
   const stats = (candidate?.date && result?.dailyStats?.[candidate.date]) || result
@@ -213,6 +239,8 @@ export function MenuGenerator({meals,date,auto,apply,lockWeek,savedWeek}:Props) 
       ({fdc,recipe,revision,unit,measure,low,high,step})=>({fdc,recipe,revision,unit,measure,low,high,step})))}))
     return {client:owner?.client,case:owner?.case,date:weekly?start:date,meals,
       scenario:{reviewed,targets,mealLimits,slots:settings,
+        ...(sodium && owner ? sodiumSettings(sodium,owner,date,weekly ? dates : undefined) : {}),
+        ...(carbs && owner ? carbSettings(carbs,owner,date,meals,weekly ? dates : undefined) : {}),
         ...(weekly ? {mainMeal,maxRepeats,dayTargets:Object.fromEntries(dates.filter(d=>dayTargets[d]).map(d=>[d,dayTargets[d]]))} : {}),
         excluded:excluded.map(item=>item.fdc),preferred:preferred.map(item=>item.fdc)}}
   }
@@ -221,12 +249,13 @@ export function MenuGenerator({meals,date,auto,apply,lockWeek,savedWeek}:Props) 
     const accept=mode==='apply'
     const renew=mode==='renew' || mode==='rotate'
     const save=mode==='save'
-    if (busy || !reviewed) return
+    if (busy || !reviewed || (sodium && (!owner || !sodium.approved)) ||
+        (carbs && (!owner || sodium || !carbs.approved || (weekly && dates.length!==7)))) return
     if (save && (!weekly || !owner || !result?.selection || !title.trim() || saved || !window.confirm(
-      `${owner.name} · ${title.trim()} · ${start} – ${result.candidates[6].date}\nYedi gün ayrı planlar olarak arşive eklensin mi? Mevcut planlar ve açık taslak korunacak.`))) return
+      `${owner.name} · ${title.trim()} · ${start} – ${result.candidates[6].date}\nYedi gün ayrı planlar olarak arşive eklensin mi? ${archiveNotice}Mevcut planlar ve açık taslak korunacak.`))) return
     if (accept && (!candidate || !window.confirm(
-      weekly ? `Plan tarihi ${candidate.date} olsun ve yalnız bu günün kilitsiz satırları uygulansın mı? Haftalık önizleme kapanacak. ${notice}`
-        : `Alternatif ${index+1} kilitsiz satırların yerine uygulansın mı? ${notice}`))) return
+      weekly ? `Plan tarihi ${candidate.date} olsun ve yalnız bu günün kilitsiz satırları uygulansın mı? Haftalık önizleme kapanacak. ${limitNotice}${notice}`
+        : `Alternatif ${index+1} kilitsiz satırların yerine uygulansın mı? ${limitNotice}${notice}`))) return
     const id = ++serial.current
     const input = searchInput()
     const selected = {index,token:result?.token,selection:result?.selection}
@@ -277,12 +306,17 @@ export function MenuGenerator({meals,date,auto,apply,lockWeek,savedWeek}:Props) 
         <p className="muted mt-3 text-sm">{weekly?start:date} · USDA SR Legacy 2018-04 · Net gramlar kullanılır.
           Hastalık profili, alerjen ve çapraz temas denetimi yoktur.</p>
         <fieldset disabled={!!busy} className="min-w-0">
-          <label className="mt-4"><input type="checkbox" checked={weekly}
+          <label className="mt-4"><input type="checkbox" checked={weekly} disabled={!!sodium || !!carbs}
             onChange={e=>{clear();setWeekly(e.target.checked)}}/>Haftalık menü oluştur</label>
           {weekly && <div className="metric mt-3 text-sm">
             <div className="flex flex-wrap gap-3">
               <label>Hafta başlangıcı<input className="w-44" type="date" value={start}
-                onChange={e=>{clear();setStart(e.target.value)}}/></label>
+                onChange={e=>{
+                  clear()
+                  if (sodium) setSodium(emptySodium)
+                  if (carbs) setCarbs(emptyCarbs)
+                  setStart(e.target.value)
+                }}/></label>
               <label>Tekrar denetimi<select className="w-44" value={mainMeal}
                 onChange={e=>{clear();setMainMeal(Number(e.target.value))}}>
                 <option value={-1} disabled>Öğün seç</option>
@@ -349,10 +383,7 @@ export function MenuGenerator({meals,date,auto,apply,lockWeek,savedWeek}:Props) 
                 </button>}
               </details>}
               {kind==='locked' && <p className="muted text-sm">{m.lines.map(r=>r.name+' '+r.grams+' g').join(', ')}</p>}
-              <MealLimits name={m.name} limits={mealLimits[i]} change={next=>{
-                clear()
-                setMealLimits(mealLimits.map((v,j)=>i===j ? next : v))
-              }}/>
+              <MealLimits name={m.name} limits={mealLimits[i]} change={next=>changeLimits(i,next)}/>
             </div>
           })}
           <FoodList items={excluded} change={items=>{clear();setExcluded(items)}}/>
@@ -367,10 +398,21 @@ export function MenuGenerator({meals,date,auto,apply,lockWeek,savedWeek}:Props) 
               ' Bu hedefler arşivdeki hedefleri değiştirmez ve kaydedilmez.'}</p>
           {Object.entries(targets).map(([code,g])=><GoalRow key={code} code={code} goal={g}
             change={goal=>{clear();setTargets({...targets,[code]:goal})}}/>)}
-          {weekly && <DayGoals dates={dates} targets={targets} values={dayTargets}
+          {weekly && <DayGoals dates={dates} targets={targets} values={dayTargets} day={goalDay} select={setGoalDate}
             change={next=>{clear();setDayTargets(next)}}/>}
+          {owner && !carbs && <MenuSodium date={date} week={weekly ? dates : undefined} name={owner.name} value={sodium}
+            change={next=>{clear();setSodium(next)}}/>}
+          {owner && !sodium && <MenuCarbs date={date} name={owner.name} meals={meals} value={carbs}
+            week={weekly ? {dates,day:goalDay,select:setGoalDate,
+              goals:Object.fromEntries(dates.map(d=>[d,dayTargets[d]?.carb_total ?? targets.carb_total]))} : undefined}
+            goal={targets.carb_total} limits={mealLimits.map(row=>row.carb_total)}
+            editLimit={(i,side,value)=>changeLimits(i,editedLimits(mealLimits[i],'carb_total',side,value))}
+            change={next=>{clear();setCarbs(next)}}/>}
+          {!owner && <p className="mt-3 text-sm muted">Günlük sodyum denemesi için kayıtlı bir v3 danışanı aç.
+            Tip 2 eğitim örneği de kayıtlı v3 danışanı gerektirir.</p>}
           <label className="my-4"><input type="checkbox" checked={reviewed}
-            onChange={e=>{clear();setReviewed(e.target.checked)}}/>
+            disabled={(!!sodium && !sodium.approved) || (!!carbs && !carbs.approved)}
+            onChange={e=>{if (e.target.checked) setReviewed(true); else clear()}}/>
             Kurgusal hedefleri, izinli besin ve miktarları, kilitleri, alerji ve intoleransları kontrol ettim.
           </label>
           {!result && <button className="primary" type="button" disabled={!reviewed || (weekly && (!dates.length || mainMeal<0))}
@@ -386,6 +428,8 @@ export function MenuGenerator({meals,date,auto,apply,lockWeek,savedWeek}:Props) 
           {result.reasons.map(detail=><p key={detail}>{detail}</p>)}
         </div>}
         {result.failedDate && <p role="alert"><strong>{result.failedDate}</strong> için uygun aday bulunamadı. Hafta oluşturulmadı.</p>}
+        {!candidate && sodiumLimit && <SodiumResult limit={sodiumLimit}/>}
+        {!candidate && carbSource && <p className="wrap-anywhere">Toplam KH kaynağı · {carbSource}</p>}
         <p>{weekly && (result.failedDate ?? candidate?.date)+' · '}{fmt(stats.checked)} birleşim · {fmt(stats.incomplete)} eksik veri · {fmt(stats.violations)} sınır ihlali
           {' · '}<strong>{fmt(stats.distinct)} farklı içerik</strong></p>
         {!candidate && <p className="mt-2">Bu seçeneklerle uygun aday yok. Zorunlu sınırları ve içerikleri kontrol et.</p>}
@@ -398,12 +442,14 @@ export function MenuGenerator({meals,date,auto,apply,lockWeek,savedWeek}:Props) 
         {!!result.ranges?.length && <div className="my-3">
           <strong>Seçeneklerin karşılayamadığı sınırlar</strong>
           {result.ranges.map(r=><p key={r.code+':'+r.meal}>
-            {r.meal ? meals[r.meal-1].name : 'Gün'} · {labels[r.code]} ·
-            {' '}{boundText(r)} {r.unit} mevcut · {r.sign==='>='?'en az':'en çok'} {decimal(r.limit)} {r.unit} gerekli
+            {r.meal ? meals[r.meal-1].name : 'Gün'} · {r.code==='na'?'Besinlerden sodyum':labels[r.code]} ·
+            {' '}{boundText(r)} {r.unit} mevcut · {r.sign==='>='?'en az':r.sign==='<'?'<':'en çok'} {decimal(r.limit)} {r.unit} gerekli
           </p>)}
           <p className="muted">Dışlamalardan sonra her öge ayrı hesaplandı. Ara değerlerin hepsi seçilemeyebilir.</p>
         </div>}
         {Object.entries(stats.failures).map(([key,n])=>{
+          if (key==='ht:food-na') return <p key={key} className="muted">Gün · Sodyum sınırı sağlanmadı · {fmt(n)}</p>
+          if (key==='eksik:gün:na') return <p key={key} className="muted">Gün · Sodyum verisi eksik · {fmt(n)}</p>
           const [code,side,third] = key.split(':')
           const missing=code==='eksik'
           const meal=Number(missing ? side : third)
@@ -418,6 +464,11 @@ export function MenuGenerator({meals,date,auto,apply,lockWeek,savedWeek}:Props) 
               onClick={()=>setIndex(i)}>{weekly?c.date:'Alternatif '+(i+1)} · {summaryNumber(c.totals[0].value)} kcal
               {c.date && heldDates.includes(c.date) && <span> · Sabit</span>}</button>)}
           </div>
+          {sodiumLimit && <SodiumResult limit={sodiumLimit} amounts={candidate.sodium}/>}
+          {candidate.carbs && carbSource && <CarbResult report={candidate.carbs} meals={candidate.meals}
+            source={carbSource} total={candidate.totals.find(t=>t.code==='carb_total')!.value}/>}
+          {weekly && candidate.carbs && <WeekCarbs days={result.candidates}/>}
+          {weekly && sodiumLimit && <WeekSodiumTotals days={result.candidates}/>}
           {weekly && <>
             <h3>{candidate.date} · {candidate.meals[mainMeal].lines[0].name}</h3>
             <div className="flex flex-wrap gap-3 items-center my-2">
@@ -446,7 +497,8 @@ export function MenuGenerator({meals,date,auto,apply,lockWeek,savedWeek}:Props) 
               <strong>{entry.at} · {entry.name}</strong>
               {Object.entries(entry.amounts ?? {}).map(([code,value])=><p key={code} className="meal-check">
                 <Check size={14} className="inline"/> {labels[code]} <span title={decimal(value)}>{summaryNumber(value)}</span>
-                {' '+(code==='energy'?'kcal':'g')} · {boundText(mealLimits[i][code])}
+                {' '+(code==='energy'?'kcal':'g')} · {boundText(code==='carb_total' && candidate.carbBounds ?
+                  candidate.carbBounds[i] : mealLimits[i][code])}
               </p>)}
               <p className="muted mb-2">{entry.locked?'Kilitli · Korunacak':entry.changedRow!==undefined?
                 'Yalnız '+(entry.changedRow+1)+'. satır değişecek':
@@ -481,6 +533,8 @@ export function MenuGenerator({meals,date,auto,apply,lockWeek,savedWeek}:Props) 
             <h4>Haftayı arşivle</h4>
             <p className="my-2">Yedi günlük plan ve karşılaştırma hedefleri saklanır. Arama seçenekleri,
               kilitler ve zorunluluk ayarları saklanmaz. Açık taslak değişmez.</p>
+            {sodium && <p className="my-2">Sodyum sınırları, kaynaklar ve plan dışı tuz arşive veya çıktıya eklenmez.</p>}
+            {carbs && <p className="my-2">Tip 2 beyanı, öğün sınırları ve kaynaklar arşive veya çıktıya eklenmez.</p>}
             <label>Hafta başlığı<input value={title} maxLength={100} disabled={!!busy}
               onChange={e=>{setTitle(e.target.value);setSavedWeeks({})}}/></label>
             <button type="button" disabled={!!busy || !title.trim() || !!saved}
