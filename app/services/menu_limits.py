@@ -3,7 +3,7 @@ from decimal import Decimal
 import re
 
 from app.engine.meal import analyze
-from app.engine.menu_search import Rule
+from app.engine.menu_search import Rule, intersect
 from app.engine.optimization import FIELDS
 from app.services.desktop_plan import target_decimal
 from app.services.menu_daily import UNITS
@@ -76,6 +76,26 @@ def check_bounds(daily, rules, meals, fixed=None, replacements=()):
                              f"{target_decimal(total)} {rule.unit} ({text}). "
                              f"Günlük {side} sınırla çelişiyor. "
                              f"{target_decimal(total)} {sign} {rule.limit} {rule.unit}.")
+
+
+def failed_intervals(rules, result):
+    """Explain a completed search with no matches, counting only fully known days."""
+    if not result.violations or result.candidates:
+        return {}
+    counts = dict(result.failures)
+    gaps = []
+    separate = True
+    for interval in intersect(rules):
+        below = counts.get(interval.lower.key, 0) if interval.lower else 0
+        above = counts.get(interval.upper.key, 0) if interval.upper else 0
+        # A complete day cannot be both below and above one valid interval.
+        if below + above == result.violations:
+            separate = False
+            if below and above:
+                gaps.append(dict(code=interval.code, meal=interval.meal, unit=interval.unit,
+                                 low=target_decimal(interval.lower.limit), high=target_decimal(interval.upper.limit),
+                                 below=below, above=above))
+    return dict(gaps=gaps, separate=separate)
 
 
 def available_ranges(request, removed, control):

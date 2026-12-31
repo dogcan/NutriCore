@@ -2,13 +2,197 @@ from concurrent.futures import CancelledError
 from dataclasses import replace
 from decimal import Decimal
 from fractions import Fraction
+from itertools import combinations_with_replacement, product
+from random import Random
+from types import SimpleNamespace
 
 import pytest
 
 from app.database import catalog, usda
 from app.engine.menu_search import SearchControl
-from app.services.menu_week import _choose, renew_day, shopping_list, simulate_week
+from app.services.menu_week import WeekConflict, _choose, dated_week, renew_day, shared_week, shopping_list, simulate_week
 from prototypes.weekly_menu import SCENARIOS, four_meals, run, schedule
+
+
+def test_shared_rotation_matches_exhaustive_sequences_and_renewal_respects_neighbours():
+    # Each index is a distinct day, even when the first food repeats.
+    def candidate(code):
+        line = SimpleNamespace(item=SimpleNamespace(fdc=code))
+        return SimpleNamespace(entries=[SimpleNamespace(lines=[line])])
+
+    mains = "ABC"
+    sequences = [s for s in product(mains, repeat=7) if all(a != b for a, b in zip(s, s[1:]))]
+    for size in range(7, 11):
+        for codes in combinations_with_replacement(mains, size):
+            pool = [candidate(code) for code in codes]
+            possible = any(all(s.count(m) <= codes.count(m) for m in mains) for s in sequences)
+            if not possible:
+                with pytest.raises(ValueError, match="tekrar"):
+                    shared_week(pool, 0)
+                continue
+            week = shared_week(pool, 0)
+            assert len(set(week)) == 7 and tuple(codes[i] for i in week) in sequences
+            for day in range(7):
+                expected = week.copy()
+                for i in range(size):
+                    trial = week.copy()
+                    trial[day] = i
+                    if i not in week and tuple(codes[j] for j in trial) in sequences:
+                        expected = trial
+                        break
+                assert shared_week(pool, 0, previous=week, renew=day) == expected
+    with pytest.raises(CancelledError):
+        shared_week(pool, 0, control=SearchControl(cancelled=lambda: True))
+
+
+def _dish(key, grams=100):
+    lines = [SimpleNamespace(item=SimpleNamespace(fdc=code), grams=grams) for code in key]
+    return SimpleNamespace(entries=[SimpleNamespace(lines=lines)])
+
+
+@pytest.mark.parametrize("keys, cap, dates, message", [
+    ("A1 B1|C1|A1 B1|D1|A1 B1|E1 F1|G1 H1", 4, (0, 2, 4), "toplam 2 farklı içerik"),
+    ("A1|B1|A2|C1|D1|E1|F1", 1, (0, 2), "üst sınırı 1 gün"),
+    ("A1|B1|A2|C1|A3|D1|E1", 2, (0, 2, 4), "en fazla 2"),
+    ("B1|A1|A2|C1|D1|E1|F1", 4, (1, 2), "art arda"),
+    ("A1|A2 B1|B2|C1|D1|E1|F1", 4, (0, 1, 2), "art arda"),
+])
+def test_conflicts_identify_calendar_positions_and_reason(keys, cap, dates, message):
+    pools = [[_dish(k, 10+d) for k in group.split()] for d, group in enumerate(keys.split("|"))]
+    with pytest.raises(WeekConflict, match=message) as exc:
+        dated_week(pools, 0, max_repeats=cap)
+    assert exc.value.days == dates
+
+
+def test_conflict_check_preserves_nonconsecutive_options_and_date_specific_first_rows():
+    # A1 and 1A denote the same daily content with different first lines.
+    pools = [[_dish(k)] for k in ("A1", "B1", "A2", "B2", "A3", "B3", "A4")]
+    assert dated_week(pools, 0) == [0]*7
+    pools[1] = [_dish("1A")]
+    with pytest.raises(WeekConflict, match="toplam 1 farklı içerik") as exc:
+        dated_week(pools, 0)
+    assert exc.value.days == (0, 1)
+
+
+def test_combined_conflict_does_not_blame_an_unproven_date_or_rule():
+    # A1 forces the middle day to B1. Both contents of day three are then taken.
+    pools = [[_dish(k) for k in group.split()] for group in
+             ("A1", "A2 B1", "A1 B1", "D1", "E1", "F1", "G1")]
+    with pytest.raises(WeekConflict, match="birlikte") as exc:
+        dated_week(pools, 0)
+    assert exc.value.days == ()
+
+
+def test_conflict_check_is_cancellable_before_reporting_no_solution(monkeypatch):
+    from app.services import menu_week
+
+    pools = [[_dish("A1")] for _ in range(7)]
+    check = menu_week._week_conflict
+    checking = False
+
+    def started(*args):
+        nonlocal checking
+        checking = True
+        return check(*args)
+
+    monkeypatch.setattr(menu_week, "_week_conflict", started)
+    with pytest.raises(CancelledError):
+        dated_week(pools, 0, control=SearchControl(cancelled=lambda: checking))
+
+
+def test_reported_date_sets_are_impossible_by_independent_enumeration():
+    rng = Random(2901)
+    dishes = [a+b for a in "ABCDE" for b in "123"]
+    checked = solved = 0
+    for _ in range(300):
+        cap = rng.randint(1, 4)
+        keys = [rng.sample(dishes, rng.randint(1, 3)) for _ in range(7)]
+        pools = [[_dish(k, 10+d) for k in group] for d, group in enumerate(keys)]
+
+        def possible(days):
+            for content in product(*(keys[d] for d in days)):
+                mains = [dish[0] for dish in content]
+                if (len(set(content)) == len(days) and max(mains.count(m) for m in mains) <= cap
+                        and all(b-a > 1 or mains[i] != mains[i+1]
+                                for i, (a, b) in enumerate(zip(days, days[1:])))):
+                    return True
+            return False
+
+        try:
+            dated_week(pools, 0, max_repeats=cap)
+        except WeekConflict as exc:
+            assert not possible(exc.days or tuple(range(7)))
+            checked += bool(exc.days)
+        else:
+            assert possible(tuple(range(7)))
+            solved += 1
+    assert checked and solved
+
+
+def test_dated_week_backtracks_and_compares_content_even_when_ranks_and_portions_change():
+    # Starting with A would leave only B for the two following days.
+    pools = [[_dish(k, 100+d) for k in keys] for d, keys in enumerate(
+        ("AC", "AB", "BA", "D", "E", "F", "G"))]
+    order = dated_week(pools, 0, max_repeats=1)
+    assert order == [1, 0, 0, 0, 0, 0, 0]
+    assert dated_week(pools, 0, previous=order, renew=0) == order
+    for broken in ([0]*7, [True, *order[1:]], [1, 2, *order[2:]], order[:-1], "invalid"):
+        with pytest.raises(ValueError, match="seçim"):
+            dated_week(pools, 0, previous=broken)
+    with pytest.raises(CancelledError):
+        dated_week(pools, 0, control=SearchControl(cancelled=lambda: True))
+
+
+@pytest.mark.parametrize("cap", [1, 2, 3, 4])
+def test_dated_week_and_renewal_match_exhaustive_small_pools(cap):
+    for options in (
+        ("A1 B2", "A2 C1", "B2 A3", "C1 B3", "D2 A4", "A3 E1", "D1 A1 F1"),
+        ("A1", "A2", "B1", "C1", "D1", "E1", "F1 G1"),
+        ("A1 B1", "B1 C1", "D1 C2", "E1", "F1 B2", "A1 G1", "G1 H1"),
+    ):
+        keys = [s.split() for s in options]
+        pools = [[_dish(k, 10+d) for k in choices] for d, choices in enumerate(keys)]
+        def valid(order):
+            content = [pool[i] for pool, i in zip(keys, order, strict=True)]
+            mains = [key[0] for key in content]
+            return (len(set(content)) == 7 and all(a != b for a, b in zip(mains, mains[1:]))
+                    and max(mains.count(m) for m in mains) <= cap)
+        possible = [list(seq) for seq in product(*(range(len(p)) for p in pools)) if valid(seq)]
+        if not possible:
+            with pytest.raises(ValueError, match="tekrar"):
+                dated_week(pools, 0, max_repeats=cap)
+            continue
+        selected = dated_week(pools, 0, max_repeats=cap)
+        assert selected in possible
+        for d in range(7):
+            expected = next((p for p in possible if p != selected and
+                             p[:d] + p[d+1:] == selected[:d] + selected[d+1:]), selected)
+            assert dated_week(pools, 0, previous=selected, renew=d, max_repeats=cap) == expected
+        for mask in range(127):
+            held = frozenset(d for d in range(7) if mask & (1 << d))
+            options = [p for p in possible if all((p[d] == selected[d]) == (d in held) for d in range(7))]
+            changed = dated_week(pools, 0, previous=selected, held=held, max_repeats=cap)
+            assert changed in (options or [selected])
+            if len(held) == 6:
+                day, = set(range(7)) - held
+                assert changed == dated_week(pools, 0, previous=selected, renew=day, max_repeats=cap)
+            if options:
+                assert dated_week(pools, 0, previous=selected, held=held, max_repeats=cap,
+                                  require_change=True) == changed
+            else:
+                with pytest.raises(WeekConflict):
+                    dated_week(pools, 0, previous=selected, held=held, max_repeats=cap, require_change=True)
+
+
+def test_shared_repeat_limit_applies_to_selection_validation_and_renewal():
+    pool = [_dish(key) for key in "A1 B1 A2 C1 B2 D1 C2 A3 E1".split()]
+    with pytest.raises(ValueError, match="tekrar"):
+        shared_week(pool, 0, max_repeats=1)
+    order = shared_week(pool, 0, max_repeats=2)
+    assert order == list(range(7))
+    assert shared_week(pool, 0, max_repeats=2, previous=order, renew=5)[5] == 8
+    with pytest.raises(ValueError, match="seçim"):
+        shared_week(pool, 0, max_repeats=2, previous=[0, 1, 2, 3, 4, 7, 6])
 
 
 @pytest.fixture(scope="module")

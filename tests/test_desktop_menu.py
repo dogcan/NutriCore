@@ -41,6 +41,562 @@ def apply(data, result, **patch):
                     "index": 0, **patch})
 
 
+def week_request(data):
+    data["action"] = "menu_week"
+    data["scenario"]["mainMeal"] = 2
+    return data
+
+
+def week_action(data, week, index, **patch):
+    return respond({**data, "action": "menu_week_apply", "confirmed": True, "token": week["token"],
+                    "selection": week["selection"], "index": index, **patch})
+
+
+@pytest.fixture
+def saved_week_input(data):
+    client, case = clients.save_versioned(example())
+    owner = dict(client=client, case=case)
+    data.update(owner)
+    week_request(data)
+    only_meal(data, [dict(PEAR, fdc=code) for code in
+                     ("169118", "171688", "171477", "173718", "173757", "170457", "168409", "171284")],
+              [dict(SOUP, low="1", high="1")])
+    data["scenario"]["mainMeal"] = 0
+    initial = respond(data)
+    week = week_action(data, initial, 2, action="menu_week_renew")
+    assert initial["selection"] != week["selection"]
+    save = dict(data, action="menu_week_save", confirmed=True, title="Hafta A",
+                token=week["token"], selection=week["selection"])
+    return owner, week, save
+
+
+def test_week_purchase_uses_exact_total_and_rechecks_basis_and_selection(data, tmp_path):
+    dated_input(data)
+    week = respond(data)
+    pear = next(r for r in week["shopping"] if r["fdc"] == "169118")
+    assert pear["grams"] == "100"
+    basis = dict(fdc=pear["fdc"], source=pear["source"], net="80", raw="100,00", package="125",
+                 evidence="  Deneme tartımı  ")
+    query = dict(data, action="menu_week_purchase", token=week["token"], selection=week["selection"],
+                 shopping=[], grams="9000", packages=72)
+    path = tmp_path / "foods.sqlite3"
+    before = path.read_bytes()
+    for package, count in (("125,0001", "1"), ("125", "1"), ("124.9999", "2"), ("", None)):
+        answer = respond(dict(query, basis=dict(basis, package=package)))
+        assert answer["grams"] == "100" and answer["rawGrams"] == "125"
+        assert answer["rawDisplay"] == "125.00" and answer["packages"] == count
+        assert answer["evidence"] == "Deneme tartımı" and answer["raw"] == "100"
+    tiny = respond(dict(query, basis=dict(basis, net="100", raw="0.0001", package="0.0001")))
+    assert tiny["rawGrams"] == "1/10000" and tiny["rawDisplay"] == "<0.01" and tiny["packages"] == "1"
+    for patch in (dict(evidence=" "), dict(evidence="a\nb"), dict(evidence="x"*161),
+                  dict(fdc="9999999"), dict(source=pear["source"]+" X"), dict(net="0"), dict(raw="-1"),
+                  dict(net="1e1"), dict(package="0"), dict(package="1.00001"), dict(package=True),
+                  dict(raw="Infinity"), dict(net=None), dict(grams="1")):
+        assert "error" in respond(dict(query, basis=dict(basis, **patch)))
+    for invalid in (None, {}, [], [basis, basis]):
+        assert "error" in respond(dict(query, basis=invalid))
+    assert "error" in respond(dict(query, basis=basis, token="old"))
+    assert path.read_bytes() == before and not (tmp_path / "clients.sqlite3").exists()
+    with catalog.catalog() as db:
+        db.execute("UPDATE foods SET name='Changed' WHERE external_id='169118'")
+    assert "değişti" in respond(dict(query, basis=basis))["error"]
+
+
+def test_package_price_uses_whole_packs_exact_cents_and_explicit_evidence(data):
+    dated_input(data)
+    week = respond(data)
+    pear = next(r for r in week["shopping"] if r["fdc"] == "169118")
+    basis = dict(fdc=pear["fdc"], source=pear["source"], net="80", raw="100", package="124.9999",
+                 evidence="Kurgusal tartım")
+    query = dict(data, action="menu_week_purchase", token=week["token"], selection=week["selection"],
+                 packages=1, totalCents="1")
+
+    def calculate(**patch):
+        return respond(dict(query, basis=dict(basis, **patch)))
+
+    assert "price" not in calculate()
+    price = dict(amount="12,05", currency="TRY", region=" İzmir ", date="2028-02-29", source=" Etiket ")
+    assert calculate(price=price)["price"] == dict(unitCents="1205", totalCents="2410", currency="TRY",
+                                                  region="İzmir", date="2028-02-29", source="Etiket")
+    for amount, cents in (("0", "0"), ("0.01", "1"), ("2,3", "230"), ("12", "1200")):
+        assert calculate(price=dict(price, amount=amount), package="125")["price"]["totalCents"] == cents
+    large = calculate(package="0.0001", price=dict(price, amount="999999999.99"))
+    assert large["price"]["totalCents"] == str(1250000 * 99999999999)
+    assert "error" in calculate(price=price, package="")
+    for invalid in (None, False, [], {}, dict(price, currency="USD"), dict(price, date="2026-02-29"),
+                    dict(price, source=" "), dict(price, region="a\nb"), dict(price, region="x"*101),
+                    dict(price, totalCents="0"), {k: v for k, v in price.items() if k != "source"}):
+        assert "error" in calculate(price=invalid)
+    for invalid in ("", "1,001", "1.", "-1", "1e2", "1 000", "1000000000", True, None, 1.2):
+        assert "error" in calculate(price=dict(price, amount=invalid))
+
+
+@pytest.mark.windows_profile
+def test_week_purchase_recomputes_recipe_contributions_offline_without_writing(saved_week_input, tmp_path):
+    owner, week, save = saved_week_input
+    salt = next(r for r in week["shopping"] if r["fdc"] == "173468")
+    basis = dict(fdc=salt["fdc"], source=salt["source"], net="3", raw="4", package="7,7777",
+                 evidence="Kurgusal örnek ve ambalaj")
+    preview = respond(dict(save, action="menu_week_purchase", basis=basis))
+    assert preview["grams"] == "35/6" and preview["rawGrams"] == "70/9"
+    assert preview["rawDisplay"] == "≈7.78" and preview["packages"] == "2"
+    priced = dict(basis, price=dict(amount="4,99", currency="TRY", date="2026-12-31",
+                                    region="Ankara", source="Kurgusal raf etiketi"))
+    priced_preview = respond(dict(save, action="menu_week_purchase", basis=priced))
+    assert respond(dict(owner, action="plan_list")) == []
+    saved = respond(save)
+    (tmp_path / "foods.sqlite3").rename(tmp_path / "offline.sqlite3")
+    query = dict(owner, action="plan_week_purchase", id=saved["id"], basis=basis, grams="0")
+    db = tmp_path / "clients.sqlite3"
+    before = db.read_bytes()
+    assert respond(query) == preview
+    offline = respond(dict(query, basis=priced))
+    assert offline == priced_preview
+    assert offline["price"]["totalCents"] == "998"
+    assert "error" in respond(dict(query, basis=dict(basis, source="Başka hazırlama")))
+    assert "error" in respond(dict(query, id="unknown"))
+    assert "evidence" not in str(respond(dict(owner, action="plan_week", id=saved["id"])))
+    assert db.read_bytes() == before and not (tmp_path / "foods.sqlite3").exists()
+    other, case = clients.save_versioned(example())
+    assert "error" in respond(dict(query, client=other, case=case))
+    clients.revise(owner["client"], owner["case"], example())
+    assert "error" in respond(query)
+
+
+@pytest.mark.windows_profile
+def test_week_save_reopens_seven_snapshots_and_shopping_without_catalog(saved_week_input, tmp_path, monkeypatch):
+    owner, week, save = saved_week_input
+    draft = respond(dict(owner, action="plan_save", title="Taslak", kind="draft",
+                         date=save["date"], meals=save["meals"], confirmed=True))
+    backups = []
+    monkeypatch.setattr("app.services.local_backups.after_save", lambda: backups.append(True))
+    result = respond(dict(save, candidates=[], shopping=[], clearDraft=draft["id"]))
+    assert result["created"] and respond(save) == dict(result, created=False)
+    assert backups == [True]
+    rows = respond(dict(owner, action="plan_list"))
+    assert len(rows) == 8 and rows[-1]["id"] == draft["id"]
+    plans = rows[:-1]
+    assert all(r["week"] == result["id"] and r["version"] == 1 for r in plans)
+    assert len({r["series"] for r in plans}) == 7
+    assert len({r["created"] for r in plans}) == 1
+    assert b"Hafta A" not in (tmp_path / "clients.sqlite3").read_bytes()
+    # A new process can open all meals, target comparisons and recipe contributions offline.
+    (tmp_path / "foods.sqlite3").rename(tmp_path / "offline.sqlite3")
+    request = dict(owner, action="plan_week", id=result["id"])
+    stored = respond(request)
+    assert len(stored["days"]) == 7
+    for old, day in zip(week["candidates"], stored["days"], strict=True):
+        assert day["date"] == old["date"]
+        assert day["totals"] == {r["code"]: r["value"] for r in old["totals"]}
+        opened = respond(dict(owner, action="plan_open", id=day["id"]))
+        check = respond(dict(owner, action="plan", meals=opened["meals"], targetSource=day["id"]))
+        assert [r["difference"] for r in check["targets"]] == [r["difference"] for r in old["totals"]]
+    assert [(x["fdc"], x["grams"], x["parts"]) for x in stored["shopping"]] == [
+        (x["fdc"], x["grams"], x["parts"]) for x in week["shopping"]]
+    opened["meals"][0]["lines"][0]["grams"] = "50"
+    revision = respond(dict(owner, action="plan_save", base=opened["id"], source=opened["id"],
+                            date=opened["date"], title="Değişiklik", meals=opened["meals"], confirmed=True))
+    assert revision["version"] == 2 and respond(request) == stored
+    assert not (tmp_path / "foods.sqlite3").exists()
+    other, case = clients.save_versioned(example())
+    assert "error" in respond(dict(request, client=other, case=case))
+    latest = clients.revise(owner["client"], owner["case"], example())
+    assert "error" in respond(request)
+    assert respond(dict(request, case=latest)) == stored
+
+
+@pytest.mark.windows_profile
+def test_week_save_rolls_back_after_four_inserts_and_backs_up_once(saved_week_input, monkeypatch):
+    from app.services import workspace
+    owner, _, save = saved_week_input
+    original = workspace.insert
+    inserted = []
+    def interrupted(db, client, row):
+        original(db, client, row)
+        inserted.append(row)
+        if len(inserted) == 4:
+            raise OSError("simulated failure")
+    def backup():
+        assert len(workspace.records(owner["client"], owner["case"])) == 7
+        raise OSError("simulated backup failure")
+    monkeypatch.setattr(workspace, "insert", interrupted)
+    monkeypatch.setattr("app.services.local_backups.after_save", backup)
+    assert "error" in respond(save)
+    assert len(inserted) == 4 and respond(dict(owner, action="plan_list")) == []
+    monkeypatch.setattr(workspace, "insert", original)
+    result = respond(save)
+    assert result["created"] and "backupWarning" in result
+    assert len(respond(dict(owner, action="plan_list"))) == 7
+
+
+@pytest.mark.windows_profile
+def test_week_save_validates_consent_owner_and_catalog_before_writing(saved_week_input):
+    owner, _, save = saved_week_input
+    for patch in (dict(confirmed=1), dict(confirmed=False), dict(title=" "), dict(title="a"*101),
+                  dict(client=None, case=None), dict(token="old"), dict(selection=[]),
+                  dict(date="2027-01-10")):
+        assert "error" in respond(dict(save, **patch))
+    with catalog.catalog() as db:
+        db.execute("UPDATE recipes SET revision=2 WHERE id=1")
+    assert "error" in respond(save)
+    assert respond(dict(owner, action="plan_list")) == []
+
+
+@pytest.mark.windows_profile
+def test_missing_member_is_never_replaced_by_another_week(saved_week_input):
+    owner, _, save = saved_week_input
+    first = respond(save)["id"]
+    second = respond(dict(save, title="Hafta B"))["id"]
+    rows = respond(dict(owner, action="plan_list"))
+    missing = [r for r in rows if r["week"] == first][3]
+    with clients.database(writable=True) as db:
+        db.execute("DELETE FROM workspace_records WHERE id=?", (missing["id"],))
+    assert "error" in respond(dict(owner, action="plan_week", id=first))
+    assert len(respond(dict(owner, action="plan_week", id=second))["days"]) == 7
+    assert sum("week" in r for r in respond(dict(owner, action="plan_list"))) == 7
+
+
+@pytest.mark.windows_profile
+def test_week_rechecks_case_under_write_lock_and_rolls_back_timeout(saved_week_input, monkeypatch):
+    from app.services import workspace
+    from app.engine import menu_search
+    owner, _, save = saved_week_input
+    insert = workspace.insert
+    progress = []
+    def delayed(db, key, row):
+        insert(db, key, row)
+        progress.append(row.id)
+    with monkeypatch.context() as patch:
+        patch.setattr(workspace, "insert", delayed)
+        patch.setattr("app.services.desktop_menu.monotonic", lambda: 0)
+        patch.setattr(menu_search, "monotonic", lambda: 10 if len(progress) == 7 else 0)
+        assert "süresi doldu" in respond(save)["error"]
+    assert len(progress) == 7 and respond(dict(owner, action="plan_list")) == []
+    store = workspace.store_week
+    def concurrent(*args):
+        clients.revise(owner["client"], owner["case"], example())
+        return store(*args)
+    monkeypatch.setattr(workspace, "store_week", concurrent)
+    assert "sürümü değişti" in respond(save)["error"]
+    _, latest, _ = clients.entries()[0]
+    assert respond(dict(owner, case=latest, action="plan_list")) == []
+
+
+@pytest.mark.windows_profile
+def test_week_survives_single_client_restore_with_new_record_ids(saved_week_input):
+    owner, _, save = saved_week_input
+    first = respond(save)["id"]
+    before = respond(dict(owner, action="plan_week", id=first))
+    restored = clients.restore_history(clients.backup(owner["client"]))
+    token, = [case for client, case, _ in clients.entries() if client == restored]
+    other = dict(client=restored, case=token)
+    rows = respond(dict(other, action="plan_list"))
+    group, = {r["week"] for r in rows}
+    assert first != group and "error" in respond(dict(other, action="plan_week", id=first))
+    after = respond(dict(other, action="plan_week", id=group))
+    assert {day.pop("id") for day in before["days"]}.isdisjoint(day.pop("id") for day in after["days"])
+    assert before == after
+
+
+def dated_input(data):
+    week_request(data)
+    only_meal(data, [dict(PEAR, fdc=code, high="150", step="50") for code in
+                     ("169118", "171688", "171477", "173718", "173757", "170457", "168409", "171284")])
+    scenario = data["scenario"]
+    scenario.update(mainMeal=0, maxRepeats=1, dayTargets={
+        "2026-12-31": {"energy": dict(low="57", high="", required=True)},
+        "2027-01-02": {"protein": dict(low="3,3", high="12", required=False)},
+        "2027-01-05": {"protein": dict(low="3.30", high="12", required=False)},
+    })
+    return scenario
+
+
+def test_week_uses_one_pool_per_effective_setting_and_rechecks_every_day(data, monkeypatch):
+    from app.services import desktop_menu
+    scenario = dated_input(data)
+    calls = []
+    original = desktop_menu.ranked_pool
+    def counted(request, *, control):
+        calls.append(control)
+        return original(request, control=control)
+    monkeypatch.setattr(desktop_menu, "ranked_pool", counted)
+    week = respond(data)
+    assert len(calls) == 3 and all(c is calls[0] for c in calls)
+    days = week["candidates"]
+    assert len({d["meals"][0]["lines"][0]["fdc"] for d in days}) == 7
+    assert week["dailyStats"]["2026-12-31"]["distinct"] == 1
+    assert week["dailyStats"]["2027-01-01"]["distinct"] == 8
+    assert days[1]["meals"][0]["lines"][0]["grams"] == "100"
+    assert days[1]["totals"][0]["value"] == "57" and days[1]["totals"][0]["difference"] == "0"
+    assert [d["totals"][1]["low"] for d in days] == ["80", "80", "80", "3.3", "80", "80", "3.3"]
+    assert week_action(data, week, 1) == dict(date="2026-12-31", meals=days[1]["meals"])
+    attempt = week_action(data, week, 1, action="menu_week_renew")
+    assert attempt["token"] == week["token"]
+    assert "2026-12-31 · Kahvaltı" in attempt["notice"] and "mevcut menü dışında" in attempt["notice"]
+    assert "sabitleyip" not in attempt["notice"]
+    changed = week_action(data, week, 3, action="menu_week_renew")
+    assert changed["candidates"][:3] + changed["candidates"][4:] == days[:3] + days[4:]
+    assert changed["shopping"] != week["shopping"] and changed["candidates"][3]["totals"][1]["low"] == "3.3"
+    scenario["maxRepeats"] = 2
+    assert "error" in week_action(data, week, 0)
+    scenario["maxRepeats"] = 1
+    scenario["dayTargets"]["2027-01-05"]["protein"]["high"] = "13"
+    assert "error" in week_action(data, week, 0, action="menu_week_renew")
+
+
+def test_multi_day_renewal_keeps_exact_held_dates_and_requires_every_other_date_to_change(data):
+    scenario = dated_input(data)
+    week = respond(data)
+    days = week["candidates"]
+    rotate = dict(data, action="menu_week_rotate", selection=week["selection"], token=week["token"])
+    # December 31 can only use a 100 g pear. No partial update when it must change.
+    attempt = respond(dict(rotate, heldDates=[]))
+    assert "2026-12-31 · Kahvaltı" in attempt["notice"] and "sabitleyip" in attempt["notice"]
+    assert "korundu" in attempt.pop("notice") and attempt == week
+    held = ["2026-12-31", "2027-01-03", "2027-01-05"]
+    updated = respond(dict(rotate, heldDates=held))
+    assert updated == respond(dict(rotate, heldDates=held[::-1]))
+    assert updated["token"] != week["token"] and "4 gün" in updated["notice"]
+    foods = []
+    for d, (old, new) in enumerate(zip(days, updated["candidates"], strict=True)):
+        if old["date"] in held:
+            assert new == old
+        else:
+            assert new["meals"][0]["lines"][0]["fdc"] != old["meals"][0]["lines"][0]["fdc"]
+        foods.append(new["meals"][0]["lines"][0]["fdc"])
+        assert old["date"] == new["date"] and new["totals"][1]["low"] == old["totals"][1]["low"]
+    assert len(set(foods)) == 7
+    parts = {r["parts"][0]["date"]: r["fdc"] for r in updated["shopping"]}
+    assert [parts[d["date"]] for d in days] == foods
+    assert week_action(data, updated, 3)["meals"] == updated["candidates"][3]["meals"]
+    assert "error" in week_action(data, updated, 1, action="menu_week_renew", heldDates=held)
+    for invalid in (None, held[0], [True], [{}], [*held, held[0]], ["2027-01-06"], [d["date"] for d in days]):
+        assert "error" in respond(dict(rotate, heldDates=invalid))
+    scenario["maxRepeats"] = 2
+    assert "error" in respond(dict(rotate, heldDates=held))
+
+
+@pytest.mark.windows_profile
+def test_shared_week_rotates_selected_dates_rechecks_and_saves_exact_changed_plans(saved_week_input):
+    owner, week, save = saved_week_input
+    days = week["candidates"]
+    hold = [d["date"] for d in days[1:6]]
+    rotated = respond(dict(save, action="menu_week_rotate", heldDates=hold))
+    assert rotated["candidates"][1:6] == days[1:6]
+    assert all(rotated["candidates"][i] != days[i] for i in (0, 6))
+    assert respond(dict(owner, action="plan_list")) == []
+    assert "error" in respond(dict(save, token=rotated["token"]))
+    saved = respond(dict(save, token=rotated["token"], selection=rotated["selection"]))
+    archived = respond(dict(owner, action="plan_week", id=saved["id"]))
+    for day, current in zip(archived["days"], rotated["candidates"], strict=True):
+        assert day["totals"] == {r["code"]: r["value"] for r in current["totals"]}
+
+
+def test_week_failing_date_reports_only_its_bounds_and_never_returns_partial_days(data):
+    scenario = dated_input(data)
+    week = respond(data)
+    scenario["dayTargets"]["2027-01-03"] = {"energy": dict(low="9999", high="", required=True)}
+    failure = respond(data)
+    assert failure["failedDate"] == "2027-01-03" and failure["candidates"] == []
+    assert failure["ranges"][0]["limit"] == "9999" and failure["failures"] == {"energy:low": 16}
+    assert "shopping" not in failure and "selection" not in failure
+    assert "2027-01-03" in week_action(data, week, 1)["error"]
+    scenario["mealLimits"] = [energy(high="9000")]
+    assert "2027-01-03" in respond(data)["error"]
+    scenario["dayTargets"]["2027-01-03"]["energy"]["low"] = "85,5"
+    conflict = respond(data)
+    assert set(conflict) == {"error"}
+    assert "tekrar" in conflict["error"]  # Same pear at two different weights.
+    assert "2026-12-31, 2027-01-03 · Kahvaltı" in conflict["error"]
+    assert "2 farklı içerik gerekli" in conflict["error"] and "toplam 1 farklı içerik" in conflict["error"]
+
+
+def test_week_reports_the_controlled_meal_and_capacity_without_relaxing_rules(data):
+    scenario = week_request(data)["scenario"]
+    scenario.update(mainMeal=2, maxRepeats=2)
+    original = deepcopy(data)
+    failure = respond(data)
+    assert set(failure) == {"error"}
+    assert "Hafta geneli · Akşam" in failure["error"]
+    assert "üst sınırı 2 gün" in failure["error"] and "en fazla 6" in failure["error"]
+    assert data == original
+    scenario.update(mainMeal=0, maxRepeats=4)
+    assert "2026-12-30, 2026-12-31 · Kahvaltı" in respond(data)["error"]
+    scenario["mainMeal"] = 2
+    assert len(respond(data)["candidates"]) == 7
+
+
+def test_dated_limits_validate_fixed_meals_and_ignore_replaced_common_bounds(data):
+    scenario = dated_input(data)
+    data["meals"].append(dict(name="Ek", at="10:00", lines=[dict(fdc="169118", grams="100")]))
+    scenario["slots"].append(dict(kind="locked"))
+    scenario["targets"]["energy"].update(low="1", required=True)
+    dates = ["2026-12-30", "2026-12-31", *(f"2027-01-0{i}" for i in range(1, 6))]
+    scenario["dayTargets"] = {d: {"energy": dict(low="1", high="900", required=True)} for d in dates}
+    assert len(respond(data)["candidates"]) == 7
+    del scenario["dayTargets"]["2027-01-04"]
+    error = respond(data)["error"]
+    assert "2027-01-04" in error and "Kilitli" in error
+
+
+def test_week_rejects_malformed_dates_targets_and_repeat_limits_before_opening_catalog(data, monkeypatch):
+    monkeypatch.setattr("app.services.desktop_menu.read_catalog", lambda: pytest.fail("unexpected read"))
+    scenario = dated_input(data)
+    for limit in (False, True, -1, 0, 5, 1.0, "2", None):
+        assert "tekrar" in respond(dict(data, scenario=dict(scenario, maxRepeats=limit)))["error"]
+    assert "error" in respond(dict(data, action="menu_preview"))
+    assert "yedi gün" in respond(dict(data, date="9999-12-29"))["error"]
+    for overrides in ([], None, {"2027-01-06": {}}, {"2027-1-1": {}},
+                      {"2027-01-01": {}}, {"2027-01-01": {"sodium": {}}},
+                      {"2027-01-01": {"energy": dict(low="1", required=True)}},
+                      {"2027-01-01": {"energy": dict(low="1", high="", required=1)}}):
+        assert "error" in respond(dict(data, scenario=dict(scenario, dayTargets=overrides)))
+
+
+@pytest.mark.windows_profile
+def test_dated_week_keeps_its_own_targets_offline_and_rejects_legacy_mixed_groups(data, tmp_path):
+    from app.services import workspace
+    scenario = dated_input(data)
+    client, case = clients.save_versioned(example())
+    data.update(client=client, case=case)
+    week = respond(data)
+    save = dict(data, action="menu_week_save", confirmed=True, title="Özel hafta",
+                token=week["token"], selection=week["selection"])
+    stale = deepcopy(save)
+    stale["scenario"]["dayTargets"]["2027-01-05"]["protein"]["low"] = "3"
+    assert "error" in respond(stale) and not workspace.records(client, case)
+    result = respond(save)
+    assert result["created"] and respond(save) == dict(result, created=False)
+    (tmp_path / "foods.sqlite3").rename(tmp_path / "offline.sqlite3")
+    stored = respond(dict(action="plan_week", client=client, case=case, id=result["id"]))
+    for day, candidate in zip(stored["days"], week["candidates"], strict=True):
+        assert day["date"] == candidate["date"]
+        assert day["targets"] == {t["code"]: dict(low=t["low"], high=t["high"]) for t in candidate["totals"]}
+    assert stored["days"][1]["targets"]["energy"]["low"] == scenario["dayTargets"]["2026-12-31"]["energy"]["low"]
+    rows = workspace.records(client, case)
+    legacy = [r.model_copy(update={"content": r.content.model_copy(update={
+        "note": r.content.note.split(" · Tarihe özel")[0]})}) for r in rows]
+    assert not list(workspace.weeks(legacy))
+    assert not (tmp_path / "foods.sqlite3").exists()
+
+
+def test_desktop_week_and_renewal_keep_dates_limits_totals_and_other_days(data, tmp_path):
+    path = tmp_path / "foods.sqlite3"
+    before = path.read_bytes()
+    week_request(data)
+    data["scenario"]["mealLimits"] = [energy("380", "550"), {}, {}]
+    data["scenario"]["targets"]["energy"].update(low="1300", high="2000", required=True)
+    week = respond(data)
+    assert week["checked"] == 1536 and week["distinct"] == 12
+    assert week == respond(json.loads(json.dumps(data, sort_keys=True)))
+    days = week["candidates"]
+    assert [d["date"] for d in days] == ["2026-12-30", "2026-12-31", "2027-01-01",
+                                        "2027-01-02", "2027-01-03", "2027-01-04", "2027-01-05"]
+    renewed = week_action(data, week, 6, action="menu_week_renew")
+    assert renewed["candidates"][:6] == days[:6]
+    assert renewed["candidates"][6] != days[6] and renewed["shopping"] != week["shopping"]
+    for result in (week, renewed):
+        signatures, expected = [], {}
+        for day in result["candidates"]:
+            meals = day["meals"]
+            signatures.append(tuple(frozenset(r["fdc"] for r in m["lines"]) for m in meals))
+            assert 380 <= Fraction(meals[0]["amounts"]["energy"]) <= 550
+            assert 1300 <= Fraction(day["totals"][0]["value"]) <= 2000
+            for meal in meals:
+                for row in meal["lines"]:
+                    code = row["fdc"]
+                    expected[code] = expected.get(code, 0) + Fraction(row["grams"])
+        assert len(set(signatures)) == 7
+        mains = [d["meals"][2]["lines"][0]["fdc"] for d in result["candidates"]]
+        assert all(a != b for a, b in zip(mains, mains[1:]))
+        assert {r["fdc"]: Fraction(r["grams"]) for r in result["shopping"]} == expected
+        for row in result["shopping"]:
+            assert sum(Fraction(c["grams"]) for c in row["parts"]) == Fraction(row["grams"])
+    selected = renewed["candidates"][6]
+    assert week_action(data, renewed, 6) == dict(date=selected["date"], meals=selected["meals"])
+    assert path.read_bytes() == before
+
+
+def test_week_rejects_invalid_or_stale_selection_and_catalog_changes(data):
+    week = respond(week_request(data))
+    for patch in (dict(confirmed=1), dict(selection=None), dict(selection=[0]*7),
+                  dict(selection=[True, *week["selection"][1:]]), dict(date="2027-01-01"),
+                  dict(token=""), dict(selection=week["selection"][::-1])):
+        assert "error" in week_action(data, week, 3, **patch)
+    for index in (-1, True, 7):
+        assert "error" in week_action(data, week, index, action="menu_week_renew")
+    with catalog.catalog() as db:
+        db.execute("UPDATE foods SET name='Changed' WHERE external_id='171477'")
+    for action in ("menu_week_renew", "menu_week_apply"):
+        assert "değişti" in week_action(data, week, 0, action=action)["error"]
+
+
+def test_week_explains_impossible_rotation_or_insufficient_pool(data):
+    week_request(data)
+    data["scenario"]["mainMeal"] = 0  # All breakfasts start with eggs.
+    assert "art arda" in respond(data)["error"]
+    data["scenario"]["mainMeal"] = 2
+    data["scenario"]["excluded"] = ["171477"]
+    assert "7 farklı" in respond(data)["error"]
+    data["scenario"]["targets"]["energy"].update(low="1", required=True)
+    result = respond(data)
+    assert not result["candidates"] and result["ranges"] and "shopping" not in result
+
+
+def test_week_preserves_locked_recipe_expands_exact_ingredients_and_rechecks_version(data):
+    week_request(data)
+    data["meals"].insert(1, dict(name="Ek", at="10:00", lines=[dict(recipe=1, revision=1, grams="275")]))
+    data["scenario"]["slots"].insert(1, dict(kind="locked"))
+    data["scenario"]["mainMeal"] = 3
+    week = respond(data)
+    assert all(day["meals"][1]["locked"] for day in week["candidates"])
+    salt = next(r for r in week["shopping"] if r["fdc"] == "173468")
+    assert Fraction(salt["grams"]) == 7 * Fraction(5, 6) and salt["display"] == "≈5.83"
+    assert len(salt["parts"]) == 7 and all(
+        p["recipe"] == p["revision"] == p["line"] == 1 and p["meal"] == "Ek" for p in salt["parts"])
+    with catalog.catalog() as db:
+        db.execute("UPDATE recipes SET revision=2 WHERE id=1")
+    assert "Tarif sürümü" in week_action(data, week, 2)["error"]
+
+
+def test_week_renewal_without_alternative_keeps_the_week_and_token(data):
+    week_request(data)
+    # Seven single-food dinners, with two amounts each. Fourteen amounts still give seven identities.
+    only_meal(data, [dict(PEAR, fdc=code, high="150", step="50") for code in
+                     ("169118", "171688", "171477", "173718", "173757", "170457", "168409")])
+    data["scenario"]["mainMeal"] = 0
+    week = respond(data)
+    assert week["checked"] == 14 and week["distinct"] == 7
+    attempt = week_action(data, week, 3, action="menu_week_renew")
+    assert "7 farklı içerik gerekli" in attempt["notice"] and "toplam 6 farklı içerik" in attempt["notice"]
+    assert "korundu" in attempt.pop("notice")
+    assert attempt == week
+    for invalid in (-1, True, 1, "0"):
+        data["scenario"]["mainMeal"] = invalid
+        assert "error" in respond(data)
+    data["scenario"]["mainMeal"] = 0
+    assert "error" in respond(dict(data, date="9999-12-26"))
+
+
+def test_tiny_weekly_amount_is_not_shown_as_zero(data):
+    week_request(data)
+    data["scenario"]["slots"][0]["extra"] = [[], [], [], [], [dict(PEAR, low="0,0001")]]
+    week = respond(data)
+    pear = next(r for r in week["shopping"] if r["fdc"] == PEAR["fdc"])
+    assert pear["display"] == "<0.01" and Fraction(pear["grams"]) == Fraction(7, 10000)
+
+
+@pytest.mark.windows_profile
+def test_week_cannot_cross_case_or_revision(data):
+    client, case = clients.save_versioned(example())
+    data.update(client=client, case=case)
+    week = respond(week_request(data))
+    other, revision = clients.save_versioned(example())
+    assert "error" in week_action(data, week, 0, client=other, case=revision)
+    clients.revise(client, case, example())
+    assert "sürümü değişti" in week_action(data, week, 0, action="menu_week_renew")["error"]
+
+
 def test_generate_recheck_and_editor_roundtrip_check_raw_amounts(data, tmp_path):
     path = tmp_path / "foods.sqlite3"
     before = path.read_bytes()
@@ -258,6 +814,29 @@ def test_no_false_impossibility_inside_discrete_range_and_no_change_for_empty_li
     data["scenario"]["mealLimits"] = [energy("60", "61")]
     result = respond(data)
     assert not result["candidates"] and not result["ranges"] and result["violations"] == 2
+    assert not result["separate"]
+    assert result["gaps"] == [dict(meal=1, code="energy", unit="kcal", low="60", high="61", below=1, above=1)]
+
+
+def test_joint_constraints_are_distinguished_from_skipped_portions_and_missing_data(data):
+    only_meal(data, [dict(PEAR, high="150", step="50")])
+    scenario = data["scenario"]
+    scenario["targets"]["energy"].update(low="57", required=True)
+    scenario["mealLimits"] = [{"protein": dict(low="0,5", high="")}]
+    # The 100 g pear supplies 57 kcal and 0.36 g, the 150 g pear 85.5 kcal and 0.54 g.
+    result = respond(data)
+    assert result["separate"] and not result["gaps"] and not result["ranges"]
+    assert result["violations"] == 2
+    scenario["mealLimits"] = [{}]
+    scenario["targets"]["energy"].update(low="60")
+    result = respond(data)
+    assert result["gaps"] == [dict(meal=None, code="energy", unit="kcal", low="60", high="60",
+                                   below=1, above=1)]
+    with catalog.catalog() as db:
+        db.execute("""DELETE FROM food_nutrients WHERE nutrient_code='fat'
+                      AND food_id=(SELECT id FROM foods WHERE external_id='169118')""")
+    result = respond(data)
+    assert result["incomplete"] == 2 and not result.get("gaps") and not result.get("separate")
 
 
 @pytest.mark.parametrize("code", ["protein", "carb_total", "fat"])

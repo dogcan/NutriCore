@@ -16,6 +16,53 @@ from prototypes.synthetic_v3 import seed
 PASSWORD = "Kurgusal deneme 123!"
 
 
+@pytest.mark.parametrize("dated", [False, True])
+def test_desktop_week_restores_offline_with_all_contributions(tmp_path, monkeypatch, dated):
+    from app.database import usda
+    from app.services.case_view import example
+    from app.services.desktop import respond
+
+    profile, recovered = tmp_path / "before", tmp_path / "after"
+    recovered.mkdir()
+    monkeypatch.setattr(catalog, "ROOT", profile)
+    client, case = clients.save_versioned(example())
+    usda.import_usda(profile)
+    options = [dict(fdc=fdc, unit="g", low="100") for fdc in
+               ("169118", "171688", "171477", "173718", "173757", "170457", "168409")]
+    targets = {code: dict(low="100", high="", required=False)
+               for code in ("energy", "protein", "carb_total", "fat")}
+    owner = dict(client=client, case=case)
+    request = dict(owner, action="menu_week", date="2026-12-30",
+                   meals=[dict(name="Öğle", at="12:00", lines=[])],
+                   scenario=dict(reviewed=True, mainMeal=0, targets=targets,
+                                 slots=[dict(kind="custom", extra=[options])]))
+    if dated:
+        request["scenario"]["dayTargets"] = {
+            "2026-12-31": {"energy": dict(low="57", high="", required=True)}}
+    preview = respond(request)
+    if dated:
+        initial = preview
+        preview = respond(dict(request, action="menu_week_rotate", heldDates=["2026-12-31"],
+                               token=initial["token"], selection=initial["selection"]))
+        for i, (old, new) in enumerate(zip(initial["candidates"], preview["candidates"], strict=True)):
+            assert (old["meals"] == new["meals"]) == (i == 1)
+    saved = respond(dict(request, action="menu_week_save", confirmed=True, title="Yedek haftası",
+                         token=preview["token"], selection=preview["selection"]))
+    lookup = dict(owner, action="plan_week", id=saved["id"])
+    before = respond(lookup)
+    assert len(before["days"]) == len(before["shopping"]) == 7
+    for day, candidate in zip(before["days"], preview["candidates"], strict=True):
+        assert day["date"] == candidate["date"]
+        assert day["targets"]["energy"]["low"] == ("57" if dated and day["date"] == "2026-12-31" else "100")
+        assert day["totals"] == {t["code"]: t["value"] for t in candidate["totals"]}
+    archive = tmp_path / "week.ncb"
+    assert v3.export(profile / "clients.sqlite3", archive, PASSWORD) == (1, 1, 7)
+    assert v3.restore(archive, recovered / "clients.sqlite3", PASSWORD) == (1, 1, 7)
+    monkeypatch.setattr(catalog, "ROOT", recovered)
+    assert respond(lookup) == before
+    assert not (recovered / "foods.sqlite3").exists()
+
+
 @pytest.mark.parametrize("version", [1, 2, 3])
 def test_desktop_portable_roundtrip(tmp_path, monkeypatch, version):
     from app.database import client_migrations

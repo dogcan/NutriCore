@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 
-const writeActions = new Set(['save', 'update', 'plan_save', 'plan_restore', 'lab_save', 'followup_save',
+const writeActions = new Set(['save', 'update', 'plan_save', 'plan_restore', 'menu_week_save', 'lab_save', 'followup_save',
   'backup_export', 'backup_restore', 'backup_policy', 'backup_extract', 'backup_prepare_v3',
   'case_draft_save', 'case_draft_delete'])
 let writes = 0

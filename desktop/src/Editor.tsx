@@ -89,13 +89,18 @@ function Totals({report, meals}:{report:Report, meals:Meal[]}) {
   </section>
 }
 
-type Step = {meals:Meal[], target:number}
+type Step = {meals:Meal[], target:number, date?:string}
 
-export function Editor({active,onDirty}: {active:boolean, onDirty: (dirty:boolean) => void}) {
+export function Editor({active,onDirty,onBusy}: {
+  active:boolean, onDirty:(dirty:boolean)=>void, onBusy:(busy:boolean)=>void
+}) {
   const owner = useOwner()
   const [targetSource,setTargetSource] = useState<string>()
   const [generation,setGeneration] = useState(0)
-  const [saving,setSaving] = useState(false)
+  const [savingPlan,setSaving] = useState(false)
+  const [savingWeek,setSavingWeek] = useState(false)
+  const [archiveVersion,setArchiveVersion] = useState(0)
+  const saving=savingPlan || savingWeek
   const [date,setDate] = useState(()=>new Date().toLocaleDateString('sv-SE'))
   const [auto,setAuto] = useState(false)
   const [meals,setMeals] = useState<Meal[]>(() => [meal('Kahvaltı','08:00'),meal('Öğle','12:30'),meal('Akşam','19:00')])
@@ -160,29 +165,32 @@ export function Editor({active,onDirty}: {active:boolean, onDirty: (dirty:boolea
     onDirty(true)
     setMeals(step.meals)
     setTarget(step.target)
+    if (step.date!==undefined) setDate(step.date)
   }
 
-  function update(next:Meal[], field:HTMLInputElement|null=null) {
-    if (!field || typing.current !== field) setPast([...past.slice(-49),{meals,target}])
+  function update(next:Meal[], field:HTMLInputElement|null=null, nextDate?:string) {
+    if (!field || typing.current !== field)
+      setPast([...past.slice(-49),{meals,target,date:nextDate===undefined ? undefined : date}])
     typing.current = field
     setFuture([])
-    apply({meals:next,target:next.some(m => m.id===target) ? target : next[0].id})
+    apply({meals:next,target:next.some(m => m.id===target) ? target : next[0].id,date:nextDate})
   }
 
   function travel(redo:boolean) {
     const step = (redo ? future : past).at(-1)
     if (!step || saving || dragging !== undefined) return
     typing.current = null
-    setPast(redo ? [...past,{meals,target}] : past.slice(0,-1))
-    setFuture(redo ? future.slice(0,-1) : [...future,{meals,target}])
+    const current={meals,target,date:step.date===undefined ? undefined : date}
+    setPast(redo ? [...past,current] : past.slice(0,-1))
+    setFuture(redo ? future.slice(0,-1) : [...future,current])
     apply(step)
   }
 
-  function useAlternative(entries:GeneratedMeal[]) {
+  function useAlternative(entries:GeneratedMeal[], day?:string) {
     update(meals.map((m,i)=>entries[i].locked ? m : {
       ...m, lines:entries[i].lines.map((line,j)=>
         entries[i].changedRow!==undefined && entries[i].changedRow!==j ? m.lines[j] : {...line,id:++counter})
-    }))
+    }),null,day)
     setTerm('')
   }
 
@@ -248,11 +256,12 @@ export function Editor({active,onDirty}: {active:boolean, onDirty: (dirty:boolea
       <button disabled={saving} onClick={() => { const m=meal('Ara öğün'); update([...meals,m]); setTarget(m.id) }}><Plus/>Öğün ekle</button>
     </div>
     {owner ? <PlanArchive owner={owner} meals={meals} load={load} onEdit={()=>onDirty(true)} busy={saving} lock={setSaving}
-        date={date} setDate={setDate} auto={auto} setAuto={setAuto}/>
+        date={date} setDate={setDate} auto={auto} setAuto={setAuto} archiveVersion={archiveVersion}/>
       : <p className="muted mb-5">Oturum taslağı · Kalıcı kayıt için v3 danışanı aç. Geçişte taslak silinir.</p>}
     <fieldset key={generation} disabled={saving} className="min-w-0">
-    {active && !saving && !owner?.blocked && dragging===undefined &&
+    {active && !savingPlan && (!owner?.blocked || savingWeek) && dragging===undefined &&
       <MenuGenerator key={JSON.stringify([meals,owner?.client,owner?.case,date,auto])}
+        lockWeek={value=>{setSavingWeek(value);onBusy(value)}} savedWeek={()=>setArchiveVersion(v=>v+1)}
         meals={meals} date={date} auto={auto} apply={useAlternative}/>}
     <section className="mb-5">
       <div className="flex items-end gap-4">

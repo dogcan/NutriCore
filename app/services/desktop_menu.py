@@ -1,10 +1,14 @@
 """Stateless, read-only daily alternatives for the desktop teaching editor."""
+from contextlib import contextmanager
 from dataclasses import asdict, replace
+from datetime import timedelta
 from decimal import Decimal
 from hashlib import sha256
 import json
 import sqlite3
 from time import monotonic
+
+from pydantic import ValidationError
 
 from app.clinical.laboratory import stamp
 from app.database import usda
@@ -13,11 +17,12 @@ from app.engine.daily import analyze_day
 from app.engine.menu_search import Rule, SearchControl
 from app.engine.optimization import FIELDS, parse
 from app.engine.targets import Target
-from app.services import menu_choices, menu_limits, workspace
+from app.services import desktop_week, menu_choices, menu_limits, workspace
 from app.services.desktop_plan import build_entries, target_decimal, target_rows
 from app.services.menu_builder import Food, Pattern, resolve_slots
 from app.services.menu_daily import UNITS
-from app.services.menu_preview import Request, preferred_codes, preview
+from app.services.menu_preview import Request, preferred_codes, preview, ranked_pool
+from app.services.menu_week import check_repeat_limit
 
 
 # Each group supplies one line. Amounts are fictional net grams in the catalog state.
@@ -69,7 +74,7 @@ GROUPS = {
     ),
 }
 LABELS = {fdc: label for groups in GROUPS.values() for group in groups for fdc, label, _ in group}
-VERSION = "editor-v3"
+VERSION = "editor-v4"
 
 
 def options():
@@ -130,6 +135,8 @@ def _goals(data):
     targets, rules = [], []
     for code, unit in UNITS.items():
         fields = data[code]
+        if not isinstance(fields, dict) or fields.keys() != {"low", "high", "required"}:
+            raise ValueError(f"{FIELDS[code][0]} hedef alanlarını kontrol et.")
         low = parse(fields["low"])
         high = low if fields["high"] == "" else parse(fields["high"])
         if low > high or type(fields["required"]) is not bool:
@@ -143,15 +150,53 @@ def _goals(data):
     return tuple(targets), tuple(rules)
 
 
+@contextmanager
+def _on_date(day):
+    try:
+        yield
+    except ValueError as exc:
+        if day is None:
+            raise
+        raise ValueError(f"{day} · {exc}") from exc
+
+
+def _daily_settings(scenario, start, weekly, scoped, meals):
+    base = _goals(scenario["targets"])
+    if not weekly:
+        if "dayTargets" in scenario or "maxRepeats" in scenario:
+            raise ValueError("Tarihe özel hedefler ve tekrar sınırı yalnız haftalık aramada kullanılabilir.")
+        menu_limits.check_bounds(base[1], scoped, meals)
+        return {None: base}
+    check_repeat_limit(scenario.get("maxRepeats", 4))
+    if start.toordinal() + 6 > start.max.toordinal():
+        raise ValueError("Başlangıç tarihinden itibaren yedi gün seçilebilmeli.")
+    dates = [(start + timedelta(days=i)).isoformat() for i in range(7)]
+    overrides = scenario.get("dayTargets", {})
+    if not isinstance(overrides, dict) or overrides.keys() - set(dates):
+        raise ValueError("Tarihe özel hedefler seçilen haftanın içinde olmalı.")
+    settings = {}
+    for day in dates:
+        with _on_date(day):
+            goals = base
+            if day in overrides:
+                changes = overrides[day]
+                if not isinstance(changes, dict) or not changes or changes.keys() - UNITS.keys():
+                    raise ValueError("Tarihe özel hedef ögelerini kontrol et.")
+                goals = _goals({**scenario["targets"], **changes})
+            menu_limits.check_bounds(goals[1], scoped, meals)
+            settings[day] = goals
+    return settings
+
+
 def _resolve(payload, control):
     scenario = payload["scenario"]
     if scenario.get("reviewed") is not True:
         raise ValueError("Kurgusal hedefleri, içerikleri ve miktarları doğrula.")
-    stamp(payload["date"])
-    targets, rules = _goals(scenario["targets"])
+    start = stamp(payload["date"])
     meals = payload["meals"]
     scoped = menu_limits.meal_rules(scenario["mealLimits"], meals) if "mealLimits" in scenario else ()
-    menu_limits.check_bounds(rules, scoped, meals)
+    weekly = payload["action"].startswith("menu_week")
+    settings = _daily_settings(scenario, start, weekly, scoped, meals)
     client, case = payload.get("client"), payload.get("case")
     saved = workspace.records(client, case) if client is not None or case is not None else ()
     with read_catalog() as db:
@@ -166,18 +211,23 @@ def _resolve(payload, control):
             day = analyze_day(fixed)
             nutrients = {n.code: n.value for n in day.nutrients}
             positions = ", ".join(str(i+1) for i in locked)
-            for rule in rules:
-                value = nutrients.get(rule.code)
-                name = FIELDS[rule.code][0]
-                if value is None or value.complete_amount is None:
-                    raise ValueError(f"Kilitli öğünlerde {name} verisi eksik. Öğün sırası {positions}.")
-                if rule.sign == "<=" and value.amount > rule.limit:
-                    raise ValueError(f"Kilitli öğünler ({positions}) {name} üst sınırını aşıyor. "
-                                     f"{target_decimal(value.amount)} > {rule.limit} {rule.unit}.")
             values = {i+1: {n.code: n.value.complete_amount for n in meal.nutrients}
                       for i, meal in zip(locked, day.meals, strict=True)}
-            menu_limits.check_bounds(rules, scoped, meals, values, replacements)
+            for date, (_, rules) in settings.items():
+                with _on_date(date):
+                    for rule in rules:
+                        value = nutrients.get(rule.code)
+                        name = FIELDS[rule.code][0]
+                        if value is None or value.complete_amount is None:
+                            raise ValueError(f"Kilitli öğünlerde {name} verisi eksik. Öğün sırası {positions}.")
+                        if rule.sign == "<=" and value.amount > rule.limit:
+                            raise ValueError(f"Kilitli öğünler ({positions}) {name} üst sınırını aşıyor. "
+                                             f"{target_decimal(value.amount)} > {rule.limit} {rule.unit}.")
+                    menu_limits.check_bounds(rules, scoped, meals, values, replacements)
         choices = resolve_slots(db, patterns.values())
+        names = {}
+        if weekly:
+            names = desktop_week.ingredient_names(db, (e for slot in (*choices, fixed) for e in slot))
     control.check()
     pools = dict(zip(patterns, choices, strict=True))
     for i, entry in zip(locked, fixed, strict=True):
@@ -198,10 +248,12 @@ def _resolve(payload, control):
         else:
             allowed.update((code, source) for code, source, _ in item.ingredients)
     denied = frozenset(key for key in allowed if key[0] in excluded)
-    request = Request(client or "session", case or "session", " ".join(usda.SOURCE), VERSION,
-                      slots, rules + scoped, frozenset(allowed - denied), denied, targets,
-                      preferred=frozenset(key for key in allowed if key[0] in preferred))
-    return request, locked.keys() - replacements.keys(), replacements, items.values(), measures
+    preferred_keys = frozenset(key for key in allowed if key[0] in preferred)
+    requests = {date: Request(client or "session", case or "session", " ".join(usda.SOURCE), VERSION,
+                              slots, rules + scoped, frozenset(allowed - denied), denied, targets,
+                              preferred=preferred_keys)
+                for date, (targets, rules) in settings.items()}
+    return requests, locked.keys() - replacements.keys(), replacements, items.values(), measures, names
 
 
 def _alternative(candidate, locked, replacements, original, request, measures):
@@ -241,13 +293,33 @@ def _alternative(candidate, locked, replacements, original, request, measures):
     return dict(meals=meals, totals=totals, matched=preferred_codes(candidate, request.preferred))
 
 
+def _stats(result):
+    return dict(checked=result.checked, distinct=result.distinct, incomplete=result.incomplete,
+                violations=result.violations, failures=dict(result.failures))
+
+
 def _generate(payload):
-    applying = payload["action"] == "menu_apply"
+    weekly = payload["action"].startswith("menu_week")
+    saving = payload["action"] == "menu_week_save"
+    if saving and (payload.get("confirmed") is not True or not payload.get("client") or not payload.get("case")):
+        raise ValueError("Haftayı kaydetmek için v3 danışanı ve açık onay gerekli.")
+    applying = payload["action"] in ("menu_apply", "menu_week_apply")
     if applying and (payload.get("confirmed") is not True or type(payload.get("index")) is not int):
         raise ValueError("Alternatif seçimi ve açık onay gerekli.")
     control = SearchControl(deadline=monotonic() + 10)
-    request, locked, replacements, items, measures = _resolve(payload, control)
-    result = preview(request, control=control)
+    requests, locked, replacements, items, measures, names = _resolve(payload, control)
+    cache, results = {}, {}
+    for date, request in requests.items():
+        key = request.targets, request.rules
+        if key not in cache:
+            cache[key] = (ranked_pool if weekly else preview)(request, control=control)
+        results[date] = cache[key]
+        if not cache[key].candidates:
+            break
+    # For an empty search explain the first failing day only.
+    failed = next((d for d, result in results.items() if not result.candidates), None)
+    result = results[failed] if failed else next(iter(results.values()))
+    request = result.request
     removed, reasons = set(), set()
     for issue in result.rejected:
         if issue.reason != "excluded":
@@ -260,23 +332,39 @@ def _generate(payload):
             raise ValueError(f"Kilitli satır dışlanan besini içeriyor. {detail}")
         removed.add((issue.meal, issue.option))
         reasons.add(detail)
-    candidates = [_alternative(c, locked, replacements, payload["meals"], request, measures)
-                  for c in result.candidates]
-    ranges = (menu_limits.available_ranges(request, removed, control)
-              if not candidates and result.checked and not applying else [])
+
+    def render(candidate, daily=request):
+        return _alternative(candidate, locked, replacements, payload["meals"], daily, measures)
+
     # The Python process is short-lived. Check all inputs, including unselected
     # catalog items, across calls. The digest is a change detector, not authority.
     state = [VERSION, request.client, request.case, payload["date"], payload["meals"], payload["scenario"],
-             [asdict(item) for item in items], candidates]
-    token = sha256(json.dumps(state, sort_keys=True, default=str).encode()).hexdigest()
+             [asdict(item) for item in items]]
+
+    def digest(output):
+        return sha256(json.dumps([*state, output], sort_keys=True, default=str).encode()).hexdigest()
+
+    stats = dict(removed=len(removed), reasons=sorted(reasons), **_stats(result))
+    if failed:
+        if payload["action"] != "menu_week":
+            raise ValueError(f"{failed} için aday kalmadı. Haftayı yeniden oluştur.")
+        stats["failedDate"] = failed
+    elif weekly:
+        week = desktop_week.generate(payload, results, render, digest, names, LABELS, control)
+        if len(cache) > 1:
+            stats["dailyStats"] = {d: _stats(r) for d, r in results.items()}
+        return week if applying or saving or payload["action"] == "menu_week_purchase" else dict(week, **stats)
+    candidates = [render(c) for c in result.candidates]
+    ranges = (menu_limits.available_ranges(request, removed, control)
+              if not candidates and result.checked and not applying else [])
+    token = digest(candidates)
     control.check()
     if applying:
         if token != payload.get("token") or not 0 <= payload["index"] < len(candidates):
             raise ValueError("Önizleme veya katalog değişti. Adayları yeniden oluştur.")
         return {"meals": candidates[payload["index"]]["meals"]}
-    return dict(token=token, candidates=candidates, checked=result.checked, distinct=result.distinct,
-                removed=len(removed), reasons=sorted(reasons), ranges=ranges,
-                incomplete=result.incomplete, violations=result.violations, failures=dict(result.failures))
+    return dict(token=token, candidates=candidates, ranges=ranges, **stats,
+                **menu_limits.failed_intervals(request.rules, result))
 
 
 def handle(payload):
@@ -290,6 +378,8 @@ def handle(payload):
         return _generate(payload)
     except TimeoutError:
         return {"error": "Arama süresi doldu. Seçenekleri azaltıp yeniden dene."}
+    except ValidationError:
+        return {"error": "Menü veya kayıt bilgileri doğrulanamadı."}
     except ValueError as exc:
         return {"error": str(exc)}
     except (KeyError, IndexError, TypeError, AttributeError, ArithmeticError, OSError, sqlite3.Error):

@@ -2,12 +2,17 @@ import {useLayoutEffect, useRef, useState} from 'react'
 import {ArrowRight, Check, LockKeyhole, Utensils} from 'lucide-react'
 import {message, request, useOwner} from './api'
 import type {Meal} from './Editor'
+import {WeekShopping, type Ingredient, type Purchase} from './WeekShopping'
+import {WeekChanges, type Renewal} from './WeekChanges'
+import {decimal, labels, summaryNumber} from './menuNumbers'
 import {Additions, FoodList, measureText, type CatalogItem, type Measure, type Portion} from './MenuChoices'
 
 type Choice = {key:string, name:string, fdc:string, grams:string}
 type Options = Record<string,Choice[][]>
 type Slot = {kind:string, choices:string[], extra:Portion[][], row?:number}
 type Goal = {low:string, high:string, required:boolean}
+type Goals = Record<string,Goal>
+type Overrides = Record<string,Goals>
 type Limits = Record<string,{low:string, high:string}>
 type Span = {meal:number|null,code:string,unit:string,low:string,high:string,sign:string,limit:string}
 type Total = {code:string, unit:string, value:string, status:string, difference:string}
@@ -17,29 +22,82 @@ export type GeneratedMeal = {
   amounts?:Record<string,string>,
   lines:{fdc?:string, recipe?:number, revision?:number, name:string, original:string, grams:string}[]
 }
-type Preview = {
-  token:string, checked:number, distinct:number, violations:number, incomplete:number,
-  failures:Record<string,number>, candidates:{meals:GeneratedMeal[], totals:Total[], matched:string[]}[]
+type Stats = {checked:number, distinct:number, violations:number, incomplete:number, failures:Record<string,number>}
+export type Preview = Stats & {
+  token:string, dailyStats?:Record<string,Stats>, failedDate?:string,
+  candidates:{meals:GeneratedMeal[], totals:Total[], matched:string[], date?:string}[]
+  selection?:number[], shopping?:Ingredient[], notice?:string
   removed:number, reasons:string[], ranges?:Span[]
+  separate?:boolean, gaps?:(Omit<Span,'sign'|'limit'> & {below:number,above:number})[]
 }
-type Props = {meals:Meal[], date:string, auto:boolean, apply:(next:GeneratedMeal[])=>void}
-const labels:Record<string,string> = {energy:'Enerji',protein:'Protein',carb_total:'Toplam KH',fat:'Yağ'}
-const decimal = (value:string)=>value.replace('.',',')
+type Props = {
+  meals:Meal[], date:string, auto:boolean, apply:(next:GeneratedMeal[],day?:string)=>void,
+  lockWeek:(value:boolean)=>void, savedWeek:()=>void
+}
 const fmt = (value:number)=>value.toLocaleString('tr-TR')
-const display = new Intl.NumberFormat('tr-TR',{maximumFractionDigits:4})
-
-function summaryNumber(text:string) {
-  const value = Number(text)
-  if (!Number.isFinite(value) || (value===0 && /[1-9]/.test(text.split(/[Ee]/)[0]))) return decimal(text)
-  if (value!==0 && Math.abs(value)<0.0001) return decimal(value.toExponential(2))
-  return display.format(value)
-}
 
 function goals(example=false):Record<string,Goal> {
   const values = [['1750',''],['80','90'],['220','225'],['55','60']]
   return Object.fromEntries(Object.keys(labels).map((code,i)=>[code,{
     low:example ? values[i][0] : '', high:example ? values[i][1] : '', required:false
   }]))
+}
+
+function weekDates(start:string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) return []
+  const first=Date.parse(start+'T00:00:00Z')
+  if (!Number.isFinite(first) || first+6*86400000>Date.UTC(9999,11,31)) return []
+  return Array.from({length:7},(_,i)=>new Date(first+i*86400000).toISOString().slice(0,10))
+}
+
+function GoalRow({code,goal,change,day}:{code:string,goal:Goal,change:(g:Goal)=>void,day?:string}) {
+  const label=(day ? day+' ' : '')+labels[code]
+  return <div className="generator-goal">
+    <strong>{labels[code]} ({code==='energy'?'kcal':'g'})</strong>
+    <input aria-label={label+' hedefi'} placeholder="Hedef / alt" inputMode="decimal" value={goal.low}
+      onChange={e=>change({...goal,low:e.target.value})}/>
+    <input aria-label={label+' üst değeri'} placeholder="Üst" inputMode="decimal" value={goal.high}
+      onChange={e=>change({...goal,high:e.target.value})}/>
+    <label><input type="checkbox" aria-label={label+' zorunlu'} checked={goal.required}
+      onChange={e=>change({...goal,required:e.target.checked})}/>Zorunlu</label>
+  </div>
+}
+
+function DayGoals({dates,targets,values,change}:{
+  dates:string[],targets:Goals,values:Overrides,change:(v:Overrides)=>void
+}) {
+  const [selected,select] = useState('')
+  const day=dates.includes(selected) ? selected : dates[0]
+  if (!day) return <p role="alert">Yedi günlük aralık için geçerli bir başlangıç tarihi seç.</p>
+  const current=values[day] ?? {}
+  const custom=dates.filter(d=>values[d])
+  const outside=Object.keys(values).length-custom.length
+  function edit(code:string,goal?:Goal) {
+    const next={...values,[day]:{...current}}
+    if (goal) next[day][code]=goal
+    else delete next[day][code]
+    if (!Object.keys(next[day]).length) delete next[day]
+    change(next)
+  }
+  return <div className="metric text-sm mt-4">
+    <label className="flex-wrap"><strong>Tarihe özel hedefler</strong>
+      <select className="w-48" value={day} onChange={e=>select(e.target.value)}>
+        {dates.map(d=><option key={d} value={d}>{d}{values[d] && ' · Özel'}</option>)}
+      </select>
+    </label>
+    <p className="my-2">Seçtiğin ögeler yalnız bu tarih için değişir. İşareti kaldırınca ortak hedef geçerli olur.</p>
+    <div className="flex flex-wrap gap-3 mb-2">{Object.keys(targets).map(code=>
+      <label key={code}><input type="checkbox" aria-label={labels[code]+' için güne özel hedef'}
+        checked={!!current[code]} onChange={e=>edit(code,e.target.checked ? targets[code] : undefined)}/>
+        {labels[code]}</label>)}</div>
+    {Object.keys(targets).map(code=>current[code] && <GoalRow key={code} code={code} day={day}
+      goal={current[code]} change={goal=>edit(code,goal)}/>)}
+    {custom.map(d=><p className="mt-2 wrap-anywhere" key={d}><strong>{d}</strong>
+      {Object.entries(values[d]).map(([code,g])=><span key={code}> · {labels[code]} {decimal(g.low) || '…'}
+        {g.high && '–'+decimal(g.high)} {code==='energy'?'kcal':'g'}{g.required && ' (zorunlu)'}</span>)}</p>)}
+    {!!outside && <p className="mt-2">{outside} tarih bu haftanın dışında. Bu hedefler aramaya katılmaz.</p>}
+    {!!Object.keys(values).length && <button type="button" onClick={()=>change({})}>Tüm özel hedefleri temizle</button>}
+  </div>
 }
 
 function selection(options:Options, kind:string):Slot {
@@ -77,16 +135,28 @@ function boundText({low,high}:Limits[string]) {
   return low===high ? decimal(low) : decimal(low)+'–'+decimal(high)
 }
 
-export function MenuGenerator({meals,date,auto,apply}:Props) {
+export function MenuGenerator({meals,date,auto,apply,lockWeek,savedWeek}:Props) {
   const owner = useOwner()
   const [options,setOptions] = useState<Options>()
   const [slots,setSlots] = useState<Slot[]>([])
   const [excluded,setExcluded] = useState<CatalogItem[]>([])
   const [preferred,setPreferred] = useState<CatalogItem[]>([])
   const [targets,setTargets] = useState(()=>goals())
+  const [weekly,setWeekly] = useState(false)
+  const [start,setStart] = useState(date)
+  const dates=weekDates(start)
+  const [dayTargets,setDayTargets] = useState<Overrides>({})
+  const [maxRepeats,setMaxRepeats] = useState(4)
+  const [heldDates,setHeldDates] = useState<string[]>([])
+  const [title,setTitle] = useState('Haftalık menü')
+  const [savedWeeks,setSavedWeeks] = useState<Record<string,string>>({})
+  const [writing,setWriting] = useState(false)
+  const [mainMeal,setMainMeal] = useState(()=>meals.findIndex(m=>m.name==='Akşam'))
   const [mealLimits,setMealLimits] = useState<Limits[]>(()=>meals.map(()=>({})))
   const [reviewed,setReviewed] = useState(false)
   const [result,setResult] = useState<Preview>()
+  const [renewal,setRenewal] = useState<Renewal>()
+  const saved = result && savedWeeks[result.token]
   const [index,setIndex] = useState(0)
   const [busy,setBusy] = useState('')
   const [error,setError] = useState('')
@@ -94,11 +164,18 @@ export function MenuGenerator({meals,date,auto,apply}:Props) {
   // Editor remounts this panel when the case, date, meals or draft mode changes.
   useLayoutEffect(()=>()=>{serial.current++},[])
 
-  function clear() {
+  function cancelPending() {
     serial.current++
     setBusy('')
     setError('')
+  }
+
+  function clear() {
+    cancelPending()
     setResult(undefined)
+    setRenewal(undefined)
+    setHeldDates([])
+    setSavedWeeks({})
     setReviewed(false)
     setIndex(0)
   }
@@ -124,55 +201,103 @@ export function MenuGenerator({meals,date,auto,apply}:Props) {
     clear()
     setSlots(slots.map((slot,j)=>i===j ? next : slot))
   }
-  function changeGoal(code:string,patch:Partial<Goal>) {
-    clear()
-    setTargets({...targets,[code]:{...targets[code],...patch}})
-  }
-
   const candidate = result?.candidates[index]
+  const selectedDate = candidate?.date ?? ''
+  const held = heldDates.includes(selectedDate)
+  const stats = (candidate?.date && result?.dailyStats?.[candidate.date]) || result
   const notice = auto ? 'Otomatik taslak açık. Değişiklik korumalı taslağa yazılacak.'
     : owner ? 'Kalıcı kayıt için ayrıca kaydet.' : 'Değişiklik yalnız bu oturumda kalır.'
 
-  async function run(accept:boolean) {
-    if (busy || !reviewed) return
-    if (accept && (!candidate || !window.confirm(
-      `Alternatif ${index+1} kilitsiz satırların yerine uygulansın mı? ${notice}`))) return
-    const id = ++serial.current
+  function searchInput() {
     const settings = slots.map(slot=>({...slot,extra:slot.extra.map(group=>group.map(
       ({fdc,recipe,revision,unit,measure,low,high,step})=>({fdc,recipe,revision,unit,measure,low,high,step})))}))
-    const input = {client:owner?.client,case:owner?.case,date,meals,
-      scenario:{reviewed,targets,mealLimits,slots:settings,excluded:excluded.map(item=>item.fdc),preferred:preferred.map(item=>item.fdc)}}
+    return {client:owner?.client,case:owner?.case,date:weekly?start:date,meals,
+      scenario:{reviewed,targets,mealLimits,slots:settings,
+        ...(weekly ? {mainMeal,maxRepeats,dayTargets:Object.fromEntries(dates.filter(d=>dayTargets[d]).map(d=>[d,dayTargets[d]]))} : {}),
+        excluded:excluded.map(item=>item.fdc),preferred:preferred.map(item=>item.fdc)}}
+  }
+
+  async function run(mode:'preview'|'apply'|'renew'|'rotate'|'save') {
+    const accept=mode==='apply'
+    const renew=mode==='renew' || mode==='rotate'
+    const save=mode==='save'
+    if (busy || !reviewed) return
+    if (save && (!weekly || !owner || !result?.selection || !title.trim() || saved || !window.confirm(
+      `${owner.name} · ${title.trim()} · ${start} – ${result.candidates[6].date}\nYedi gün ayrı planlar olarak arşive eklensin mi? Mevcut planlar ve açık taslak korunacak.`))) return
+    if (accept && (!candidate || !window.confirm(
+      weekly ? `Plan tarihi ${candidate.date} olsun ve yalnız bu günün kilitsiz satırları uygulansın mı? Haftalık önizleme kapanacak. ${notice}`
+        : `Alternatif ${index+1} kilitsiz satırların yerine uygulansın mı? ${notice}`))) return
+    const id = ++serial.current
+    const input = searchInput()
+    const selected = {index,token:result?.token,selection:result?.selection}
     setError('')
-    setBusy(accept?'Seçim yeniden doğrulanıyor…':'Menüler karşılaştırılıyor…')
+    setBusy(save?'Yedi gün doğrulanıp kaydediliyor…':accept?'Seçim yeniden doğrulanıyor…':
+      mode==='rotate'?'Serbest günler yenileniyor…':renew?'Gün yenileniyor…':'Menüler karşılaştırılıyor…')
     try {
-      if (accept) {
-        const next = await request<{meals:GeneratedMeal[]}>('menu_apply',
-          {...input,confirmed:true,index,token:result!.token})
-        if (id===serial.current) apply(next.meals)
+      if (save) {
+        setWriting(true)
+        lockWeek(true)
+        const response=await request<{id:string,created:boolean}>('menu_week_save',
+          {...input,...selected,title:title.trim(),confirmed:true})
+        savedWeek()
+        if (id===serial.current && result) setSavedWeeks({...savedWeeks,
+          [result.token]:response.created?'Yedi gün kaydedildi.':'Bu hafta zaten kayıtlı.'})
+      } else if (accept) {
+        const next = await request<{meals:GeneratedMeal[],date?:string}>(weekly?'menu_week_apply':'menu_apply',
+          {...input,...selected,confirmed:true})
+        if (id===serial.current) apply(next.meals,next.date)
       } else {
-        const data = await request<Preview>('menu_preview',input)
-        if (id===serial.current) {setResult(data);setIndex(0)}
+        const data = renew ? await request<Preview>(mode==='rotate'?'menu_week_rotate':'menu_week_renew',
+          {...input,...selected,heldDates})
+          : await request<Preview>(weekly?'menu_week':'menu_preview',input)
+        if (id===serial.current) {
+          if (renew && result && data.token!==result.token) setRenewal({other:result,undone:false})
+          setResult(data)
+          if (!renew) setIndex(0)
+        }
       }
     } catch (e) {
       if (id===serial.current) {clear();setError(message(e))}
     } finally {
+      if (save) {setWriting(false);lockWeek(false)}
       if (id===serial.current) setBusy('')
     }
   }
 
   return <section className="generator mb-5">
     <details onToggle={e=>{
-      if (e.currentTarget!==e.target) return
+      if (e.currentTarget!==e.target || writing) return
       if (e.currentTarget.open) void load()
       else clear()
     }}>
       <summary><Utensils size={17} className="inline mr-2"/>Günlük menü oluştur
-        <span className="ml-3 muted font-normal text-sm">Kurgusal örnek · En fazla 3 alternatif</span>
+        <span className="ml-3 muted font-normal text-sm">Kurgusal örnek · Günlük veya haftalık</span>
       </summary>
       {options && <>
-        <p className="muted mt-3 text-sm">{date} · USDA SR Legacy 2018-04 · Net gramlar kullanılır.
+        <p className="muted mt-3 text-sm">{weekly?start:date} · USDA SR Legacy 2018-04 · Net gramlar kullanılır.
           Hastalık profili, alerjen ve çapraz temas denetimi yoktur.</p>
         <fieldset disabled={!!busy} className="min-w-0">
+          <label className="mt-4"><input type="checkbox" checked={weekly}
+            onChange={e=>{clear();setWeekly(e.target.checked)}}/>Haftalık menü oluştur</label>
+          {weekly && <div className="metric mt-3 text-sm">
+            <div className="flex flex-wrap gap-3">
+              <label>Hafta başlangıcı<input className="w-44" type="date" value={start}
+                onChange={e=>{clear();setStart(e.target.value)}}/></label>
+              <label>Tekrar denetimi<select className="w-44" value={mainMeal}
+                onChange={e=>{clear();setMainMeal(Number(e.target.value))}}>
+                <option value={-1} disabled>Öğün seç</option>
+                {meals.map((m,i)=><option key={m.id} value={i}>{i+1}. {m.name}</option>)}
+              </select></label>
+              <label>Haftalık tekrar üst sınırı<select className="w-32" value={maxRepeats}
+                onChange={e=>{clear();setMaxRepeats(Number(e.target.value))}}>
+                {[1,2,3,4].map(n=><option key={n} value={n}>En çok {n} gün</option>)}
+              </select></label>
+            </div>
+            <p>Öğün seçenekleri, sınırları ve kilitler ortaktır. Aşağıda günlere ayrı hedef verebilirsin.
+              Yedi farklı içerik gerekir. Üst sınır, seçilen öğünün ilk satırındaki her besin veya tarif için geçerlidir.
+              Aynı besin veya tarif bu satırda iki gün üst üste gelemez.
+              Sadece gramı değiştirmek yeni içerik sayılmaz.</p>
+          </div>}
           <h3 className="mt-4">Öğünler ve izinli miktarlar</h3>
           <p className="text-sm mb-3">Dolu öğünler başlangıçta kilitli. Diğerlerinde her gruptan bir seçenek alınır.
             Öğün adını ve saatini editörden değiştirirsen bu panel sıfırlanır.</p>
@@ -233,40 +358,43 @@ export function MenuGenerator({meals,date,auto,apply}:Props) {
           <FoodList items={excluded} change={items=>{clear();setExcluded(items)}}/>
           <FoodList prefer items={preferred} change={items=>{clear();setPreferred(items)}}/>
           <div className="flex flex-wrap justify-between items-center gap-2 mt-5">
-            <h3>Günlük arama hedefleri</h3>
+            <h3>{weekly?'Ortak günlük hedefler':'Günlük arama hedefleri'}</h3>
             <button type="button" onClick={()=>{clear();setTargets(goals(true))}}>Örnek hedefleri doldur</button>
           </div>
           <p className="text-sm my-2">Öncelik yukarıdan aşağıya. Üst değeri boş bırakırsan tek değer kullanılır.
             Zorunlu aralığın iki ucu dahildir. Diğer hedefler sıralamayı belirler.
-            Bu hedefler arşivdeki hedefleri değiştirmez ve kaydedilmez.</p>
-          {Object.entries(targets).map(([code,g])=><div key={code} className="generator-goal">
-            <strong>{labels[code]} ({code==='energy'?'kcal':'g'})</strong>
-            <input aria-label={labels[code]+' hedefi'} placeholder="Hedef / alt" inputMode="decimal" value={g.low}
-              onChange={e=>changeGoal(code,{low:e.target.value})}/>
-            <input aria-label={labels[code]+' üst değeri'} placeholder="Üst" inputMode="decimal" value={g.high}
-              onChange={e=>changeGoal(code,{high:e.target.value})}/>
-            <label><input type="checkbox" aria-label={labels[code]+' zorunlu'} checked={g.required}
-              onChange={e=>changeGoal(code,{required:e.target.checked})}/>Zorunlu</label>
-          </div>)}
+            {weekly?' Haftayı kaydedersen her günün karşılaştırma hedefleri o günle saklanır.':
+              ' Bu hedefler arşivdeki hedefleri değiştirmez ve kaydedilmez.'}</p>
+          {Object.entries(targets).map(([code,g])=><GoalRow key={code} code={code} goal={g}
+            change={goal=>{clear();setTargets({...targets,[code]:goal})}}/>)}
+          {weekly && <DayGoals dates={dates} targets={targets} values={dayTargets}
+            change={next=>{clear();setDayTargets(next)}}/>}
           <label className="my-4"><input type="checkbox" checked={reviewed}
             onChange={e=>{clear();setReviewed(e.target.checked)}}/>
             Kurgusal hedefleri, izinli besin ve miktarları, kilitleri, alerji ve intoleransları kontrol ettim.
           </label>
-          {!result && <button className="primary" type="button" disabled={!reviewed}
-            onClick={()=>run(false)}>Alternatifleri oluştur <ArrowRight/></button>}
+          {!result && <button className="primary" type="button" disabled={!reviewed || (weekly && (!dates.length || mainMeal<0))}
+            onClick={()=>run('preview')}>{weekly?'Haftayı oluştur':'Alternatifleri oluştur'} <ArrowRight/></button>}
         </fieldset>
       </>}
       {busy && <div role="status" className="flex items-center gap-3 mt-3">{busy}
-        <button type="button" onClick={clear}>Vazgeç</button></div>}
+        {!writing && <button type="button" onClick={result?.selection ? cancelPending : clear}>Vazgeç</button>}</div>}
       {error && <p className="mt-3" role="alert">{error}</p>}
-      {result && <div className="mt-4 text-sm" aria-live="polite">
+      {result && stats && <div className="mt-4 text-sm" aria-live="polite">
         {!!result.removed && <div className="mb-2">
           <strong>{fmt(result.removed)} öğün seçeneği dışlama nedeniyle aramadan çıkarıldı.</strong>
           {result.reasons.map(detail=><p key={detail}>{detail}</p>)}
         </div>}
-        <p>{fmt(result.checked)} birleşim · {fmt(result.incomplete)} eksik veri · {fmt(result.violations)} sınır ihlali
-          {' · '}<strong>{fmt(result.distinct)} farklı içerik</strong></p>
+        {result.failedDate && <p role="alert"><strong>{result.failedDate}</strong> için uygun aday bulunamadı. Hafta oluşturulmadı.</p>}
+        <p>{weekly && (result.failedDate ?? candidate?.date)+' · '}{fmt(stats.checked)} birleşim · {fmt(stats.incomplete)} eksik veri · {fmt(stats.violations)} sınır ihlali
+          {' · '}<strong>{fmt(stats.distinct)} farklı içerik</strong></p>
         {!candidate && <p className="mt-2">Bu seçeneklerle uygun aday yok. Zorunlu sınırları ve içerikleri kontrol et.</p>}
+        {result.separate && <p className="my-2">Verileri tam olan birleşimlerde her zorunlu aralık ayrı ayrı
+          karşılanıyor. Tümünü aynı anda karşılayan bir gün yok.</p>}
+        {result.gaps?.map(g=><p className="my-2" key={g.code+':'+g.meal}>
+          {g.meal ? meals[g.meal-1].name : 'Gün'} · {labels[g.code]} · {boundText(g)} {g.unit} için
+          uygun miktar yok. Verileri tam olan birleşimlerin {fmt(g.below)} tanesi altta, {fmt(g.above)} tanesi üstte kalıyor.
+        </p>)}
         {!!result.ranges?.length && <div className="my-3">
           <strong>Seçeneklerin karşılayamadığı sınırlar</strong>
           {result.ranges.map(r=><p key={r.code+':'+r.meal}>
@@ -275,20 +403,44 @@ export function MenuGenerator({meals,date,auto,apply}:Props) {
           </p>)}
           <p className="muted">Dışlamalardan sonra her öge ayrı hesaplandı. Ara değerlerin hepsi seçilemeyebilir.</p>
         </div>}
-        {Object.entries(result.failures).map(([key,n])=>{
+        {Object.entries(stats.failures).map(([key,n])=>{
           const [code,side,third] = key.split(':')
           const missing=code==='eksik'
           const meal=Number(missing ? side : third)
           return <p key={key} className="muted">{meal ? meals[meal-1].name : 'Gün'} · {labels[missing ? third : code]}
             {' '}{missing?'eksik':side==='low'?'altında':'üstünde'} · {fmt(n)}</p>
         })}
-        {Object.keys(result.failures).length>1 && <p className="muted">Bir birleşim birden fazla satırda sayılabilir.</p>}
+        {Object.keys(stats.failures).length>1 && <p className="muted">Bir birleşim birden fazla satırda sayılabilir.</p>}
         {candidate && <>
           <p className="muted">Yalnız gramları değişen menüler tek içerik sayılır. Her içerikten en yakın aday tutulur.</p>
           <div className="flex gap-2 flex-wrap my-3">
             {result.candidates.map((c,i)=><button key={i} type="button" disabled={!!busy} aria-pressed={i===index}
-              onClick={()=>setIndex(i)}>Alternatif {i+1} · {summaryNumber(c.totals[0].value)} kcal</button>)}
+              onClick={()=>setIndex(i)}>{weekly?c.date:'Alternatif '+(i+1)} · {summaryNumber(c.totals[0].value)} kcal
+              {c.date && heldDates.includes(c.date) && <span> · Sabit</span>}</button>)}
           </div>
+          {weekly && <>
+            <h3>{candidate.date} · {candidate.meals[mainMeal].lines[0].name}</h3>
+            <div className="flex flex-wrap gap-3 items-center my-2">
+              <label><input type="checkbox" disabled={!!busy} checked={held} onChange={e=>{
+                setHeldDates(e.target.checked ? [...heldDates,selectedDate] : heldDates.filter(d=>d!==selectedDate))
+                if (result.notice) setResult({...result,notice:undefined})
+              }}/>Bu günü sabit tut</label>
+              <button type="button" disabled={!!busy || held} onClick={()=>run('renew')}>Yalnız bu günü yenile</button>
+              <button type="button" disabled={!!busy || heldDates.length===7}
+                onClick={()=>run('rotate')}>Serbest günleri yenile ({7-heldDates.length})</button>
+            </div>
+            <p className="muted">{heldDates.length===7 ? 'Yenilemek için en az bir günü serbest bırak.' :
+              'Toplu yenilemede her serbest tarihin içeriği değişir. Menü başka bir tarihe taşınabilir. Tümü değişemezse hafta korunur.'}</p>
+            {result.notice && <p role="status">{result.notice}</p>}
+            {renewal && <WeekChanges current={result} renewal={renewal} heldDates={heldDates} busy={!!busy}
+              swap={()=>{
+                setResult({...renewal.other,notice:renewal.undone ? 'Yenileme yinelendi.' : 'Son yenileme geri alındı.'})
+                setRenewal({other:result,undone:!renewal.undone})
+              }}/>}
+            {result.shopping && <WeekShopping rows={result.shopping} scope={result.token} disabled={!!busy}
+              calculate={basis=>request<Purchase>('menu_week_purchase',
+                {...searchInput(),token:result.token,selection:result.selection,basis})}/>}
+          </>}
           <div className="generator-results">
             {candidate.meals.map((entry,i)=><div className="metric" key={i}>
               <strong>{entry.at} · {entry.name}</strong>
@@ -315,7 +467,7 @@ export function MenuGenerator({meals,date,auto,apply}:Props) {
           <table className="w-full text-left mt-4">
             <thead><tr><th>Öge</th><th>Hedef</th><th>Toplam</th><th>Durum</th><th>Fark</th></tr></thead>
             <tbody>{candidate.totals.map(t=>{
-              const goal=targets[t.code]
+              const goal=(candidate.date && dayTargets[candidate.date]?.[t.code]) || targets[t.code]
               return <tr key={t.code}><th>{labels[t.code]}</th>
                 <td>{decimal(goal.low)}{goal.high && '–'+decimal(goal.high)} {t.unit}
                   {goal.required && <small className="block">Zorunlu</small>}</td>
@@ -325,10 +477,22 @@ export function MenuGenerator({meals,date,auto,apply}:Props) {
           </table>
           <p className="muted text-xs mb-4 mt-2">Tabloda en fazla dört ondalık gösterilir. Sınırlar yuvarlamadan önce denetlenir.
             Toplam ve farkın ayrıntısını görmek için değerin üzerine gel.</p>
+          {weekly && owner && <div className="metric my-3">
+            <h4>Haftayı arşivle</h4>
+            <p className="my-2">Yedi günlük plan ve karşılaştırma hedefleri saklanır. Arama seçenekleri,
+              kilitler ve zorunluluk ayarları saklanmaz. Açık taslak değişmez.</p>
+            <label>Hafta başlığı<input value={title} maxLength={100} disabled={!!busy}
+              onChange={e=>{setTitle(e.target.value);setSavedWeeks({})}}/></label>
+            <button type="button" disabled={!!busy || !title.trim() || !!saved}
+              onClick={()=>run('save')}>Yedi günü kaydet</button>
+            {saved && <p role="status" className="mt-2">{saved} Plan arşivinde Haftalık menüler görünümünü seç.</p>}
+          </div>}
+          {weekly && !owner && <p>Haftayı arşivlemek için kayıtlı bir v3 danışanı gerekir.</p>}
+          {weekly && <p>Editöre yalnız seçtiğin gün ve tarihi aktarılır. Aktarım haftalık önizlemeyi kapatır.</p>}
           <p>{notice} Kilitsiz satırlar değişir. Tek adımda geri alabilirsin.</p>
         </>}
-        {!busy && <div className="flex gap-2 mt-3">
-          {candidate && <button type="button" className="primary" onClick={()=>run(true)}><Check/>Editöre uygula</button>}
+        {!busy && <div className="flex flex-wrap gap-2 mt-3">
+          {candidate && <button type="button" className="primary" onClick={()=>run('apply')}><Check/>{weekly?'Seçilen günü uygula':'Editöre uygula'}</button>}
           <button type="button" onClick={clear}>Önizlemeyi kapat</button>
         </div>}
       </div>}

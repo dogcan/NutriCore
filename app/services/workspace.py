@@ -1,11 +1,13 @@
 """Shared read, write and conflict rules for both interfaces."""
 from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
 
 from app.clinical.laboratory import evaluate
 from app.database import clients
 from app.database.client_schema import history, validate_id
 from app.database.workspace import insert, read_all
 from app.models.workspace import Measurement, Plan, Record
+from app.services.menu_daily import UNITS
 
 
 @contextmanager
@@ -58,6 +60,58 @@ def store_plan(owner, case_id, plan: Plan, *, base=None, clear_draft=None):
             find(rows, clear_draft, ("draft",))
             db.execute("DELETE FROM workspace_records WHERE client_id=? AND id=?", (owner, clear_draft))
         return record
+
+
+def _week_note(position, varied):
+    return f"Haftalık menü · {position}/7" + (" · Tarihe özel hedefler" if varied else "")
+
+
+def weeks(rows):
+    """Group only complete original batches in one owner's protected v3 archive."""
+    batches = {}
+    for row in rows:
+        plan = row.content
+        if (plan.kind == "plan" and row.revision == 1 and plan.source_id is None
+                and plan.note.startswith("Haftalık menü · ")):
+            batches.setdefault((row.case_id, row.created), []).append(row)
+    for batch in batches.values():
+        if len(batch) != 7:
+            continue
+        batch.sort(key=lambda r: r.content.day)
+        first = batch[0].content
+        varied = any(r.content.targets != first.targets for r in batch)
+        if varied and any(tuple((t.code, t.unit) for t in r.content.targets) != tuple(UNITS.items())
+                          for r in batch):
+            continue
+        if all(r.content.note == _week_note(i+1, varied) and r.content.title == first.title
+               and r.content.day - first.day == timedelta(days=i)
+               for i, r in enumerate(batch)):
+            yield batch
+
+
+def store_week(owner, case_id, title, days, control):
+    """Write the seven verified daily snapshots under one lock without touching drafts."""
+    if not isinstance(title, str) or not 1 <= len(title.strip()) <= 100 or not title.strip().isprintable():
+        raise ValueError("Hafta başlığı 1–100 yazdırılabilir karakter olmalı.")
+    varied = len({targets for _, _, targets in days}) > 1
+    plans = [Plan(day=day, title=title.strip(), entries=entries, targets=targets, note=_week_note(i, varied))
+             for i, (day, entries, targets) in enumerate(days, 1)]
+    if len(plans) != 7 or any(p.day - plans[0].day != timedelta(days=i) for i, p in enumerate(plans)):
+        raise ValueError("Yedi ardışık gün gerekli.")
+    with _access(owner, case_id, True) as (db, rows):
+        control.check()
+        for batch in weeks(rows):
+            if batch[0].case_id == case_id and [r.content for r in batch] == plans:
+                return batch[0].id, False
+        created = datetime.now(timezone.utc)
+        if any(row.created == created for row in rows):
+            raise ValueError("Kayıt zamanı çakıştı. Yeniden dene.")
+        batch = [Record(case_id=case_id, content=p, created=created) for p in plans]
+        for record in batch:
+            control.check()
+            insert(db, owner, record)
+        control.check()
+        return batch[0].id, True
 
 
 def restore(owner, case_id, source, expected):

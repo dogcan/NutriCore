@@ -2,7 +2,7 @@
 from collections import Counter
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
-from itertools import product
+from itertools import combinations, permutations, product
 
 from app.clinical.menu_sodium import SodiumExercise
 from app.engine.menu_search import UNLIMITED
@@ -36,6 +36,190 @@ def _food(line):
 
 def _signature(candidate):
     return tuple(frozenset(map(_food, e.lines)) for e in candidate.entries)
+
+
+def check_repeat_limit(limit):
+    if type(limit) is not int or not 1 <= limit <= 4:
+        raise ValueError("Haftalık tekrar üst sınırı 1 ile 4 arasında bir tam sayı olmalı.")
+
+
+def _valid_mains(keys, limit):
+    return (all(a != b for a, b in zip(keys, keys[1:]))
+            and max(Counter(keys).values()) <= limit)
+
+
+class WeekConflict(ValueError):
+    """A proven conflict for a subset of calendar positions."""
+
+    def __init__(self, days, message):
+        super().__init__(message)
+        self.days = days
+
+
+def _week_conflict(choices, limit, control):
+    """Check necessary conditions, smallest date sets first. Only a search proves feasibility."""
+    for size in range(1, 8):
+        for days in combinations(range(7), size):
+            control.check()
+            contents, by_main, spaced = set(), {}, {}
+            rows = ((d, sig, key) for d in days for _, sig, key in choices[d])
+            for day, signature, key in rows:
+                contents.add(signature)
+                by_main.setdefault(key, set()).add(signature)
+                # Earliest-first picks the most non-adjacent dates for this key.
+                positions = spaced.setdefault(key, [])
+                if not positions or day > positions[-1] + 1:
+                    positions.append(day)
+                # Each key contributes at least one to both upper bounds.
+                if len(contents) >= size and len(by_main) >= size:
+                    break
+            if not contents:
+                return WeekConflict(days, "Bu tarihte mevcut menü dışında uygun içerik yok.")
+            if len(contents) < size:
+                return WeekConflict(days, f"{size} farklı içerik gerekli. Bu tarihler için toplam "
+                                    f"{len(contents)} farklı içerik var. Gramaj değişikliği tekrarı önlemez.")
+            capacity = sum(min(limit, len(group)) for group in by_main.values())
+            if capacity < size:
+                return WeekConflict(days, f"Haftalık tekrar üst sınırı {limit} gün. İlk satırdaki "
+                                    f"{len(by_main)} farklı seçenekle {size} günün en fazla {capacity} günü karşılanabilir.")
+            spaced_capacity = sum(min(limit, len(group), len(spaced[key])) for key, group in by_main.items())
+            if spaced_capacity < size:
+                return WeekConflict(days, "İlk satırda art arda tekrara izin verilmediğinde mevcut seçenekler "
+                                    f"ve tekrar sınırıyla {size} günün en fazla {spaced_capacity} günü karşılanabilir.")
+    return None
+
+
+def _reselect(pools, previous, renew, limit, control):
+    """Each index refers only to its date. Compare content, even across different rankings."""
+    if (not isinstance(previous, list) or len(previous) != 7
+            or any(type(i) is not int or not 0 <= i < len(pools[d]) for d, i in enumerate(previous))):
+        raise ValueError("Haftalık seçim değişti. Yeniden önizle.")
+    chosen = [pools[d][i] for d, i in enumerate(previous)]
+    used = {signature for signature, _ in chosen}
+    mains = [key for _, key in chosen]
+    if len(used) != 7 or not _valid_mains(mains, limit):
+        raise ValueError("Haftalık seçim değişti. Yeniden önizle.")
+    if renew is None:
+        return previous
+    if type(renew) is not int or not 0 <= renew < 7:
+        raise ValueError("Haftadan bir gün seç.")
+    for i, (signature, key) in enumerate(pools[renew]):
+        control.check()
+        mains[renew] = key
+        if signature not in used and _valid_mains(mains, limit):
+            return [*previous[:renew], i, *previous[renew+1:]]
+    return previous
+
+
+def shared_week(candidates, main, *, previous=None, renew=None, max_repeats=4, control=UNLIMITED):
+    """Seven dates with identical rules and the same ranked, distinct daily pool."""
+    control.check()
+    check_repeat_limit(max_repeats)
+    if type(main) is not int or not candidates or not 0 <= main < len(candidates[0].entries):
+        raise ValueError("Tekrarı denetlenecek öğünü seç.")
+    mains = [_food(c.entries[main].lines[0]) for c in candidates]
+
+    if previous is not None:
+        # In the shared, deduplicated pool each index uniquely identifies content.
+        return _reselect([list(enumerate(mains))] * 7, previous, renew, max_repeats, control)
+
+    # At most four occurrences of one main fit in seven non-adjacent slots.
+    # Keep the earliest ranks under that cap, then test at most 7! orders.
+    chosen, counts = [], Counter()
+    for i, key in enumerate(mains):
+        control.check()
+        if counts[key] < max_repeats:
+            chosen.append(i)
+            counts[key] += 1
+            if len(chosen) == 7:
+                break
+    if len(chosen) < 7:
+        if len(mains) < 7:
+            raise WeekConflict((), f"Hafta için 7 farklı içerik gerekli. Bu seçimlerle {len(mains)} içerik var.")
+        if len(counts) == 1:
+            raise WeekConflict((0, 1), "İlk satırda tek seçenek var. İki gün art arda tekrar kaçınılmaz.")
+        raise WeekConflict((), f"Haftalık tekrar üst sınırı {max_repeats} gün. İlk satırdaki "
+                           f"{len(counts)} farklı seçenekle 7 günün en fazla {len(chosen)} günü karşılanabilir.")
+    for order in permutations(chosen):
+        control.check()
+        if _valid_mains([mains[i] for i in order], max_repeats):
+            return list(order)
+    raise ValueError("Haftalık tekrar koşulu sağlanamadı.")
+
+
+def dated_week(candidates, main, *, previous=None, renew=None, held=None, max_repeats=4, control=UNLIMITED,
+               require_change=False):
+    """Solve seven ranked pools. For held dates, require_change reports a conflict instead of a no-op."""
+    control.check()
+    check_repeat_limit(max_repeats)
+    if len(candidates) != 7 or not all(candidates):
+        raise ValueError("Her tarih için en az bir uygun aday gerekli.")
+    if type(main) is not int or any(not 0 <= main < len(pool[0].entries) for pool in candidates):
+        raise ValueError("Tekrarı denetlenecek öğünü seç.")
+    pools = []
+    for pool in candidates:
+        rows = []
+        for candidate in pool:
+            control.check()
+            signature = _signature(candidate)
+            key = _food(candidate.entries[main].lines[0])
+            rows.append((signature, key))
+        pools.append(rows)
+    if held is not None:
+        if (renew is not None or not isinstance(held, frozenset) or len(held) >= 7
+                or any(type(i) is not int or not 0 <= i < 7 for i in held)):
+            raise ValueError("Sabit günleri kontrol et. En az bir gün serbest kalmalı.")
+        _reselect(pools, previous, None, max_repeats, control)
+    elif previous is not None:
+        return _reselect(pools, previous, renew, max_repeats, control)
+
+    # Most constrained date first, then calendar order. For a single main only
+    # six other days can block distinct signatures from the same ranked pool.
+    choices = []
+    for day, pool in enumerate(pools):
+        seen = Counter()
+        rows = []
+        for i, (signature, key) in enumerate(pool):
+            control.check()
+            # Each daily pool already contains one candidate per content.
+            # Held dates must keep the exact choice, every other date must change.
+            if held is not None and (day in held) != (i == previous[day]):
+                continue
+            seen[key] += 1
+            if seen[key] <= 7:
+                rows.append((i, signature, key))
+        choices.append(rows)
+    conflict = _week_conflict(choices, max_repeats, control)
+    order = sorted(range(7), key=lambda d: len(choices[d]))
+    selected, mains = [None] * 7, [None] * 7
+    used, counts = set(), Counter()
+
+    def assign(depth):
+        if depth == 7:
+            return True
+        day = order[depth]
+        for i, signature, key in choices[day]:
+            control.check()
+            if (signature in used or counts[key] >= max_repeats
+                    or (day and mains[day-1] == key) or (day < 6 and mains[day+1] == key)):
+                continue
+            selected[day], mains[day] = i, key
+            used.add(signature)
+            counts[key] += 1
+            if assign(depth+1):
+                return True
+            counts[key] -= 1
+            used.remove(signature)
+            mains[day] = None
+        return False
+
+    if conflict or not assign(0):
+        if held is not None and not require_change:
+            return previous
+        if conflict:
+            raise conflict
+        raise WeekConflict((), "Tarihe özel hedefler, farklı içerik ve haftalık tekrar koşulları birlikte sağlanamadı.")
+    return selected
 
 
 def _choose(shortlists, *, control=UNLIMITED):

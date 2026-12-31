@@ -221,7 +221,9 @@ function App() {
             busy={busy} dirty={dirty} drafts={planDirty || labDirty} onBusy={setBusy}
             onDraft={setVisitDirty} onSaved={visitSaved}/>
         </div>
-        <div hidden={view !== 'Menü editörü'} className="content"><Editor active={view === 'Menü editörü'} onDirty={setPlanDirty}/></div>
+        <div hidden={view !== 'Menü editörü'} className="content">
+          <Editor active={view === 'Menü editörü'} onDirty={setPlanDirty} onBusy={setBusy}/>
+        </div>
         <div hidden={view !== 'Laboratuvar'} className="content"><Laboratory onDirty={setLabDirty}/></div>
       </div>
       </OwnerContext.Provider>

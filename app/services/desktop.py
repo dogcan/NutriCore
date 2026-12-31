@@ -15,7 +15,9 @@ def dispatch(payload):
     if not isinstance(payload, dict):
         raise ValueError
     action = payload.get("action")
-    if action in ("menu_options", "menu_search", "menu_preview", "menu_apply"):
+    if action in ("menu_options", "menu_search", "menu_preview", "menu_apply",
+                  "menu_week", "menu_week_renew", "menu_week_rotate", "menu_week_apply", "menu_week_save",
+                  "menu_week_purchase"):
         from app.services.desktop_menu import handle
         return handle(payload)
     if action in ("case_draft_read", "case_draft_save", "case_draft_delete"):
@@ -27,7 +29,8 @@ def dispatch(payload):
     if isinstance(action, str) and action.startswith("backup_"):
         from app.services.desktop_backup import handle
         return handle(payload)
-    if action in ("plan_list", "plan_open", "plan_changes", "plan_save", "plan_restore", "lab_save", "lab_list"):
+    if action in ("plan_list", "plan_open", "plan_changes", "plan_save", "plan_restore", "plan_week", "plan_week_purchase",
+                  "lab_save", "lab_list"):
         from app.services.desktop_workspace import handle
         try:
             return handle(payload)
@@ -135,8 +138,9 @@ def respond(payload):
         return {"error": str(exc)}
     except (ValueError, sqlite3.Error, OSError):
         return {"error": "Yerel kayıtlar açılamadı."}
-    if (payload.get("action") in ("save", "update", "plan_save", "plan_restore", "lab_save", "followup_save")
-            and isinstance(result, dict) and "error" not in result):
+    if (isinstance(result, dict) and "error" not in result and (
+            payload.get("action") in ("save", "update", "plan_save", "plan_restore", "lab_save", "followup_save")
+            or (payload.get("action") == "menu_week_save" and result.get("created")))):
         # The write already committed. Never report a failed backup as a failed save.
         try:
             from app.services.local_backups import after_save

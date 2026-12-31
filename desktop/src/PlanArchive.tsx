@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Meal } from './Editor'
 import { message, request, type Owner } from './api'
+import { ArchivedWeek } from './ArchivedWeek'
 
 type Info = {
   id:string, series:string, version:number, title:string, date:string, note:string,
-  created:string, kind:'plan'|'meal'|'draft', source?:string, case:string
+  created:string, kind:'plan'|'meal'|'draft', source?:string, case:string, week?:string
 }
 type Change = {
   meal:string, at:string, occurrence:number, food:string, fdc:string|null,
@@ -44,12 +45,12 @@ function Changes({owner, selected}:{owner:Owner, selected:Info}) {
 type Opened = Info & {meals:Meal[]}
 type Props = {
   owner:Owner, meals:Meal[], load:(rows:Meal[], dirty:boolean, source?:string)=>void, onEdit:()=>void, busy:boolean, lock:(busy:boolean)=>void
-  date:string, setDate:(value:string)=>void, auto:boolean, setAuto:(value:boolean)=>void
+  date:string, setDate:(value:string)=>void, auto:boolean, setAuto:(value:boolean)=>void, archiveVersion:number
 }
 const titles = {plan:'Plan',meal:'Öğün',draft:'Taslak'}
 const today = () => new Date().toLocaleDateString('sv-SE')
 
-export function PlanArchive({owner, meals, load, onEdit, busy, lock, date, setDate, auto, setAuto}:Props) {
+export function PlanArchive({owner, meals, load, onEdit, busy, lock, date, setDate, auto, setAuto, archiveVersion}:Props) {
   const [title,setTitle] = useState('Günlük plan')
   const [note,setNote] = useState('')
   const [list,setList] = useState<Info[]>([])
@@ -74,7 +75,7 @@ export function PlanArchive({owner, meals, load, onEdit, busy, lock, date, setDa
   const normalize = (text:string) => text.normalize('NFC').toLocaleLowerCase('tr-TR')
   const terms = normalize(query.trim()).split(/\s+/)
   const visible = list.filter(item => {
-    if (filter === 'latest' ? newest.get(item.series) !== item :
+    if (filter === 'week' ? item.week!==item.id : filter === 'latest' ? newest.get(item.series) !== item :
         filter !== 'all' && item.kind !== filter) return false
     const text = normalize([item.title,item.date,item.note,item.series.slice(0,8),'v'+item.version].join(' '))
     return terms.every(term => text.includes(term))
@@ -98,7 +99,7 @@ export function PlanArchive({owner, meals, load, onEdit, busy, lock, date, setDa
       if (active) setList(rows)
     }).catch(e=>{if (active) setError(message(e))})
     return ()=>{active=false}
-  },[owner.client,owner.case,refresh])
+  },[owner.client,owner.case,refresh,archiveVersion])
 
   function payload(draft:boolean) {
     return {...owner,date,title,note,source:base?.id,meals:draft ? meals : filled,confirmed:true}
@@ -123,7 +124,7 @@ export function PlanArchive({owner, meals, load, onEdit, busy, lock, date, setDa
     return ()=>clearTimeout(timer)
   },[auto,disabled,signature])
 
-  async function run(mode:'refresh'|'open'|'template'|'restore'|'plan'|'draft'|'revise') {
+  async function run(mode:'refresh'|'open'|'template'|'restore'|'plan'|'draft'|'revise', recordId=selection) {
     if (disabled) return
     const questions = {
       template:'Açık menü ve bağlı formlar değişecek. Seçilen öğünler kayıtlı besin değerleriyle bugüne kopyalansın mı? Eski hedefler ve not aktarılmaz. Otomatik taslak kapanır.',
@@ -144,7 +145,7 @@ export function PlanArchive({owner, meals, load, onEdit, busy, lock, date, setDa
       let result:Opened
       if (mode==='open' || mode==='restore' || mode==='refresh' || mode==='template') {
         result=await request<Opened>(mode==='restore'?'plan_restore':'plan_open',
-          {...owner,id:selection,refresh:mode==='refresh',base:latest?.id,confirmed:true})
+          {...owner,id:recordId,refresh:mode==='refresh',base:latest?.id,confirmed:true})
       } else {
         result=await request<Opened>('plan_save',{...payload(mode==='draft'),kind:mode==='draft'?'draft':'plan',
           base:mode==='revise'?base?.id:undefined,
@@ -185,7 +186,7 @@ export function PlanArchive({owner, meals, load, onEdit, busy, lock, date, setDa
     {filled.length<meals.length && <p className="muted text-sm mt-2">
       Boş öğün içeren taslaklar için güncel NutriCore gerekir. Eski paketler arşivi açamayabilir.
     </p>}
-    {owner.blocked && <p role="alert">Önce vaka değişikliklerini kaydet.</p>}
+    {owner.blocked && !busy && <p role="alert">Önce vaka değişikliklerini kaydet.</p>}
     <fieldset disabled={disabled} className="min-w-0">
       <div className="grid gap-3 my-4 sm:grid-cols-3" onChangeCapture={onEdit}>
         <label>Plan tarihi<input type="date" value={date} onChange={e=>setDate(e.target.value)}/></label>
@@ -205,6 +206,7 @@ export function PlanArchive({owner, meals, load, onEdit, busy, lock, date, setDa
           placeholder="Başlık, tarih, not veya seri" onChange={e=>filterArchive(e.target.value,filter)}/></label>
         <label>Arşiv görünümü<select value={filter} onChange={e=>filterArchive(query,e.target.value)}>
           <option value="all">Tüm kayıtlar</option>
+          <option value="week">Haftalık menüler</option>
           <option value="latest">Planların son sürümleri</option>
           <option value="plan">Tüm plan sürümleri</option>
           <option value="draft">Taslaklar</option>
@@ -215,15 +217,20 @@ export function PlanArchive({owner, meals, load, onEdit, busy, lock, date, setDa
         <span role="status">{visible.length ? visible.length+' / '+list.length+' kayıt' : 'Eşleşen arşiv kaydı yok.'}</span>
         <button type="button" onClick={()=>filterArchive('','all')}>Filtreleri temizle</button>
       </div>}
-      <label>Planlar ve sürümler
+      <label>{filter==='week'?'Kayıtlı haftalar':'Planlar ve sürümler'}
         <select value={selected?.id ?? ''} onChange={e=>{setShowChanges(false); setSelection(e.target.value)}}>
           <option value="">Kayıt seç</option>
           {visible.map(x=><option key={x.id} value={x.id}>
-            {titles[x.kind]} · {x.date} · {x.title} · {x.series.slice(0,8)} v{x.version} · {x.note} · {new Date(x.created).toLocaleString('tr-TR')}
+            {filter==='week'?'Hafta':titles[x.kind]} · {x.date} · {x.title} · {x.series.slice(0,8)} v{x.version} · {x.note} · {new Date(x.created).toLocaleString('tr-TR')}
           </option>)}
         </select>
       </label>
-      <div className="flex flex-wrap gap-2 mt-3">
+      {filter==='week' ? <>
+        {!visible.length && !query && <p className="muted">Kayıtlı hafta yok.</p>}
+        {selected?.week && <ArchivedWeek key={owner.client+owner.case+selected.week+':'+refresh}
+          owner={owner} id={selected.week} title={selected.title} open={id=>run('open',id)}/>}
+        <button className="mt-3" onClick={()=>setRefresh(n=>n+1)}>Listeyi yenile</button>
+      </> : <div className="flex flex-wrap gap-2 mt-3">
         <button disabled={!selected} onClick={()=>run('open')}>Seçileni aç</button>
         <button disabled={!selected} onClick={()=>run('template')}>Şablon olarak kullan</button>
         <button disabled={selected?.kind!=='plan'} onClick={()=>run('refresh')}>Güncel katalogla aç</button>
@@ -233,7 +240,7 @@ export function PlanArchive({owner, meals, load, onEdit, busy, lock, date, setDa
             {showChanges?'Değişiklikleri gizle':'Önceki sürümle karşılaştır'}
           </button>}
         <button onClick={()=>setRefresh(n=>n+1)}>Listeyi yenile</button>
-      </div>
+      </div>}
     </fieldset>
     {showChanges && selected?.kind==='plan' && selected.version>1 &&
       <Changes key={owner.client+owner.case+selected.id} owner={owner} selected={selected}/>}

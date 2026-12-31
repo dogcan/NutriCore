@@ -1,6 +1,6 @@
 """In-memory previews for small, explicitly reviewed teaching catalogs."""
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction
 
 from app.engine.daily import Entry
@@ -136,6 +136,12 @@ def preferred_codes(candidate, preferred):
 
 
 def preview(request, *, control=UNLIMITED):
+    ranked = ranked_pool(request, control=control)
+    return replace(ranked, candidates=ranked.candidates[:3])
+
+
+def ranked_pool(request, *, control=UNLIMITED):
+    """One verified candidate per content, before the daily display limit."""
     control.check()
     request = deepcopy(request)
     reviewed = review(request.slots, allowed=request.allowed, excluded=request.excluded)
@@ -153,7 +159,7 @@ def preview(request, *, control=UNLIMITED):
     ordered = sorted(best, key=lambda key: (_rank(best[key]),
                                             -len(preferred_codes(best[key], request.preferred)), key))
     control.check()
-    return Preview(request, tuple(best[k] for k in ordered[:3]), reviewed.rejected,
+    return Preview(request, tuple(best[k] for k in ordered), reviewed.rejected,
                    result.checked, result.incomplete, result.violations, result.failures, len(best))
 
 

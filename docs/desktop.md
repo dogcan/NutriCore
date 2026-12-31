@@ -35,6 +35,7 @@ Tercih veya dışlama eklemezsen 1536 birleşimden 55 tanesi tüm sınırları s
 - Günlük zorunlu üst sınır, öğünlerin zorunlu alt sınırları toplamından küçükse arama başlamaz. Tüm öğünlerin üst sınırları biliniyorsa günlük alt sınır için de benzer kontrol yapılır. Kilitli öğünlerin gerçek değerleri kullanılır.
 - Kahvaltıdaki hazır seçeneklerle enerji üst sınırına deneme için 20 kcal yazarsan mevcut seçenekler 384,58–545,72 kcal arasında kalır. Panel karşılanamayan sınırı gösterir. Başka bir seçeneğin miktarını veya sınırını kendiliğinden değiştirmez.
 - En düşük ve en yüksek değerler, dışlamalardan sonra her öge için ayrı hesaplanır. Ara değerler veya farklı ögelerin uçları aynı menüde bulunmayabilir. Tek başına aralığın dışında kalan sınır yoksa ihlal ve eksik veri sayılarını incele. Bir birleşim birkaç sınırı aynı anda aşabilir.
+- Örneğin iki miktar 57 ve 85,5 kcal veriyorsa 60–61 kcal aralığına hiçbiri girmez. Panel aralığın altında ve üstünde kalan birleşimleri ayrı sayar. Her zorunlu aralığı karşılayan en az bir birleşim varsa ancak hepsini birlikte sağlayan bir gün yoksa bunu ayrıca bildirir. Bu iki açıklama yalnız verileri tam olan birleşimleri kapsar.
 
 ### Dört zorunlu aralıkla deneme
 
@@ -77,6 +78,91 @@ Katsayı etiketin tamamı için geçerlidir. Örneğin **2 parça** olarak giril
 **Bu günün dışında bırak** seçilen FDC numarasını doğrudan veya tarif içinde taşıyan öğün seçeneklerini eler. Sabit bir satırda çakışma varsa arama durur. Rapor, elenen öğün seçeneklerinin sayısını ve ilgili satırları gösterir. **Eşitlikte tercih et** yalnız bütün hedeflere uzaklıklar eşitse devreye girer. Bir besin gün içinde kaç kez geçerse geçsin bir kez sayılır.
 
 Bu listeler yalnız açık arama içindir. Kayıtla birlikte saklanmaz. Bir FDC numarası aynı türdeki tüm besinleri temsil etmez. Özellikle alerji, intolerans ve çapraz temas için ayrı inceleme gerekir.
+
+## Haftalık menü oluşturma
+
+1. **Menü editörü → Günlük menü oluştur** panelinde **Haftalık menü oluştur** kutusunu işaretle. Hafta başlangıcını ve tekrarı denetlenecek öğünü seç. İlk denemede üç varsayılan öğünü, akşam denetimini ve örnek hedefleri kullanabilirsin.
+2. **Haftalık tekrar üst sınırı** ile denetlenen öğünün ilk satırındaki her besin veya tarifin en fazla kaç gün görüneceğini seç. Sınır 1–4 gündür. Varsayılan 4 gündür. Aynı besin veya tarif bu satırda iki gün üst üste gelemez. Gramaj değişikliği farklı içerik sayılmaz.
+3. **Ortak günlük hedefler** alanını doldur. **Tarihe özel hedefler** altında günü ve o gün değişecek ögeleri seç. Her biri için değer veya aralık girip zorunluluğunu belirle. İşareti kaldırınca ortak ayara dönersin. Hafta başlangıcını değiştirirsen yalnız yeni aralığa giren tarihler kullanılır. Tüm özel hedefleri temizleme düğmesi aralık dışındakileri de siler.
+4. Girdileri gözden geçirip **Haftayı oluştur** düğmesine bas. Saatler, seçenekler, kilitler, dışlamalar, tercihler ve öğün sınırları ortaktır. Her gün kendi zorunlu sınırlarını sağlamalıdır. Bir gün için uygun aday yoksa ilk başarısız tarihin sonuçları görünür. Hafta oluşursa bir tarihi seçerek o günün birleşim sayılarını, öğünlerini, hedeflerini ve toplamlarını incele. **Yalnız bu günü yenile** diğer altı günü korur. Seçilen gün için uygun başka içerik bulunamazsa ilk seçim korunur.
+5. Birden fazla günü değiştirmek için koruyacağın her tarihi seçip **Bu günü sabit tut** kutusunu işaretle. **Serbest günleri yenile** düğmesindeki sayı kaç günün değişeceğini gösterir. Yedi gün de sabitse önce en az birini serbest bırak. Sabit bir günü tek başına yenilemek için de işareti kaldır.
+6. **Haftalık alışveriş listesi** yedi günün toplamını gösterir. Malzemeyi açarak tam gram miktarını ve her katkının tarihini, öğününü, satırını ve varsa tarif sürümünü gör. Kesirler tam miktarı, ≈ yaklaşık gösterimi belirtir. 0,01 g altındaki pozitif toplamlar ayrı gösterilir. Pişmiş gıdanın gramı doğrudan çiğ satın alma miktarı olarak kullanılamaz.
+7. Haftanın tamamını saklamak istiyorsan önce [haftayı kaydet](#haftayı-kaydetme-ve-yeniden-açma). **Seçilen günü uygula** onayından sonra editör o günün tarihini ve kilitsiz satırlarını alır. **Geri al** ve **Yinele** tarihi ve satırları birlikte değiştirir. Otomatik taslak açıksa seçilen günün taslağı saklanır. Uygulama haftalık önizlemeyi kapatır.
+
+Toplu yenilemede her serbest tarihin içeriği değişir. Bir menü başka bir tarihe taşınabilir. Hedefler kendi tarihinde kalır. Tüm serbest günler birlikte değişemiyorsa mevcut hafta ve alışveriş listesi korunur. Örneğin yalnız salı günü için tek uygun içerik varsa salıyı sabitleyip diğer altı günü yenilemeyi dene.
+
+Yenileme sürerken **Vazgeç** düğmesi bekleyen yanıtı yok sayar. Seçtiğin tarih, sabit günler ve önceki liste ekranda kalır. **Önizlemeyi kapat** veya arama ayarlarında değişiklik yapmak sabit günleri ve onayı temizler. Sabitleme yalnız o önizleme için geçerlidir.
+
+Bu akışta hastalık profili ve sodyum beyanı kullanılmaz. Çiğ alım ve paket hesabı için [ölçüm girmen](#çiğ-alım-ve-paket-hesabı) gerekir. [Python haftalık denemesi](automatic-menu.md#30-aralık-2026--s14s16-haftalık-deneme) ayrı kurgusal girdilerle çalışır.
+
+### Çiğ alım ve paket hesabı
+
+1. Haftalık önizlemede veya arşivden açtığın haftada **Haftalık alışveriş listesi** bölümünü genişlet. Malzemeyi seçip FDC numarasını, kaynağı ve hazırlama biçimini kontrol et. **Satın alma hesabı** bölümünü aç.
+2. Aynı örneğin satın alındığı biçimdeki çiğ ağırlığını ve işlemden sonra elde edilen yenebilir net ağırlığını gramla gir. Hazırlama biçimi listedekiyle eşleşmeli. Ölçüm bilinmiyorsa alanları boş bırak. Kendiliğinden bir dönüşüm uygulanmaz.
+3. Paket sayısı için istersen ambalaj hariç bir paketteki çiğ ürün miktarını gramla ekle. Tüm gram alanlarında pozitif sayı kullan. Virgül veya noktadan sonra en fazla dört basamak girebilirsin.
+4. **Ölçüm dayanağı** alanında örneğin hangi tartıma ve varsa hangi ürün etiketine dayandığını belirt. Kişisel bilgi yazma. **Alım miktarını hesapla** düğmesine bas. Uygulama ölçümün doğruluğunu bağımsız olarak sınamaz.
+
+Kurgusal bir örnekte 100 g çiğ üründen 80 g hazır ürün elde ediliyorsa, haftalık 560 g hazır miktar için 560 × 100 / 80 = 700 g çiğ ürün gerekir. Paket başına 250 g girildiğinde sonuç 3 pakettir. Paket adedi hesaplanırken haftalık toplam kullanılır. Yuvarlama en son yapılır. Ölçüm, planın besin değerlerini ve net gramlarını değiştirmez.
+
+Alanları düzenlemek veya **Ölçümü temizle** düğmesine basmak o malzemenin sonucunu kaldırır. Hafta yenilendiğinde, geri alındığında, yinelendiğinde veya başka bir hafta açıldığında ölçümler temizlenir. Ölçümler haftayla birlikte kaydedilmez. PDF için arşivde haftayı açıp ölçümleri orada gir. Hesapların bitmesini bekleyip **Haftalık çıktı önizlemesi → Alışveriş listesi** yolunu izle.
+
+### Paket fiyatı ve haftalık maliyet
+
+**Satın alma hesabı** içinde paket gramını girip **Paket fiyatı ekle** seçeneğini işaretle. Bir paketin TL fiyatını, fiyatın tarihini, bölgesini ve kaynağını yaz. **Alım miktarını hesapla** düğmesine bas. Fiyat için en fazla dokuz tam ve iki ondalık basamak kullan. Ondalık ayırıcı olarak nokta veya virgül kabul edilir. Binlik ayırıcı kullanma. Fiyat bilinmiyorsa seçeneği boş bırak. Sıfır girmek ürünün ücretsiz olduğunu belirtir.
+
+Yukarıdaki örnekte paket fiyatı 12,05 TL ise üç paket 36,15 TL tutar. Tüm malzemeler için fiyat hesabı tamamlandığında **Haftalık toplam** görünür. Eksik fiyat varsa **Bilinen ara toplam** yalnız fiyatlandırılmış satırları içerir. Hiç fiyat yoksa tutar gösterilmez. Bölge ve tarihleri farklı fiyatlar birlikte toplanabilir. Karşılaştırmadan önce kaynakları denetle. Uygulama fiyatları araştırmaz, güncellemez veya menüyü bütçeye göre değiştirmez.
+
+Bir malzemenin ölçümünü veya fiyat bilgisini değiştirdiğinde o satır yeniden hesaplanana kadar toplamdan çıkar. Fiyatlar da ölçümler gibi yalnız açık listede tutulur. Arşivdeki alışveriş çıktısı, önizleme açıldığı sırada tamamlanmış hesapları fiyat kaynaklarıyla birlikte gösterir. Yedi günlük plan sayfalarında fiyat yer almaz.
+
+### Haftalık bütçeyle karşılaştırma
+
+**Haftalık alışveriş listesi** bölümünde **Haftalık bütçe (TL, isteğe bağlı)** alanına yedi gün için ayırdığın tutarı yaz. Paket fiyatıyla aynı sayı biçimini kullan. Boş alan karşılaştırmayı kapatır. Sıfır girdiğinde bütçe 0,00 TL kabul edilir. **Bütçeyi temizle** düğmesi ölçümleri ve fiyatları korur.
+
+| Kurgusal örnek | Gösterilen sonuç |
+|---|---|
+| Bütçe 40 TL, tüm fiyatlar biliniyor, toplam 36,15 TL | 3,85 TL kaldı |
+| Bütçe ve tam toplam 36,15 TL | Toplam bütçeye eşit |
+| Bütçe 36,14 TL, tam toplam 36,15 TL | Bütçe 0,01 TL aşıldı |
+| Bütçe 40 TL, ara toplam 36,15 TL, eksik fiyat var | Bütçeye uygunluk doğrulanamadı |
+| Bütçe 36,14 TL, ara toplam 36,15 TL, eksik fiyat var | Bütçe en az 0,01 TL aşıldı |
+
+Bütçe girdiğinde fiyatı eksik malzemeleri listede görebilirsin. Bir fiyat değiştiğinde karşılaştırma da güncellenir. Bütçe menü oluşturmayı, uygulamayı veya kaydetmeyi sınırlamaz. Yalnız açık liste için geçerlidir. Hafta değiştiğinde temizlenir. Çıktıda görmek için arşivden haftayı aç, fiyatları ve bütçeyi orada gir. **Haftalık çıktı önizlemesi → Alışveriş listesi** yolunu izle. Bütçe günlük plan sayfalarında yer almaz.
+
+### Hafta oluşmadığında veya yenilenemediğinde
+
+Tek bir günde uygun aday yoksa önce o tarihin hedeflerini, öğün sınırlarını ve elenen seçenekleri incele. Her gün için aday bulunsa da yedi farklı içerik aynı haftaya yerleşemeyebilir. Uyarıda **Hafta geneli** veya birlikte kontrol edilen tarihler ve tekrar denetimi için seçtiğin öğün görünür.
+
+| Uyarıdaki durum | Neyi kontrol edebilirsin? |
+|---|---|
+| İki tarih için tek içerik var | İki günün özel hedeflerini ve izinli seçenekleri karşılaştır. Aynı menünün farklı gramajları tek içerik sayılır. |
+| Tekrar üst sınırıyla yedi günün en fazla altısı karşılanabilir | Örneğin akşamın ilk satırında üç seçenek varsa ve her biri en çok iki gün kullanılabiliyorsa en fazla altı gün doldurulabilir. İlk satırdaki besin ve tarif seçeneklerini incele. |
+| Art arda tekrar engellenemiyor | Belirtilen tarihlerde ilk satırda hangi besin veya tariflerin kullanılabildiğine bak. Haftalık üst sınırı artırmak, üst üste iki gün aynı seçeneği kullanmaya izin vermez. |
+| Bir tarihi yenilemek için başka içerik yok | O tarihi sabit tutup diğer serbest günleri yenilemeyi deneyebilirsin. Tek gün yenilemede diğer altı tarih zaten korunur. |
+
+Uygulama doğrulayabildiği bir engeli gösterir. Birden fazla engel olabilir. Tek neden belirlenemezse koşulların birlikte sağlanamadığını bildirir. Süre dolduysa arama tamamlanmamıştır. Uygulama hiçbir sınırı kendiliğinden değiştirmez. Yenilemede uygun başka seçim bulunamazsa hafta, alışveriş listesi ve son geri alma adımı korunur.
+
+### Yenilemeyi karşılaştırma ve geri alma
+
+Bir günü veya serbest günleri yeniledikten sonra **Son yenilemeyi karşılaştır** bölümünü aç. Değişen tarihlerden birini seçince öğünlerde hangi besin, tarif veya gramajın değiştiğini görürsün. Tablodaki **Önce** ve **Sonra** sütunları o günün enerji ve makro toplamlarını gösterir. **Alışverişte değişen miktarlar** haftaya eklenen, listeden çıkan veya net miktarı değişen malzemeleri gösterir. Aynı besinin farklı kaynak ve hazırlama biçimleri ayrı kalır. Yuvarlanmış miktarlar aynı görünüyorsa tam kesirleri karşılaştır.
+
+**Son yenilemeyi geri al** önceki yedi günü ve alışveriş listesini birlikte getirir. **Yenilemeyi yinele** ile yeni haftaya dönersin. Bir günün sabitlenmesi geri almaya veya yinelemeye engel olursa düğmenin altında ilgili tarih görünür. Yalnız o günlerin işaretini kaldırman yeterlidir.
+
+Geçmiş yalnız son başarılı değişikliği tutar. Sonuç vermeyen veya iptal edilen yenileme bu adımı silmez. Arama ayarlarını değiştirdiğinde ya da önizlemeyi kapattığında geçmiş temizlenir. Geri alma ve yineleme açık editörü ve kayıtlı planları değiştirmez. Kaydetme ve uygulama sırasında ekranda seçili olan hafta yeniden doğrulanır.
+
+### Haftayı kaydetme ve yeniden açma
+
+1. **Kayıtlar** ekranından v3 danışanını aç. Haftalık önizlemede son seçimlerini yaptıktan sonra **Hafta başlığı** alanını doldur. **Yedi günü kaydet** düğmesine bas. Onayda danışan adını, başlığı ve tarih aralığını kontrol et.
+2. Uygulama günleri ve malzeme listesini yeniden hesaplar. Kaynak veya seçim değişmişse önizlemeyi yenile. Başarı durumunda yedi günlük plan birlikte arşive eklenir. Açık taslak ve önceki planlar korunur. Aynı vaka sürümüne aynı başlık, tarihler, satırlar ve hedeflerle tekrar kayıt gönderirsen ikinci kopya oluşmaz.
+3. **Plan arşivi → Arşiv görünümü → Haftalık menüler** yolunu izle. **Kayıtlı haftalar** alanından başlangıç tarihi ve başlığı seç. Tarihi genişletince o günün öğünleri, enerji ve makro toplamları görünür. **Haftalık alışveriş listesi** kayıtlı satırlardan yeniden hesaplanır. Yalnız tarifte bulunan malzemenin adı kayıtta yoksa FDC numarası gösterilir.
+4. **Günü aç** ile bir günü editöre almak ayrıca onay ister. Açtığın günün yeni sürümünü kaydedebilirsin. İlk haftanın yedi günü ve alışveriş listesi aynı kalır. Son sürümlere **Planların son sürümleri** görünümünden ulaşabilirsin.
+
+Kayıt günlük karşılaştırma hedeflerini içerir. Hangi hedeflerin zorunlu olduğu, öğün sınırları, kilitler, dışlamalar, tercihler ve seçilmeyen seçenekler saklanmaz. Arşivi açmak eski aramayı tekrar çalıştırmaz. [Kayıt ve yedek davranışı](client-workspace.md#haftalık-menü-arşivi)
+
+### Haftalık planı ve alışveriş listesini yazdırma
+
+Arşivde haftayı seçip **Haftalık çıktı önizlemesi** düğmesine bas. **Yedi günlük plan** her tarihi yeni sayfada başlatır. Uzun günler ek sayfalara taşabilir. Öğün saatleri, besin veya tarif adları, net gramlar, günlük enerji ve makro toplamları ilk kayıtlı sürümlerden gelir. **Alışveriş listesi** haftalık malzeme toplamlarını, kaynakları ve hazırlama biçimlerini gösterir. Açık listede [satın alma hesabı](#çiğ-alım-ve-paket-hesabı) yaptıysan ilgili satıra çiğ alım miktarı, varsa paket sayısı, ölçüm ve dayanak eklenir. Çıktı açıldıktan sonra tamamlanan hesaplar için önizlemeyi yeniden aç.
+
+**Yazdır / PDF kaydet** seçili bölüm için sistemin yazdırma penceresini açar. A4 ve 15 mm kenar boşlukları önerilir. Yazıcı ayarlarına göre sayfa sonları değişebilir. Çıktıda kayıtlı hafta başlığı yer alır. Danışan adı ve kimliği otomatik eklenmez. Başlığa kişisel bilgi yazma. PDF dosyalarını proje dışında tut. **Arşive dön** veya Escape ile önizlemeyi kapat.
 
 ## Gün toplamı ve hedefler
 

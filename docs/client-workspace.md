@@ -84,6 +84,16 @@ Plan ve sürüm kayıtlarında yalnız dolu öğünler saklanır. Masaüstü tas
 
 Laboratuvar bölümünde **Ölçümü bu danışana kaydet** seçimini yap ve kaydı onayla. Geçmişten karşılaştırmak için önceki ölçüm bölümünü genişlet. Oturum tablosunu temizlemek kayıt geçmişini silmez.
 
+### Haftalık menü arşivi
+
+[Yedi günü kaydet](desktop.md#haftayı-kaydetme-ve-yeniden-açma) yedi bağımsız günlük plan serisi başlatır. Python, güncel vaka sürümünü SQLite yazma kilidini aldıktan sonra yeniden denetler. Tüm satırlar aynı işlemde eklenir. Hata veya süre aşımında işlem geri alınır. İsteğe bağlı günlük profil yedeklemesi başarılı eklemenin ardından bir kez çağrılır.
+
+V3 tablo yapısı ve korumalı kayıt biçimi değişmedi. İlk sürümlerin danışanı, vaka sürümü, tam UTC kayıt zamanı ve başlığı aynıdır. Tarihler ardışıktır. Hedefleri aynı olan planlarda sürüm notları **Haftalık menü · 1/7** ile **Haftalık menü · 7/7** arasındadır. Bu notlarla kaydedilmiş eski haftalarda hedef eşitliği denetimi sürer.
+
+Günlük hedef değerleri farklıysa yedi notun her birine **· Tarihe özel hedefler** eklenir. Dört ögenin sırası ve birimleri her gün aynı kalır. Her plan kendi karşılaştırma aralıklarını taşır. Zorunluluk ve tekrar ayarları aramaya özgüdür. Önceki uygulama sürümleri bu notları taşıyan planları tek tek açabilir. Eksik veya tutarsız bir grup haftalık görünümde açılmaz. Aynı tarihteki başka bir plan eksik günün yerine kullanılmaz.
+
+Tek danışan yedeği yeni kimliklere taşındığında ve parolalı yedek ayrı bir dizine açıldığında hafta kayıtlı günlerden yeniden kurulur. Besin değerleri, tarif bileşenleri, hazırlama biçimi ve net gramlar kayıttan gelir. Sayısal toplamlar mevcut hesap motoruyla üretilir.
+
 ## Taslak kurtarma
 
 - Otomatik kayıt varsayılan olarak kapalıdır. Konsolda **44 → 6** dolu günlük planı saklar. Masaüstünde **Taslağı sakla** ile henüz besin eklenmemiş bir öğün düzenini de kaydedebilirsin. Öğün adı gereklidir, saat boş bırakılabilir. Yeni oturumda danışanı açıp arşivde **Taslaklar** görünümünden kaydı seç ve **Seçileni aç** düğmesini kullan.

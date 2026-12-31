@@ -30,7 +30,7 @@ def opened(row, refresh=False):
 def handle(payload):
     action = payload["action"]
     owner, case = payload["client"], payload["case"]
-    if action in ("lab_list", "plan_list", "plan_open", "plan_changes"):
+    if action in ("lab_list", "plan_list", "plan_open", "plan_changes", "plan_week", "plan_week_purchase"):
         rows = workspace.records(owner, case)
         if action == "plan_changes":
             from app.services.plan_changes import previous_changes
@@ -39,7 +39,18 @@ def handle(payload):
             return [dict(id=r.id, **evaluate(r.content.data)) for r in reversed(rows)
                     if r.content.kind == "lab"]
         if action == "plan_list":
-            return [summary(r) for r in reversed(rows) if r.content.kind != "lab"]
+            weeks = {r.id: batch[0].id for batch in workspace.weeks(rows) for r in batch}
+            return [dict(summary(r), week=weeks[r.id]) if r.id in weeks else summary(r)
+                    for r in reversed(rows) if r.content.kind != "lab"]
+        if action in ("plan_week", "plan_week_purchase"):
+            from app.services.desktop_week import archived, purchase
+            for batch in workspace.weeks(rows):
+                if batch[0].id == payload["id"]:
+                    if action == "plan_week_purchase":
+                        days = ((r.content.day, r.content.entries) for r in batch)
+                        return purchase(days, payload.get("basis"))
+                    return archived(batch)
+            raise ValueError("Bu danışanda eksiksiz hafta kaydı bulunamadı.")
         return opened(workspace.find(rows, payload["id"]), payload.get("refresh") is True)
     if payload.get("confirmed") is not True:
         raise ValueError("Kayıt onayı gerekli.")

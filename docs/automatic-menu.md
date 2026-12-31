@@ -357,6 +357,137 @@ Son kontroller 04:51 TSİ'de tamamlandı. Testlerle birlikte geçen süre yakla�
 
 **Çalışma kaydı.** 12 dakika ayrıldı. 05:35–05:45 TSİ arasında yaklaşık 10 dakika geçti. Geçici profillerde 1460 Python testi, 58 ek kurulum, yedekleme ve v3 testi, 32 Edge testi ve bir Rust bağlantı testi geçti. Windows geliştirme derlemesinde sonuçsuz arama, yeniden onay, alternatif uygulama, geri alma ve yeniden açma sınandı. Gerçek kullanıcı kayıtları kullanılmadı. Kurulum paketi ve klinik profil doğrulaması kapsam dışındadır.
 
+### 30 Aralık 2026 · S24 masaüstünde haftalık menü
+
+**Kapsam.** [Masaüstü önizlemesi](desktop.md#haftalık-menü-oluşturma) yedi ardışık gün için tek bir seçenek kümesi kullanır. Saatler, kilitler, dışlamalar, hedefler ve öğün sınırları ortaktır. [Günlük arama](../app/services/menu_preview.py) her farklı içerik için en iyi doğrulanmış gramajı tutar. Günlük ekranda ilk üçü görünür. Hafta seçiminde günlük sınırları geçen tüm farklı içerikler sıralarıyla değerlendirilir. Günlük toplamların yerine hafta ortalaması kullanılmaz. S13 deneyindeki tarihli sodyum hesabı bu akışa dahil edilmedi.
+
+**Tekrar ve yenileme.** [Seçim işlevi](../app/services/menu_week.py) denetlenecek öğünün ilk satırını besin veya tarif kimliğiyle karşılaştırır. Yedi günde araya başka seçenekler koyarak aynı kimliği en fazla dört kez kullanmak mümkündür. Bu sınırı koruyarak ilk yedi içeriği alır. Sıralamaya göre en fazla 5.040 diziliş içinde art arda tekrar içermeyen ilkini seçer. Yenilemede önceki yedi içerik dışarıda kalır. Diğer altı günün arasına girebilen ilk yeni içerik seçilir. Alternatif yoksa mevcut hafta kalır.
+
+**Kayıt ve veri sınırı.** [Hafta servisi](../app/services/desktop_week.py) yenileme ve uygulamada ortak aramayı tekrarlar. Danışan, vaka sürümü, tarih, girdiler, katalog seçenekleri, seçilen günler ve malzemeler önceki önizlemeyle karşılaştırılır. Malzeme adları salt okunur katalog işleminde FDC kimliği, kaynak sürümü ve hazırlama biçimiyle eşleştirilir. Tarifin katkısı bitmiş verime göre kesirle hesaplanır. Şema değişmedi. Editörde tek gün ve tarih bir adımda uygulanır. Tüm haftanın kaydı ve ayrı gün hedefleri açık.
+
+| Deneme | Sonuç |
+|---|---|
+| M01 ve M15 · 30 Aralık–5 Ocak | Varsayılan üç öğün ile 1.536 birleşim, 12 farklı içerik ve yedi gün elde edildi. [Sınır testinde](../tests/test_desktop_menu.py) ilk ve yenilenmiş haftanın her günü 1.300–2.000 kcal, her kahvaltı 380–550 kcal koşulunu sağladı. Bunlar kurgusal test girdileridir. |
+| Tekrar ve tek gün | [Bağımsız sayım](../tests/test_menu_week.py) üç kimliğin 7–10 aday arasındaki 202 dağılımını, ardışık tekrar içermeyen 192 diziyle karşılaştırdı. 130 dağılımda hafta kurulabildi. Bu haftaların 910 tek gün yenilemesinde diğer altı gün ve iki komşu koşulu sınandı. |
+| Toplamlar ve alışveriş | Örnek hedefleri yalnız sıralamada kullanan denemede SQLite kaynak satırlarından kesirle hesaplanan 56 günlük değer ilk ve yenilenmiş haftayla eşleşti. Yedinci gün 1.740,07 kcal değerinden 1.690,07 kcal değerine geçti. İki listede de 13 malzeme vardı. Toplam net gram 9.092 ve 9.067 oldu. |
+| Tarif katkıları | Windows geliştirme derlemesinde öğleye birer porsiyon kurgusal mercimek çorbası eklenince 18 malzeme listelendi. Tarif 1 v1 kaynaklı yedi ayrı 5/6 g tuz katkısı toplam 35/6 g verdi. Ekranda ≈5,83 g gösterildi. Yenileme ve 12 satırlık günü uygulama sonrasında katalog değişmedi. |
+| M09–M11 · Geç ve eski sonuçlar | [Edge testleri](../desktop/tests/menuGenerator.spec.ts) iptalden sonra dönen haftayı reddetti. Python başka danışan veya yeni vaka sürümünde eski seçimi reddetti. Windows geliştirme derlemesinde geçici katalogdaki bir besin adı değişince uygulama durdu, onay temizlendi ve editör boş kaldı. |
+| M13 · Editör | Windows geliştirme derlemesinde son gün yenilendi, liste incelendi, 11 satır uygulandı, geri alındı ve yinelendi. Katalog dosyasının baytları aynı kaldı. Edge testinde plan tarihi de satırlarla birlikte geri alındı. Kalıcı hafta kaydı denenmedi. |
+
+**Sonuçsuz aramalar.** [Sınır açıklaması](../app/services/menu_limits.py) bir aralığın altında ve üstünde kalan eksiksiz birleşimleri sayar. Alt ve üst ihlaller aynı aralıkta birbirini dışlar. İki sayı pozitif ve toplamları tüm eksiksiz birleşimlere eşitse hiçbir miktar aralığa girmemiştir. Her aralık ayrı ayrı sağlanıyor ve aday çıkmıyorsa bu kez ortak bir gün bulunamadığı açıklanır. Birden fazla çelişki varsa bunların en küçük kümesi aranmaz.
+
+**Çalışma kaydı.** Haftalık masaüstü çalışmasının başlangıcından son Windows denemesine kadar 12.15–12.27 TSİ arasında yaklaşık 12 dakika geçti. Önceden ayrılmış süre belirtilmedi. Geçici profiller ve kurgusal girdiler kullanıldı. Denemeler yazılımın aritmetiğini, seçimi ve editör davranışını kapsar. Kaynağın bilimsel geçerliliği, bağımsız klinik inceleme ve kurulu paket doğrulaması açık.
+
+### 30 Aralık 2026 · S25 yedi günü birlikte kaydetme
+
+**M11 ve M13.** [Haftalık arşiv](client-workspace.md#haftalık-menü-arşivi) aynı UTC kayıt zamanını paylaşan yedi özgün v3 planını birlikte okur. [Python servisi](../app/services/workspace.py) menüleri doğrular ve yazma kilidi altında vaka sürümüne tekrar bakar. Yedi INSERT aynı SQLite işlemi içindedir. [Otomatik denemelerde](../tests/test_desktop_menu.py) dördüncü yazmadan sonra oluşturulan hata ve yedinci yazmanın ardından süre aşımı tüm eklemeleri geri aldı. Önizlemeyle yazma arasında vaka değişince kayıt yapılmadı. Aynı gönderimin tekrarı ikinci hafta üretmedi. Günlük yedekleme hatasında kaydedilen günler korundu.
+
+**M14 ve M16.** Geçici Windows profilinde bir günü yenilenen hafta kaydedildi. Geliştirme derlemesi kapatıldı. Geçici besin kataloğu erişim dışına alındı. Yeniden açılan arşivden 18 malzeme, yedi çorba katkısı ve 5 Ocak gününün 12 satırı okundu. Arşivi okuduktan sonra danışan dosyası baytları aynı kaldı. Tek danışan yedeğinden dönüşte yeni kayıt kimliklerine rağmen içerikler eşleşti. [Parolalı yedek denemesinde](../prototypes/check_v3.py) ayrı dizine açılan yedi planın günleri, toplamları ve malzeme katkıları kaynakla eşleşti.
+
+**Çalışma kaydı.** 12.32–12.41 TSİ arasında yaklaşık dokuz dakika geçti. Önceden ayrılmış süre belirtilmedi. Şema değişmedi. Kayıtlı karşılaştırma hedefleri her güne taşınır. Hangi arama koşullarının zorunlu olduğu saklanmaz. Tarih bazında farklı hedefler ve klinik doğrulama açık.
+
+### 30 Aralık 2026 · S26 haftalık A4 çıktısı
+
+[Çıktı önizlemesi](desktop.md#haftalık-planı-ve-alışveriş-listesini-yazdırma) kayıtlı yedi gün ile alışveriş listesini ayrı gösterir. Gün ekranı ve PDF aynı sayı biçimini kullanır. Net gramlar kayıttan gelir. Menüde günlük enerji ve makro toplamları gösterim için yuvarlanır. Çıktı sırasında açık editör, düğmeler ve danışan kimliği yazdırma alanına alınmaz. Hafta başlığını kullanıcı belirler.
+
+| Geçici arşivle Windows WebView2 denemesi | Günlük planlar | Alışveriş listesi |
+|---|---:|---:|
+| Çorbalı örnek, 18 malzeme | 7 sayfa | 2 sayfa |
+| İlk güne 78 uzun kurgusal satır eklendi, 96 malzeme | 12 sayfa | 9 sayfa |
+
+Uzun listede görülen boş son sayfa için beş baskı düzeni karşılaştırıldı. Hücrelerin dikey boşluğu 5 pikselden 4 piksele indirildi. Son derlemede dört PDF'nin toplam 30 sayfasında A4 boyutu ve boş sayfa bulunmadığı denetlendi. Uzun plan ve listede 78 satırın her kimliği birer defa bulundu. Türkçe harfler, yedi tarif satırı ve toplam 35/6 g tuz katkısı metinden kontrol edildi. [Edge testleri](../desktop/tests/menuGenerator.spec.ts) ayrıca tarihlerin sayfa başında kalmasını, çıktı türü ayrımını, yazdırma çağrısını, uzun satırları ve arşive dönüşü kapsar.
+
+**Çalışma kaydı.** 12.42–12.49 TSİ arasında yaklaşık yedi dakika geçti. Ayrılan süre önceden belirtilmedi. PDF metin denetimi için yalnız geçici dizinde pypdf kullanıldı. Projeye bağımlılık eklenmedi. Bu deneme geliştirme derlemesini ve WebView2 PDF çıktısını kapsar. Fiziksel yazıcı, kurulu paket ve bilimsel geçerlilik değerlendirilmedi.
+
+### 31 Aralık 2026 · S27 tarihe özel hedefler ve sabit günler
+
+[Haftalık menüde](desktop.md#haftalık-menü-oluşturma) her tarihe ayrı hedef ve zorunluluk tanımlanabilir. [Python servisi](../app/services/desktop_menu.py) aynı hedef ve kuralları kullanan günler için adayları bir kez hesaplar. Bir günün adayı yoksa ilk başarısız tarihi ve o güne ait sayımları gösterir. Denetlenen öğünün ilk satırındaki bir besin veya tarif için haftalık üst sınır 1–4 gündür. Art arda tekrar yasağı sürer.
+
+[Toplu yenileme](../app/services/menu_week.py) sabit günlerin satırlarını ve gramajlarını korur. Diğer tarihlerde o tarihin önceki içeriğini eler. En az seçeneği olan tarihten başlayarak yedi farklı içerik arar. Gerekirse önceki seçime dönüp başka bir adayı dener. Bir günün aday sırası başka bir günün sırasıyla karşılaştırılmaz. Tüm serbest günleri değiştirecek çözüm yoksa önceki hafta kalır. [Küçük örneklerde](../tests/test_menu_week.py) olası dizilişler tam sayımla karşılaştırılır. Çözüm bulunan örneklerde en az bir günü serbest bırakan 127 sabitleme seçimi sınanır.
+
+**M09 ve M11.** [Edge denemesinde](../desktop/tests/menuGenerator.spec.ts) tek veya toplu yenilemeden vazgeçmek önceki haftayı da kapatıyordu. Düzeltmeden sonra arayüz bekleyen isteğin yanıtını yok sayıyor. Önizleme ve sabit günler korunuyor. Başlangıç tarihi değişirse onay ve önceki seçim temizleniyor. [Arşiv](client-workspace.md#haftalık-menü-arşivi) her günün karşılaştırma hedeflerini saklıyor. Sabitleme ve zorunluluk seçimleri arama oturumunda kalıyor.
+
+**M13 ve M15.** Geçici Windows profilinde Edge arayüzü doğrudan Python servisine bağlandı. 30 Aralık 2026–5 Ocak 2027 haftasında 31 Aralık için 1.690,5–1.800 kcal kurgusal aralığı kullanıldı. 31 Aralık ve 3 Ocak sabit tutuldu. Diğer beş tarihin içeriği değişti. Kaydedilen haftanın 28 toplamı, karşılaştırma hedefleri ve 13 malzemenin miktarları ile katkıları önizlemeyle eşleşti. PDF yedi sayfaydı. Katalog dosyasının baytları değişmedi.
+
+**Çalışma kaydı.** Bu oturumda incelemenin başlangıcından bütünleşik denemenin sonuna kadar 01.05–01.10 TSİ arasında yaklaşık beş dakika geçti. Önceki oturumun süresi ve ayrılan süre bilinmiyor. Deneme yazılım davranışını kapsıyor. Kurulu paket, fiziksel yazıcı ve bağımsız klinik doğrulama kapsam dışında.
+
+### 31 Aralık 2026 · S28 haftalık yenilemeyi karşılaştırma ve geri alma
+
+**Plan.** Son yenilemede değişen günleri, öğün satırlarını, toplamları ve alışveriş miktarlarını göster. Tek adımda geri alma ve yinelemeyi açık önizleme ile sınırla. Sabit günlerin yanlışlıkla değişmesini ve eski bir seçimin kayda gitmesini M09, M11 ve M13 senaryolarıyla denetle. Arayüz, test ve geçici profil denemesi için 10 dakika ayrıldı.
+
+**M09 ve M11.** [Karşılaştırma ekranı](desktop.md#yenilemeyi-karşılaştırma-ve-geri-alma) aynı arama içindeki iki haftayı oturum belleğinde tutar. [Gün seçimi](../desktop/src/WeekChanges.tsx) her tarihi yalnız kendi önceki aday sırasıyla karşılaştırır. Alışverişte FDC numarası ile kaynak ve hazırlama bilgisi birlikte eşleştirilir. Python’un ürettiği tam miktarlar karşılaştırılır. Örneğin 1/3 g ve 331/1000 g ekranda yaklaşık 0,33 g görünse de değişiklik listelenir. [Edge testleri](../desktop/tests/menuGenerator.spec.ts) ayrıca aynı FDC numarasıyla farklı kaynakları, sabit günleri, sonuçsuz ve iptal edilmiş yenilemeyi, geciken yanıtı ve katalog değişikliğini kapsar.
+
+**M13.** [Editör](../desktop/src/MenuGenerator.tsx) geri alırken veya yinelerken menüleri, alışveriş listesini ve seçimi birlikte değiştirir. Bu işlemde SQLite yazımı yoktur. Uygulama ve kaydetme sırasında Python seçimi yeniden doğrular. Önizlemeyi kapatmak geçmişi temizler. Arşivdeki kayıtlar kalır.
+
+**Geçici profil denemesi.** 900 piksel genişliğindeki Edge arayüzü doğrudan Python servisine bağlandı. S27 örneğindeki iki gün sabit tutuldu. Diğer beş günün 15 satırı değişti. Arayüzdeki satır sayıları, 40 önce ve sonra değeri ve miktarı değişen beş malzemenin sayısı servis yanıtlarıyla eşleşti. Ayrı geçici profillerde bir kez geri aldıktan sonra, bir kez de yineledikten sonra kayıt yapıldı. İki denemede de arşivdeki 28 toplam, hedefler ve 13 malzemenin miktarları ile katkıları seçili haftayla eşleşti. PDF çıktıları yedişer sayfaydı. Katalog dosyalarının baytları değişmedi. Bu kontroller klinik geçerliliği ve kurulu paketi kapsamaz.
+
+**Çalışma kaydı.** 01.21–01.27 TSİ arasında arayüz, testler ve geçici profil denemeleri için ayrılan 10 dakikanın yaklaşık 6 dakikası kullanıldı. 1.488 Python testi, 60 ek kurulum ve yedekleme testi, 45 Edge testi ve bir Rust bağlantı testi geçti. Windows geliştirme derlemesi tamamlandı.
+
+### 31 Aralık 2026 · S29 haftayı engelleyen tarihleri açıklama
+
+**Plan.** Tek tek günlerde aday bulunmasına rağmen haftanın kurulamadığı veya yenilenemediği durumları incele. İçerik sayısını, tekrar üst sınırını ve art arda tekrar koşulunu ayır. Açıklamaları küçük örneklerde bağımsız tam sayımla denetle. Çözülebilen haftaların sırasını ve sonuçsuz yenilemede önceki haftayı koru. Uygulama, testler ve geçici profil denemesi için 10 dakika ayrıldı.
+
+**Tarihler nasıl belirleniyor?** [Haftalık seçim servisi](../app/services/menu_week.py) günlere özel adaylar veya yenileme için en fazla 127 boş olmayan tarih grubunu inceler. Önce az gün içeren gruplara, eşitlikte takvim sırasına bakar. Sabit tarihlerde yalnız seçili içerik kalır. Yenilenecek her tarihten kendi eski içeriği çıkarılır. Tek gün yenileme diğer altı tarihi sabit tutar. İlk oluşturmada tüm tarihler aynı seçeneklere sahipse ortak adaylar üzerinden doğrudan sayım yapılır.
+
+1. Tarih grubundaki farklı içerik sayısı gerekli gün sayısından küçükse bu tarihler birlikte doldurulamaz. Gramaj ve öğün içindeki satır sırası farklı içerik oluşturmaz.
+2. Denetlenen öğünün ilk satırındaki her besin veya tarif için farklı içerik sayısı ile haftalık tekrar üst sınırının küçüğü alınır. Toplam, doldurulabilecek gün sayısı için bir üst sınırdır.
+3. Aynı seçenek için mümkün olan ilk tarihi alıp bitişik tarihi atlayarak kullanılabilecek en fazla gün sayısı bulunur. Bu sayı ikinci adımdaki sınırı daha da düşürebilir. Örneğin iki ardışık tarihte ilk satır için tek bir seçenek varsa ikisi birden doldurulamaz.
+
+Üst sınır yeterli görünse de tam diziliş bulunamayabilir. Bu nedenle arama sürer. Bu üç kontrolün açıklayamadığı bir çelişkide tek bir tarih veya kural sorumlu gösterilmez. [Masaüstü servisi](../app/services/desktop_week.py) ilk oluşturmada hatayı, yenilemede ise [açıklamayı ve korunmuş haftayı](desktop.md#hafta-oluşmadığında-veya-yenilenemediğinde) döndürür. Önceki seçim ve katalog doğrulaması yenilemeden önce yapılır. Süre aşımı ve iptal ayrı kalır.
+
+**Bağımsız denetim.** [Otomatik testler](../tests/test_menu_week.py) 300 kurgusal örnekte bildirilen tarih gruplarını tam sayımla sınar. Ek denemede sabit başlangıç değeri 291226 ile 4.000 küçük örnek oluşturuldu. Altı farklı kimliğin ikili birleşimlerinden her gün için bir ila üç seçenek seçildi. İlk satır sırası değiştirildi ve tekrar üst sınırı 1–4 gün arasında seçildi.
+
+| İşlem | Geçerli seçim | Belirli tarihlerde engel | Birleşik koşullar nedeniyle sonuç yok |
+|---|---:|---:|---:|
+| 4.000 hafta oluşturma | 1.871 | 1.902 | 227 |
+| 1.871 haftada yenileme | 173 | 1.674 | 24 |
+
+Sunulan seçimler bağımsız olarak denetlendi. Sonuç alınamayan her örnekte belirtilen tarih grubundaki tüm dizilişler, belirli bir tarih grubu verilmediyse yedi günün tamamı kontrol edildi. Çelişen sonuç bulunmadı. Bu dağılım kurgusal örnek kümesine aittir.
+
+**Geçici profil denemesi.** Edge ve Python birlikte çalışırken haftalık tekrar sınırı iki gün olan üç akşam seçeneğiyle en fazla altı gün doldurulabildiği gösterildi. Kahvaltı seçilince ilk iki günün art arda tekrar sorunu açıklandı. 31 Aralık ve 3 Ocak için aynı 1.746,82 kcal kurgusal hedefi zorunlu tutulunca tek içerik kaldı. Yalnız 31 Aralık için bu hedef korunarak hafta oluşturuldu. Toplu yenileme o günü işaret etti ve mevcut haftayı korudu. 31 Aralık ve 3 Ocak sabitlenince diğer beş gün değişti. Kayıt ve yeniden açma sonrasında 28 toplam ve 13 malzemenin katkıları eşleşti. Deneme kurulu paketi veya klinik uygunluğu kapsamaz.
+
+**Çalışma kaydı.** 01.40–01.47 TSİ arasında uygulama, testler ve geçici profil denemeleri için ayrılan 10 dakikanın yaklaşık 7 dakikası kullanıldı. 1.498 Python testi, 60 ek kurulum ve yedekleme testi, 45 Edge testi ve bir Rust bağlantı testi geçti. Windows geliştirme derlemesi tamamlandı. SQLite şeması ve klinik kurallar değişmedi.
+
+### 31 Aralık 2026 · S30 masaüstünde çiğ alım ve paket hesabı
+
+**Plan.** S15 hesabını haftalık önizleme ve arşivden açılan alışveriş listesine bağla. Kurgusal ölçüm dayanağı olmadan dönüşüm yapma. Hesabı yalnız açık listede tut ve arşivden alınan alışveriş çıktısında kaynağını göster. Paket sınırını, tarif katkılarını, katalog değişimini ve çevrimdışı arşivi denetle. Uygulama ve denemeler için 12 dakika ayrıldı.
+
+**Hesap ve kayıt sınırı.** [Masaüstü servisi](../app/services/desktop_week.py) önizlemede seçimi ve katalog girdilerini doğrular. Arşivde aynı danışanın ilk yedi sürümünü okur. Her iki durumda da [alışveriş motoru](../app/engine/menu_shopping.py) net miktarı doğrudan besin ve tarif katkılarından toplar. Kullanıcı ölçümü yalnız eşleşen FDC numarası, kaynak sürümü ve hazırlama biçimi için kullanılır. Girdi miktarları pozitif ondalık sayıdır. Hesap kesirle yapılır. Bir paketteki gram bilinmiyorsa paket adedi verilmez. SQLite şeması ve kayıt biçimi değişmedi.
+
+[Alışveriş ekranında](desktop.md#çiğ-alım-ve-paket-hesabı) alan değişikliği sonucu temizler. Hafta seçimi değişirse bekleyen eski yanıt kullanılmaz. Ölçümler arşive yazılmaz. [Çıktı önizlemesi](../desktop/src/ArchivedWeek.tsx) açıldığı sırada tamamlanan hesapları alışveriş listesinde dayanaklarıyla gösterir. Yedi günlük plan sayfalarına bu bilgiler eklenmez.
+
+**M08, M11 ve M14.** [Python testleri](../tests/test_desktop_menu.py) 125 g paket eşiğinin iki yanını ve tam eşitliği, küçük pozitif miktarı, geçersiz ölçümleri, değişen kataloğu ve çevrimdışı arşivi kapsar. Yedi çorba porsiyonundan gelen 35/6 g tuz için kurgusal 4 g çiğ ve 3 g hazır ölçümüyle 70/9 g bulundu. 7,7777 g paket ile iki paket gerekti. Ek denemede 301226 başlangıç değeriyle 1.000 kurgusal haftanın her gününde doğrudan ve tariften gelen katkılar birlikte kullanıldı. Çiğ gramlar tam sayılarla çapraz çarpım yoluyla doğrulandı. Her denemede hesaplanan paket sayısı miktarı karşıladı ve bir eksik paket yetersiz kaldı.
+
+**Geçici profil denemesi.** 900 piksel genişliğindeki Edge arayüzü Python servisine bağlandı. 1.150 g pişmiş pirinç için kurgusal 75 g çiğ ve 180 g hazır ölçümüyle 2875/6 g çiğ alım ve 250 gramlık iki paket hesaplandı. Geçici katalog erişim dışındayken aynı ölçüm arşivden açılan haftada aynı sonucu verdi. Katalog ve arşiv dosyalarının baytları hesap sırasında değişmedi. Yedi günlük plan yedi sayfa, 13 malzemeli alışveriş listesi bir sayfa çıktı. Bunlar yazılım denemeleridir. Gerçek ürün verimi, etiket, fiziksel yazıcı, kurulu paket ve klinik uygunluk değerlendirilmedi.
+
+**Çalışma kaydı.** 02.50–02.57 TSİ arasında uygulama ve denemeler için ayrılan 12 dakikanın yaklaşık 7 dakikası kullanıldı. 1.500 Python testi, 60 ek kurulum ve yedekleme testi, 47 Edge testi ve bir Rust bağlantı testi geçti. Windows geliştirme derlemesi tamamlandı.
+
+### 31 Aralık 2026 · S31 haftalık alışveriş maliyeti
+
+**Plan.** Önizlemede ve arşivde paket başına TL fiyatını bölge, tarih ve kaynakla gir. Yalnız fiyatı bilinen malzemelerin ara toplamını göster. Listenin tamamı fiyatlandırılınca haftalık toplamı alışveriş çıktısına da ekle. Kuruş hassasiyetini, eksik fiyatları, düzenleme ve çevrimdışı kullanım durumlarını denetle. Uygulama ve denemelere 12 dakika ayrıldı.
+
+**Hesap.** [Python servisi](../app/services/desktop_week.py) S30 ölçümünden gereken tam paket sayısını hesaplar. TL fiyatında virgül veya nokta ile en çok iki ondalık basamak kabul eder. Kuruşu tam sayıya çevirir ve paket adediyle çarpar. Tutarlar arayüze metin olarak ulaşır. [Alışveriş ekranı](../desktop/src/WeekShopping.tsx) kuruşları `BigInt` ile toplar. Açıkça girilmiş sıfır fiyat hesaba katılır. Bilinmeyen fiyat varsa tutar yalnız ara toplamdır. [Arşiv çıktısı](../desktop/src/ArchivedWeek.tsx) alışveriş sayfalarında fiyat bilgisini ve kapsamı gösterir. Ölçüm ve fiyat kaydedilmez. SQL ve şema değişmedi.
+
+**Denetim.** [Python testleri](../tests/test_desktop_menu.py) paket sınırını, hatalı tarih, tutar, para birimi ve kaynak girişlerini, büyük tutarları ve çevrimdışı hesabı kapsar. [Edge testleri](../desktop/tests/menuGenerator.spec.ts) iki ayrı kaynaktaki aynı besini, sıfır ve eksik fiyat ayrımını, alan değişikliklerini, yenilemeyi ve alışveriş çıktısını sınar. Ek denemede 311226 başlangıç değeriyle üretilen 10.000 fiyat ve paket sayısı çiftinin her birinde tam kuruş hesabı bağımsız `Decimal` çarpımıyla eşleşti.
+
+**Geçici profil denemesi.** 900 piksel genişliğindeki Edge ekranı ve Python servisi birlikte çalıştırıldı. 13 malzemeden yalnız pirinç fiyatlandırıldığında iki paket × 31,45 TL için 62,90 TL ara toplam gösterildi. Katalog çevrimdışıyken aynı arşiv hesabı aynı sonucu verdi. Kalan 12 malzemeye de kurgusal fiyat girildiğinde ayrı hesaplanan 377,28 TL haftalık toplam hem ekranda hem çıktı önizlemesinde görüldü. PDF denemesinde alışveriş listesi tek fiyatla bir, tüm fiyatlarla üç sayfaydı. Yedi günlük plan yedi sayfaydı. Geçici katalog ve arşiv dosyalarının içeriği hesap sırasında değişmedi.
+
+**Sınırlar.** Fiyatlar kullanıcı beyanıdır. Farklı tarihlerden veya bölgelerden girilen TL tutarları birlikte toplanabilir. Menü seçimi ve hedefler değişmez. Bütçe koşulu uygulanmaz. Deneme gerçek fiyat, etiket, ürün verimi, klinik uygunluk, fiziksel yazıcı veya kurulum paketi doğrulaması sağlamaz.
+
+**Çalışma kaydı.** 03.19–03.28 TSİ arasında uygulama ve denemelere ayrılan 12 dakikanın yaklaşık 9,5 dakikası kullanıldı. 1.501 Python testi, 60 ek kurulum ve yedekleme testi, 48 Edge testi ve bir Rust bağlantı testi geçti. Windows geliştirme derlemesi tamamlandı.
+
+### 31 Aralık 2026 · S32 haftalık bütçeyle karşılaştırma
+
+**Plan.** Haftalık alışveriş listesine isteğe bağlı bir TL bütçesi ekle. Kalan tutarı, tam eşitliği ve aşımı ekranda ve arşivden alınan alışveriş çıktısında göster. Eksik fiyatın bütçeye uygunluk izlenimi vermesini önle. Bir kuruş farkı, eksik fiyatla kesinleşen aşımı, düzenlemeyi ve hafta değişimini denetle. Uygulama ve denemelere 10 dakika ayrıldı.
+
+**Hesap.** [Alışveriş ekranı](../desktop/src/WeekShopping.tsx) S31 ile Python’dan gelen tutarları ve girilen TL bütçesini tam kuruşla karşılaştırır. JavaScript `BigInt` kullanır. Fiyatların tümü sıfır veya pozitif olduğundan bilinen ara toplam, tam maliyetin alt sınırıdır. Ara toplam bütçeyi aşarsa en az ne kadar aşıldığı kesindir. Eksik fiyat varken ara toplam bütçeye eşit veya altındaysa uygunluk doğrulanamaz. [Kullanım örnekleri](desktop.md#haftalık-bütçeyle-karşılaştırma) bu ayrımı gösterir.
+
+**Kayıt ve çıktı.** Bütçe yalnız açık alışveriş listesinde karşılaştırma içindir. Menü seçimini, kaydını veya editöre uygulamayı kısıtlamaz. Hafta değiştiğinde temizlenir. [Arşiv önizlemesi](../desktop/src/ArchivedWeek.tsx) açıldığı sıradaki karşılaştırmayı yalnız alışveriş çıktısına ekler. Geçersiz bütçe girildiğinde karşılaştırma yapılamadığını bildirir. Girilen geçersiz metin çıktıya aktarılmaz. Bütçe Python’a gönderilmez. SQL ve şema değişmedi.
+
+**Denetim.** [Edge testleri](../desktop/tests/menuGenerator.spec.ts) boş, sıfır ve geçersiz girdileri, bir kuruşluk farkları, eksik fiyatları, alan değişikliklerini, hafta yenilemeyi ve çıktı kapsamını sınar. Geçici profilde 900 piksel genişliğindeki Edge ekranı Python servisine bağlandı. Bir malzemesi fiyatlandırılan 13 satırlık listede 62,90 TL ara toplam ve 62,89 TL bütçeyle en az 0,01 TL aşım görüldü. Katalog erişim dışındayken arşivde tüm satırlar fiyatlandırıldı. 377,28 TL toplam için 400 TL bütçede 22,72 TL kaldı. 377,28 TL bütçede eşitlik, 377,27 TL bütçede 0,01 TL aşım doğrulandı. Geçici katalog ve arşiv dosyalarının baytları hesap sırasında değişmedi.
+
+**Çalışma kaydı.** 03.29–03.36 TSİ arasında uygulama ve denemelere ayrılan 10 dakikanın yaklaşık 7 dakikası kullanıldı. 1.501 Python testi, 60 ek kurulum ve yedekleme testi, 49 Edge testi ve bir Rust bağlantı testi geçti. Windows geliştirme derlemesi tamamlandı. Ek denemede JavaScript’in güvenli tam sayı sınırını aşan kuruş tutarı da bağımsız hesapla eşleşti. Kurgusal denemeler gerçek ürün fiyatlarını, ölçüm doğruluğunu, klinik uygunluğu veya fiziksel yazıcıyı değerlendirmez.
+
 ## 11. Kabul senaryoları
 
 | Kimlik | Kurgusal deneme | Beklenen kanıt |

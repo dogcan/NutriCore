@@ -1,0 +1,91 @@
+import type {GeneratedMeal, Preview} from './MenuGenerator'
+import type {Ingredient} from './WeekShopping'
+import {decimal, labels} from './menuNumbers'
+
+export type Renewal = {other:Preview, undone:boolean}
+type Day = Preview['candidates'][number]
+type Line = GeneratedMeal['lines'][number]
+
+function lineText(line:Line) {
+  const id=line.recipe!=null ? 'Tarif '+line.recipe+' v'+line.revision : 'FDC '+line.fdc
+  return line.name+(line.name.includes(id) ? '' : ' · '+id)+' · '+decimal(line.grams)+' g'
+}
+
+function DayChanges({before,after}:{before:Day,after:Day}) {
+  // Renewal keeps the reviewed meal slots and their line positions fixed.
+  return <details className="metric my-2">
+    <summary>{after.date} · Öğünler ve toplamlar</summary>
+    {after.meals.map((meal,i)=>meal.lines.map((line,j)=>{
+      const old=before.meals[i].lines[j]
+      if (old.fdc===line.fdc && old.recipe===line.recipe && old.revision===line.revision &&
+          old.grams===line.grams) return null
+      return <div key={j} className="my-2">
+        <strong>{meal.at} · {meal.name} · {j+1}. satır</strong>
+        <p>Önce · {lineText(old)}</p>
+        <p>Sonra · {lineText(line)}</p>
+      </div>
+    }))}
+    <table className="w-full text-left table-fixed">
+      <thead><tr><th>Gün toplamı</th><th>Önce</th><th>Sonra</th></tr></thead>
+      <tbody>{after.totals.map(t=>{
+        const previous=before.totals.find(p=>p.code===t.code)
+        return <tr key={t.code}><th>{labels[t.code]} ({t.unit})</th>
+          <td>{previous ? decimal(previous.value) : '—'}</td><td>{decimal(t.value)}</td></tr>
+      })}</tbody>
+    </table>
+  </details>
+}
+
+function ingredientKey(row:Ingredient) {
+  return row.fdc+'|'+row.source
+}
+
+function quantity(row:Ingredient) {
+  return decimal(row.display)+' g'+(row.grams.includes('/') ? ' (tam '+row.grams+' g)' : '')
+}
+
+function ShoppingChanges({before,after}:{before:Ingredient[],after:Ingredient[]}) {
+  const initial=new Map(before.map(row=>[ingredientKey(row),row]))
+  const updated=new Map(after.map(row=>[ingredientKey(row),row]))
+  const changed=[...new Set([...initial.keys(),...updated.keys()])].filter(key=>
+    initial.get(key)?.grams!==updated.get(key)?.grams)
+  if (!changed.length) return <p>Haftalık malzeme miktarları değişmedi.</p>
+  return <details className="metric my-2">
+    <summary>Alışverişte değişen miktarlar · {changed.length} malzeme</summary>
+    {changed.map(key=>{
+      const old=initial.get(key), next=updated.get(key)
+      const row=old ?? next!
+      return <div key={key} className="my-2">
+        <strong>{row.name}</strong>
+        <p className="muted">FDC {row.fdc} · {row.source}</p>
+        <p>{old && next ? quantity(old)+' → '+quantity(next) :
+          old ? 'Çıkarıldı · '+quantity(old) : 'Eklendi · '+quantity(row)}</p>
+      </div>
+    })}
+  </details>
+}
+
+export function WeekChanges({current,renewal,heldDates,busy,swap}:{
+  current:Preview, renewal:Renewal, heldDates:string[], busy:boolean, swap:()=>void
+}) {
+  const {other,undone}=renewal
+  const [before,after]=undone ? [current,other] : [other,current]
+  // Compare ranks only within the same date and unchanged search settings.
+  const changes=after.candidates.flatMap((day,i)=>before.selection?.[i]===after.selection?.[i]
+    ? [] : [{before:before.candidates[i],after:day}])
+  const blocked=changes.filter(({after})=>after.date && heldDates.includes(after.date))
+  return <div className="my-3 wrap-anywhere">
+    <button type="button" disabled={busy || !!blocked.length} onClick={swap}>
+      {undone ? 'Yenilemeyi yinele' : 'Son yenilemeyi geri al'}
+    </button>
+    {!!blocked.length && <p className="mt-2">Bu işlem için önce şu günleri serbest bırak · {blocked.map(
+      ({after})=>after.date).join(', ')}</p>}
+    <details className="mt-2">
+      <summary>Son yenilemeyi karşılaştır · {changes.length} gün</summary>
+      <p className="muted my-2">{undone ? 'Önce' : 'Sonra'} sütunundaki hafta seçili.
+        Yalnız değişen öğün satırları gösterilir. Geri alma ve yineleme arşivi değiştirmez.</p>
+      {changes.map(pair=><DayChanges key={pair.after.date} {...pair}/>)}
+      <ShoppingChanges before={before.shopping ?? []} after={after.shopping ?? []}/>
+    </details>
+  </div>
+}
