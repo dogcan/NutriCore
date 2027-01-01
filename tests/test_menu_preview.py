@@ -10,7 +10,7 @@ from app.engine.meal import Item, Line, Nutrient
 from app.engine.menu_search import Rule, SearchControl
 from app.engine.nutrient_totals import total
 from app.engine.targets import Target
-from app.services.menu_preview import Request, confirm, preview
+from app.services.menu_preview import Request, confirm, content_comparison, preview, ranked_pool
 
 
 def option(code, value, grams=100, extra=None):
@@ -32,10 +32,91 @@ def test_distinct_menus_keep_best_portion_and_limit_to_three():
                   option("a", 3, 200), option("b", 4))
     result = preview(req)
     assert (result.checked, result.distinct) == (5, 4)
+    summary, = result.meal_options
+    assert (summary.counts.usable, summary.distinct) == (5, 4)
     assert [c.entries[0].lines[0].item.fdc for c in result.candidates] == ["a", "b", "c"]
     assert [c.distances for c in result.candidates] == [(0,), (1,), (1,)]
     assert result.candidates[0].entries[0].lines[0].quantity == 200
     assert confirm(result, req, 1, confirmed=True) == req.slots[0][4:5]
+
+
+def variety_request(first, second, **kwargs):
+    req = request(*(option(code, 3) for code in sorted(set(first+second))))
+    items = {e.lines[0].item.fdc: e for e in req.slots[0]}
+    slots = (tuple(items[c] for c in first),
+             tuple(replace(items[c], name="Second", at="12:00") for c in second))
+    return replace(req, diversify=True, slots=slots, **kwargs)
+
+
+def contents(result):
+    return ["".join(e.lines[0].item.fdc for e in c.entries) for c in result.candidates]
+
+
+def test_daily_variety_preserves_full_pool_and_breaks_ties_across_all_prior_choices():
+    req = variety_request("ba", "dc")
+    assert contents(preview(replace(req, diversify=False))) == ["ac", "ad", "bc"]
+    assert contents(ranked_pool(req)) == ["ac", "bd", "ad", "bc"]
+    assert contents(preview(variety_request("abc", "def"))) == ["ad", "be", "cf"]
+    assert contents(preview(variety_request("cba", "fed"))) == ["ad", "be", "cf"]
+    assert contents(preview(variety_request("ab", "ab"))) == ["ab", "ba", "aa"]
+
+
+def test_variety_never_overrides_preferences_targets_or_review():
+    req = variety_request("ab", "ac", preferred=frozenset({("a", "v1")}))
+    result = preview(req)
+    assert contents(result) == ["ac", "ba", "aa"]
+    assert confirm(result, req, 1, confirmed=True) == result.candidates[1].entries
+    with pytest.raises(ValueError, match="değişti"):
+        confirm(result, replace(req, diversify=False), 1, confirmed=True)
+    req = variety_request("ab", "ab", preferred=frozenset({("b", "v1")}),
+                          targets=(Target("x", "u", D(6), D(6)),))
+    req = replace(req, slots=tuple((slot[0], replace(slot[1], lines=option("b", 4).lines))
+                                   for slot in req.slots))
+    assert contents(preview(req)) == ["aa", "ab", "ba"]
+    assert contents(preview(replace(req, rules=(Rule("max", "x", "u", "<=", D(6)),)))) == ["aa"]
+
+
+def test_meal_preference_counts_only_the_chosen_slot_and_preserves_target_priority():
+    req = variety_request("ab", "ab", preferred=frozenset({("a", "v1")}), preferred_meals=(("a", 2),))
+    assert contents(ranked_pool(req)) == ["ba", "aa", "ab", "bb"]
+    assert contents(preview(replace(req, preferred_meals=(("a", 1),)))) == ["ab", "aa", "ba"]
+    # A single matching meal ranks above two occurrences even without daily diversification.
+    assert contents(ranked_pool(replace(req, diversify=False))) == ["ba", "aa", "ab", "bb"]
+    closer = replace(req, slots=(req.slots[0], (req.slots[1][0], replace(req.slots[1][1],
+                     lines=option("b", 1).lines))), targets=(Target("x", "u", D(4), D(4)),))
+    assert contents(preview(closer)) == ["ab", "bb", "ba"]
+    with pytest.raises(ValueError, match="değişti"):
+        confirm(preview(req), replace(req, preferred_meals=()), 0, confirmed=True)
+    for invalid in ((("b", 1),), (("a", True),), (("a", 3),), (("a", 1), ("a", 2))):
+        with pytest.raises(ValueError, match="öğün"):
+            replace(req, preferred_meals=invalid)
+
+
+def test_variety_counts_split_portions_once_and_compares_sources_by_meal():
+    req = variety_request("a", "a")
+    first, = preview(req).candidates
+    a, b = (option(code, 3).lines[0] for code in "ab")
+    extra = replace(first, entries=(replace(first.entries[0], lines=(b, a, b)), first.entries[1]))
+    assert content_comparison(extra, first) == dict(repeats=1, changes=[dict(meal=0, added=[0], removed=[])])
+    assert content_comparison(first, extra) == dict(repeats=1, changes=[dict(meal=0, added=[], removed=[0])])
+    moved = replace(extra, entries=(replace(extra.entries[0], lines=(a, replace(b, quantity=D(30)))), extra.entries[1]))
+    assert content_comparison(moved, extra) == dict(repeats=1, changes=[])
+
+
+def test_variety_respects_cancellation_inside_a_tie(monkeypatch):
+    from app.services import menu_preview
+
+    original = menu_preview._diversify
+    started = False
+
+    def interrupt(*args):
+        nonlocal started
+        started = True
+        return original(*args)
+
+    monkeypatch.setattr(menu_preview, "_diversify", interrupt)
+    with pytest.raises(CancelledError):
+        preview(variety_request("ab", "cd"), control=SearchControl(cancelled=lambda: started))
 
 
 def test_priority_missing_target_and_true_zero():

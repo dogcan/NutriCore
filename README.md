@@ -36,7 +36,7 @@ Görsel editörü kullanmak için [Windows masaüstü derleme adımlarını](#wi
 | --- | --- |
 | Günlük alternatifleri karşılaştırmak | [Günlük menü oluştur](docs/desktop.md#günlük-menü-oluşturma) ile en fazla üç alternatif üret. [Öğün sınırlarını](docs/desktop.md#öğün-sınırları) belirle veya [aday çıkmama nedenini](docs/desktop.md#aday-çıkmadığında) incele. |
 | Bir haftayı planlamak | [Tarihe özel hedefler](docs/desktop.md#haftalık-menü-oluşturma) gir, korumak istediğin günleri sabitle ve [yenilemenin etkisini karşılaştır](docs/desktop.md#yenilemeyi-karşılaştırma-ve-geri-alma). |
-| Sodyum veya karbonhidrat hesabını denemek | Kayıtlı bir v3 eğitim vakasında [sodyum sınırlarını](docs/desktop.md#haftada-günlük-sodyum-sınırları) veya [Tip 2 örneğinde öğünlerin karbonhidrat payını](docs/desktop.md#haftalık-kh-dağılımı-ve-tarihli-öğün-sınırları) incele. İki deneme ayrı çalışır. Hedefleri sen girersin. |
+| Sodyum ve karbonhidrat hesabını denemek | Kayıtlı bir v3 eğitim vakasında [sodyum sınırlarını](docs/desktop.md#haftada-günlük-sodyum-sınırları) ve [öğünlerin toplam KH payını](docs/desktop.md#haftalık-kh-dağılımı-ve-tarihli-öğün-sınırları) ayrı ayrı veya [aynı adayda](docs/desktop.md#sodyum-ve-toplam-kh-sınırlarını-birlikte-deneme) incele. Hedefleri sen girersin. |
 | Alışverişi hesaplamak | [Çiğ miktar ve paket sayısını](docs/desktop.md#çiğ-alım-ve-paket-hesabı) hesapla, [fiyatları](docs/desktop.md#paket-fiyatı-ve-haftalık-maliyet) gir ve toplamı [haftalık bütçeyle karşılaştır](docs/desktop.md#haftalık-bütçeyle-karşılaştırma). |
 | Planı saklamak | [Haftayı kaydet](docs/desktop.md#haftayı-kaydetme-ve-yeniden-açma) ve yedi günlük planı katalog olmadan yeniden aç. Fiyatlar, ölçümler ve bütçe alışveriş listesiyle kaydedilmez. |
 

@@ -48,7 +48,8 @@ function LimitTable({meals,limits,editLimit,day}:{
   </table>
 }
 
-export function MenuCarbs({date,name,meals,limits,goal,editLimit,value,change,week}:{
+export function MenuCarbs({date,name,meals,limits,goal,editLimit,value,change,week,combined}:{
+  combined:boolean,
   date:string,name:string,meals:Meal[],limits:(Bounds|undefined)[],goal:Goal,week?:Week,
   editLimit:(index:number,side:'low'|'high',value:string)=>void,
   value?:CarbInput,change:(next?:CarbInput)=>void
@@ -72,8 +73,9 @@ export function MenuCarbs({date,name,meals,limits,goal,editLimit,value,change,we
     edit({days:{...value?.days,[selected]:{...row,...next}}})
   }
   return <div className="metric mt-4 text-sm">
-    <label><input type="checkbox" checked={!!value} onChange={e=>change(e.target.checked ? emptyCarbs : undefined)}/>
-      Tip 2 eğitim örneği · {week ? 'Haftalık KH dağılımını dene' : 'Toplam KH dağılımını dene'}</label>
+    {combined ? <strong>Tip 2 eğitim örneği · Toplam KH dağılımı</strong> :
+      <label><input type="checkbox" checked={!!value} onChange={e=>change(e.target.checked ? emptyCarbs : undefined)}/>
+        Tip 2 eğitim örneği · {week ? 'Haftalık KH dağılımını dene' : 'Toplam KH dağılımını dene'}</label>}
     {value && !!days.length && <div className="grid grid-cols-1 gap-3 mt-3">
       <strong className="wrap-anywhere">{name} · {week ? days[0]+' – '+days[6] : date}</strong>
       <p>Yukarıdaki Toplam KH hedefini zorunlu olarak işaretle. Her öğün için en az bir sınır gir.
@@ -122,7 +124,7 @@ export function MenuCarbs({date,name,meals,limits,goal,editLimit,value,change,we
         Bu vaka sürümü ve {week?'yedi tarih':'tarih'} için günlük ve öğünlük KH hedeflerini ve kaynaklarını onayladım.</label>
       <p className="muted">Hedef ve kaynak kullanıcı beyanıdır. Glukoz tahmini veya doz hesabı yapılmaz.
         Editöre yalnız öğünler aktarılır. Denemeyi kapatınca ortak öğün sınırları ve günlük hedefler aramada kalır.
-        {week && ' Ek öğün sınırları ve kaynaklar temizlenir.'} Sodyum denemesi ayrı çalışır.</p>
+        {week && ' Ek öğün sınırları ve kaynaklar temizlenir.'}</p>
     </div>}
   </div>
 }

@@ -3,6 +3,7 @@ import {test, expect, type Page} from '@playwright/test'
 test.beforeEach(async ({page})=>{
   await page.addInitScript(()=>{
     const state:any = {calls:[],pause:'',release:null,stale:false}
+    const full={total:2,excluded:0,missing:0,outside:0,unmatched:0,usable:2,distinct:2}
     const groups = Object.fromEntries(['Kahvaltı','Öğle','Akşam'].map(kind=>[kind,[[
       {key:'1:50',fdc:'1',name:'Örnek A',grams:'50'},{key:'2:75',fdc:'2',name:'Örnek B',grams:'75'}
     ]]]))
@@ -39,6 +40,17 @@ test.beforeEach(async ({page})=>{
           if (state.stale && p.token) return {error:'Haftalık önizleme veya katalog değişti.'}
           const declarations=p.scenario.weekSodium
           const carbDays=p.scenario.weekType2Carbs
+          if (p.scenario.combinedApproved && carbDays['2027-01-07'].limits[0].high==='9') return {
+            token:'none',checked:8,distinct:0,incomplete:1,violations:7,candidates:[],separate:true,
+            failures:{'ht:food-na':5,'carb_total:high:1':4,'eksik:gün:na':1},failedDate:'2027-01-07',
+            missingSources:[{meal:1,line:1,fdc:'169118',name:'Armut',recipe:null,revision:null,count:1,
+              nutrients:[{code:'na',unit:'mg',ingredients:[]}]}],
+            breakdown:{passed:0,sodiumOnly:3,carbsOnly:2,both:2,other:0},
+            multipleFailures:2,singleFailures:[
+              {key:'carb_total:high:1',meal:1,code:'carb_total',unit:'g',sign:'<=',limit:'9',closest:'9.00001',count:2},
+              {key:'ht:food-na',meal:null,code:'na',unit:'mg',sign:'<=',limit:'800',closest:'820',count:3}],
+            sodium:{...declarations['2027-01-07'],outsideMg:'400',foodLimitMg:'800'},
+            carbSource:carbDays['2027-01-07'].source}
           if (carbDays?.['2027-01-07'].limits[0].high==='9') return {
             token:'none',checked:8,distinct:0,incomplete:0,violations:8,candidates:[],
             failures:{'carb_total:high:1':8},failedDate:'2027-01-07',carbSource:carbDays['2027-01-07'].source}
@@ -55,7 +67,9 @@ test.beforeEach(async ({page})=>{
               sodium:{foodMg:String(food),totalMg:String(food+outside),exactFood:String(food),exactTotal:String(food+outside)}}
           }
           const special=p.scenario.dayTargets?.['2027-01-07']?.energy
+          const weekOptions=[{...full,total:4,usable:4,distinct:4},full,{...full,total:1,usable:1,distinct:1}]
           if (special?.low==='9999') return {token:'none',checked:8,distinct:0,violations:8,incomplete:0,
+            mealOptions:weekOptions.map(row=>({...row,unmatched:row.total,usable:0,distinct:0})),
             failures:{'energy:low':8},failedDate:'2027-01-07',candidates:[]}
           const renewed=(p.action==='menu_week_renew' && !state.noChange) || p.token==='renewed'
           const selection=[0,1,2,3,4,5,renewed?7:6]
@@ -92,8 +106,16 @@ test.beforeEach(async ({page})=>{
             return candidates[p.index]
           }
           return {token:rotate?'rotated':renewed?'renewed':'first',selection,candidates,checked:8,distinct:8,
+            mealOptions:special ? weekOptions : undefined,
             notice:state.noChange?'Hafta korundu.':rotate?(7-p.heldDates.length)+' gün yenilendi.':undefined,
-            dailyStats:special ? {'2027-01-07':{checked:8,distinct:6,incomplete:0,violations:2,failures:{'energy:low':2}}} : undefined,
+            ...(p.scenario.combinedApproved ? {
+              breakdown:{passed:8,sodiumOnly:0,carbsOnly:0,both:0,other:0},
+              dailyStats:{'2027-01-07':{checked:8,distinct:2,incomplete:1,violations:4,
+                failures:{'ht:food-na':3,'carb_total:high:1':2,'energy:low':1,'eksik:gün:na':1},
+                breakdown:{passed:3,sodiumOnly:1,carbsOnly:1,both:1,other:1}}}
+            } : {dailyStats:special ? {'2027-01-07':{checked:8,distinct:6,incomplete:0,violations:2,
+              mealOptions:[{...weekOptions[0],unmatched:1,usable:3,distinct:3},...weekOptions.slice(1)],
+              failures:{'energy:low':2}}} : undefined}),
             incomplete:0,violations:0,failures:{},shopping:state.pricing ? [
               {name:'Armut',fdc:'7',source:'A',display:'56.00',grams:'56',parts:[]},
               {name:'Armut',fdc:'7',source:'B',display:'56.00',grams:'56',parts:[]}
@@ -112,13 +134,24 @@ test.beforeEach(async ({page})=>{
           return [{fdc:'99',name:'Ders malzemesi'}]
         }
         if (p.action==='menu_preview' || p.action==='menu_apply') {
+          if (state.blocked) return {token:'none',checked:0,distinct:0,violations:0,incomplete:0,
+            removed:2,reasons:['Kahvaltı · FDC 1'],failures:{},candidates:[],
+            mealOptions:[{total:2,excluded:2},{total:2,excluded:0},{total:2,excluded:0}]}
           const sodium=p.scenario.sodium
           const carbs=p.scenario.type2Carbs
           const portions=[['0','10','30'],['0','20','20']]
           if (sodium?.sign==='<') return {token:'none',checked:8,distinct:0,incomplete:1,violations:7,
             candidates:[],failures:{'ht:food-na':7,'eksik:gün:na':1},
+            multipleFailures:0,singleFailures:[
+              {key:'ht:food-na',meal:null,code:'na',unit:'mg',sign:'<',limit:'1500',closest:'1500',count:7}],
+            ...(carbs && {carbSource:carbs.source,carbTarget:p.scenario.targets.carb_total,
+              breakdown:{passed:0,sodiumOnly:7,carbsOnly:0,both:0,other:0},
+              carbBounds:p.scenario.mealLimits.map((m:any)=>m.carb_total)}),
             sodium:{...sodium,outsideMg:'500',foodLimitMg:'1500'},
             ranges:[{meal:null,code:'na',unit:'mg',low:'1500',high:'1750',sign:'<',limit:'1500'}]}
+          if (p.scenario.mealLimits?.[0]?.energy?.low==='62') return {
+            token:'none',checked:8,distinct:0,incomplete:0,violations:8,candidates:[],
+            failures:{'energy:low:1':8,'energy:low':8},multipleFailures:8,singleFailures:[]}
           if (p.scenario.mealLimits?.[0]?.energy?.low==='60') {
             const separate=p.scenario.targets.protein.required
             return {token:'none',checked:8,distinct:0,incomplete:0,violations:8,candidates:[],separate,
@@ -155,6 +188,32 @@ test.beforeEach(async ({page})=>{
               ? '1749.999999999999999999' : String(3*Number(grams)),status:'altında',difference:'-0.000000000000000001'},
               ...(carbs ? [{code:'carb_total',unit:'g',value:'40',status:'aralıkta',difference:'0'}] : [])]
           }))
+          if (p.scenario.preferredMeals?.['99']===2) {
+            Object.assign(candidates[0],{matched:['99'],preferenceLocations:{'99':[2,3]}})
+            Object.assign(candidates[1],{matched:[],preferenceLocations:{'99':[3]}})
+            for (const [i,meals] of [[0,[1,2]],[1,[2]]] as const) {
+              for (const j of meals) candidates[i].meals[j].lines=[{fdc:'99',name:'Ders malzemesi',grams:'75'}]
+            }
+          }
+          if (state.diversity) {
+            candidates[0].meals[1].lines=[{recipe:1,revision:1,name:'Mercimek çorbası',grams:'250'}]
+            candidates[1].meals[1].lines=[{fdc:'3',name:'Nohut',grams:'125'}]
+            candidates[1].meals[2].lines=candidates[0].meals[2].lines
+            Object.assign(candidates[0],{diversity:{repeats:1,changes:[]}})
+            Object.assign(candidates[1],{diversity:{repeats:0,changes:[
+              {meal:0,added:[0],removed:[0]},{meal:1,added:[0],removed:[0]}]}})
+          }
+          if (p.action==='menu_preview' && state.portions) return {
+            token:'reviewed',checked:16,distinct:2,incomplete:8,violations:6,removed:1,reasons:['Kahvaltı · FDC 99'],
+            mealOptions:[{...full,total:5,excluded:1,missing:2,outside:1,usable:1,distinct:1},
+              {...full,unmatched:1,usable:1,distinct:1},full],
+            failures:{'eksik:gün:energy':8,'energy:low:1':4,'energy:high':2},candidates}
+          if (p.action==='menu_preview' && state.recipeGap) return {
+            token:'reviewed',checked:8,distinct:2,incomplete:3,violations:0,candidates,
+            failures:{'eksik:gün:energy':3,'eksik:gün:fat':3},
+            missingSources:[{meal:2,line:1,name:'Mercimek çorbası',fdc:null,recipe:1,revision:2,count:3,
+              nutrients:[{code:'energy',unit:'kcal',ingredients:[{position:2,fdc:'170000'}]},
+                {code:'fat',unit:'g',ingredients:[{position:4,fdc:'171413'}]}]}]}
           if (p.action==='menu_preview') return {token:'reviewed',checked:8,distinct:2,incomplete:0,
             carbSource:carbs?.source.trim(),
             sodium:sodium && {...sodium,outsideMg:'500',foodLimitMg:'1500'},
@@ -198,6 +257,158 @@ async function prepareWeek(page:Page) {
   await box.getByText('Haftayı oluştur').click()
   await box.getByRole('button',{name:/2027-01-07/}).click()
 }
+
+async function combinedExercise(page:Page,weekly:boolean) {
+  await page.setViewportSize({width:900,height:720})
+  await nav(page,'Kayıtlar')
+  await page.getByRole('button',{name:/Vaka A/}).click()
+  await nav(page,'Menü editörü')
+  await page.getByLabel('Plan tarihi').fill('2027-01-01')
+  const box=panel(page)
+  await box.getByText(/Günlük menü oluştur/).click()
+  if (weekly) await box.getByLabel('Haftalık menü oluştur').check()
+  await box.getByText('Örnek hedefleri doldur').click()
+  await box.getByLabel('Sodyum ve toplam KH sınırlarını birlikte dene').check()
+  await expect(box.getByLabel('Haftalık menü oluştur')).toBeDisabled()
+  await box.getByLabel('Toplam KH hedefi').fill('35')
+  await box.getByLabel('Toplam KH üst değeri').fill('45')
+  await box.getByLabel('Toplam KH zorunlu').check()
+  for (const i of [1,2,3]) await box.getByLabel(i+'. öğün KH üst sınırı',{exact:true}).fill('30')
+  await box.getByLabel(weekly?'Ortak KH kaynağı':'KH hedeflerinin kaynağı').fill('KH kartı')
+  if (weekly) {
+    await box.getByLabel('2027-01-01 karşılaştırma').selectOption('<=')
+    await box.getByLabel('2027-01-01 sodyum sınırı (mg)').fill('1200')
+    await box.getByLabel('2027-01-01 plan dışı tuz (g)').fill('1')
+    await box.getByLabel('2027-01-01 sınırın kaynağı').fill('Na kartı')
+    await box.getByText('İlk günü boş günlere kopyala (6)').click()
+  } else {
+    await box.getByLabel('Karşılaştırma').selectOption('<')
+    await box.getByLabel('Sodyum sınırı (mg)').fill('2000')
+    await box.getByLabel('Plan dışı tuz (g)').fill('1,25')
+    await box.getByLabel('Sınırın kaynağı').fill('Na kartı')
+  }
+  for (const label of [/Kurgusal yetişkinin/,/Tuz kaybı/,/Hastalık ve ilaç/,/Yalnız plan dışındaki/,
+                       /Kurgusal yetişkinde Tip 2/,/Öğünlerin sırasını/]) await box.getByLabel(label).check()
+  const sodium=box.getByLabel(weekly?/Bu vaka sürümü için yedi/:/Bu vaka sürümü ve plan günü/)
+  const carbs=box.getByLabel(/öğünlük KH hedeflerini ve kaynaklarını/)
+  const both=box.getByLabel(/birlikte denemeyi onaylıyorum/)
+  const review=box.getByLabel(/Kurgusal hedefleri/)
+  async function run() {
+    await carbs.check()
+    await expect(both).toBeDisabled()
+    await sodium.check()
+    await expect(review).toBeDisabled()
+    await both.check()
+    await review.check()
+    await box.getByText(weekly?'Haftayı oluştur':'Alternatifleri oluştur').click()
+  }
+  return {box,run,sodium,carbs,both,review}
+}
+
+test('combined day requires both approvals again after editing either declaration',async ({page})=>{
+  const {box,run,sodium,carbs,both,review}=await combinedExercise(page,false)
+  await run()
+  await expect(box.getByText('Günlük toplam KH · 35–45 g',{exact:true})).toBeVisible()
+  await expect(box.getByText(/Günlük sodyum < 2000 mg · Na kartı/)).toBeVisible()
+  const singles=box.getByRole('table',{name:'Tek sınırda elenen birleşimler'})
+  await expect(singles.getByText('Eşitlik kabul edilmiyor.')).toBeVisible()
+  await expect(singles.locator('td').first()).toHaveText('Besinlerden sodyum')
+  await expect(singles.locator('td').nth(1)).toHaveText('< 1500 mg')
+  const counts=box.getByRole('table',{name:/Sodyum ve toplam KH · Birleşim/})
+  await expect(counts.locator('td')).toHaveText(['0','7','0','0','0','1'])
+  await expect(box.getByText(/İkisini birlikte karşılayan/)).toHaveCount(0)
+  await expect(box.getByText('Editöre uygula')).toHaveCount(0)
+  await box.getByRole('combobox',{name:'Karşılaştırma'}).selectOption('<=')
+  await expect(singles).toHaveCount(0)
+  await expect(counts).toHaveCount(0)
+  for (const approval of [sodium,carbs,both,review]) await expect(approval).not.toBeChecked()
+  await run()
+  await expect(box.getByText('Toplam KH dağılımı · KH kartı')).toBeVisible()
+  await box.getByLabel('KH hedeflerinin kaynağı').fill('Yeni KH')
+  for (const approval of [sodium,carbs,both,review]) await expect(approval).not.toBeChecked()
+  await expect(box.getByText('Editöre uygula')).toHaveCount(0)
+  await run()
+  await box.getByText(/Alternatif 2 ·/).click()
+  await expect(box.getByText('2000 mg',{exact:true})).toBeVisible()
+  await expect(box.getByText('Toplam KH dağılımı · Yeni KH')).toBeVisible()
+  page.once('dialog',async d=>{
+    expect(d.message()).toContain('Sodyum sınırı ve plan dışı tuz aktarılmaz')
+    expect(d.message()).toContain('KH hedefleri ve kaynak aktarılmaz')
+    await d.accept()
+  })
+  await box.getByText('Editöre uygula').click()
+  await expect(page.getByLabel('Net gram').first()).toHaveValue('75')
+  const applied=await page.evaluate(()=>(window as any).generatorTest.calls.find((p:any)=>p.action==='menu_apply'))
+  expect(applied.scenario).toMatchObject({combinedApproved:true,sodium:{approved:true},type2Carbs:{approved:true}})
+  await page.keyboard.press('Control+z')
+  await expect(page.getByLabel('Net gram')).toHaveCount(0)
+})
+
+test('combined week separates failed dates, missing values and overlapping violations',async ({page})=>{
+  const {box,run}=await combinedExercise(page,true)
+  await box.getByLabel('Ek KH sınırı için tarih').selectOption('2027-01-07')
+  const bound=box.getByLabel('2027-01-07 1. öğün KH üst sınırı')
+  await bound.fill('9')
+  await run()
+  const table=box.getByRole('table',{name:/Sodyum ve toplam KH · Birleşim/})
+  await expect(table.locator('tbody tr')).toHaveCount(1)
+  await expect(table.locator('tbody th')).toHaveText('2027-01-07')
+  await expect(table.locator('td')).toHaveText(['0','3','2','2','0','1'])
+  const missing=box.getByRole('table',{name:'2027-01-07 · Eksik katkılar'})
+  await expect(missing).toBeVisible()
+  await expect(missing.locator('tbody th')).toContainText('08:00 · Kahvaltı')
+  await expect(missing.locator('td')).toHaveText(['ArmutFDC 169118','Sodyum (mg)','1'])
+  const singles=box.getByRole('table',{name:/2027-01-07 · Tek sınırda elenen birleşimler/})
+  await expect(singles.locator('tbody th')).toHaveText(['08:00 · Kahvaltı','Gün'])
+  await expect(singles.locator('td')).toHaveText(['Toplam KH','≤ 9 g','9,00001 g','2',
+    'Besinlerden sodyum','≤ 800 mg','820 mg','3'])
+  await expect(box.getByText('Ayrıca 2 birleşim en az iki sınırı ihlal ediyor.')).toBeVisible()
+  await expect(box.getByText(/İkisini birlikte karşılayan/)).toBeVisible()
+  await expect(box.getByText('Yedi günü kaydet')).toHaveCount(0)
+  await bound.fill('20')
+  await expect(singles).toHaveCount(0)
+  await expect(missing).toHaveCount(0)
+  await run()
+  await box.getByText('8 birleşim tüm sınırları karşıladı · Eleme nedenleri').click()
+  await expect(table.locator('tbody tr')).toHaveCount(7)
+  const active=table.locator('tr[aria-current=date]')
+  await expect(active.locator('td')).toHaveText(['8','0','0','0','0','0'])
+  await box.getByRole('button',{name:/2027-01-07/}).click()
+  await expect(active.locator('td')).toHaveText(['3','1','1','1','1','1'])
+  await expect(box.getByText('3 birleşim tüm sınırları karşıladı · Eleme nedenleri')).toBeVisible()
+  await expect.poll(()=>page.evaluate(()=>document.body.scrollWidth)).toBe(900)
+})
+
+test('combined week compares both results, invalidates old dates and clears both forms',async ({page})=>{
+  const {box,run,both}=await combinedExercise(page,true)
+  await run()
+  await box.getByRole('button',{name:/2027-01-07/}).click()
+  await expect(box.getByText('Toplam KH dağılımı · KH kartı')).toBeVisible()
+  await expect(box.getByText('Günlük sodyum ≤ 1200 mg · Na kartı')).toBeVisible()
+  await box.getByText('Yalnız bu günü yenile').click()
+  await box.getByText(/Son yenilemeyi karşılaştır/).click()
+  await box.getByText(/2027-01-07 · Öğünler ve toplamlar/).click()
+  await expect(box.getByRole('row',{name:/Kahvaltı · KH payı/}).locator('td')).toHaveText(['%25','%50'])
+  await expect(box.getByRole('row',{name:/Dış katkı dahil/}).locator('td')).toHaveText(['1006','1007'])
+  await expect.poll(()=>page.evaluate(()=>document.body.scrollWidth)).toBe(900)
+  await box.getByText('Son yenilemeyi geri al').click()
+  page.once('dialog',async d=>{
+    expect(d.message()).toContain('Sodyum sınırı ve plan dışı tuz aktarılmaz')
+    expect(d.message()).toContain('Günlük karşılaştırma hedefleri saklanır')
+    await d.accept()
+  })
+  await box.getByText('Yedi günü kaydet').click()
+  await expect(box.getByText(/Yedi gün kaydedildi/)).toBeVisible()
+  await box.getByLabel('Hafta başlangıcı').fill('2027-01-02')
+  await expect(both).toBeDisabled()
+  await expect(box.getByLabel('2027-01-02 sodyum sınırı (mg)')).toHaveValue('')
+  await expect(box.getByLabel('Ortak KH kaynağı')).toHaveValue('')
+  await expect(box.getByText('Seçilen günü uygula')).toHaveCount(0)
+  await box.getByLabel('Sodyum ve toplam KH sınırlarını birlikte dene').uncheck()
+  await expect(box.getByLabel('Haftalık menü oluştur')).toBeEnabled()
+  await expect(box.getByLabel('Yedi günün sodyum sınırlarını dene')).not.toBeChecked()
+  await expect(box.getByLabel(/Haftalık KH dağılımını dene/)).not.toBeChecked()
+})
 
 test('daily T2 exercise shares gram bounds, invalidates consent and applies only the chosen meals',async ({page})=>{
   await page.setViewportSize({width:900,height:720})
@@ -600,10 +811,18 @@ test('weekly targets follow calendar dates, invalidate consent and update counts
   await expect.poll(()=>page.evaluate(()=>document.body.scrollWidth)).toBe(900)
   await consent.check()
   await run.click()
-  await expect(box.locator('table')).toContainText('1810 kcal')
+  const targets=box.getByRole('table',{name:'Günlük hedef karşılaştırması'})
+  await expect(targets).toContainText('1810 kcal')
   await expect(box.getByText('8 farklı içerik')).toBeVisible()
+  const options=box.getByRole('table',{name:/Öğün başına seçenek sayıları/})
+  await expect(options).toBeHidden()
+  await box.getByText('Öğün seçenekleri ve içerik çeşitliliği').click()
+  await expect(options).toHaveAccessibleName('2027-01-01 · Öğün başına seçenek sayıları')
+  await expect(options.locator('tbody tr').first().locator('td')).toHaveText(['4','0','0','0','0','4','4'])
   await box.getByRole('button',{name:/2027-01-07/}).click()
-  await expect(box.locator('table')).toContainText('1690,5–1710 kcal')
+  await expect(targets).toContainText('1690,5–1710 kcal')
+  await expect(options).toHaveAccessibleName('2027-01-07 · Öğün başına seçenek sayıları')
+  await expect(options.locator('tbody tr').first().locator('td')).toHaveText(['4','0','0','0','1','3','3'])
   await expect(box.getByText('6 farklı içerik')).toBeVisible()
   await expect(box.getByText(/Enerji altında · 2/)).toBeVisible()
   await box.getByText('Yalnız bu günü yenile').click()
@@ -617,6 +836,8 @@ test('weekly targets follow calendar dates, invalidate consent and update counts
   await consent.check()
   await run.click()
   await expect(box.getByRole('alert')).toContainText('2027-01-07')
+  await expect(options).toHaveAccessibleName('2027-01-07 · Öğün başına seçenek sayıları')
+  await expect(options.locator('tbody tr').first().locator('td')).toHaveText(['4','0','0','0','4','0','0'])
   await expect(box.getByText('Seçilen günü uygula')).toHaveCount(0)
   await box.getByLabel('Hafta başlangıcı').fill('2028-02-26')
   await expect(day.locator('option')).toHaveCount(7)
@@ -1362,6 +1583,49 @@ test('custom groups, food preferences and exclusions require fresh review',async
   await expect(box.getByText(/Bu günün dışında bırak · 1 besin/)).toBeVisible()
 })
 
+test('food preference displays actual meals and forgets the selected meal after removal',async ({page})=>{
+  await page.setViewportSize({width:900,height:720})
+  await nav(page,'Menü editörü')
+  const box=panel(page)
+  await prepare(page)
+  await box.getByText(/Eşitlikte tercih et/).click()
+  async function add() {
+    await box.getByLabel('Tercih edilecek besin').fill('99')
+    await box.getByRole('button',{name:/^Ders malzemesi/}).click()
+  }
+  await add()
+  const picker=box.getByLabel('Ders malzemesi için tercih edilen öğün')
+  const consent=box.getByLabel(/Kurgusal hedefleri/)
+  const run=box.getByText('Alternatifleri oluştur')
+  await expect(picker).toHaveValue('')
+  await expect(picker.locator('option')).toHaveText([
+    'Herhangi bir öğün','08:00 · Kahvaltı','12:30 · Öğle','19:00 · Akşam'])
+  await picker.selectOption('2')
+  await consent.check()
+  await run.click()
+  await expect(box.getByText('Karşılanan tercihler · 1 / 1')).toBeVisible()
+  await expect(box.getByText('İstenen öğün · 12:30 · Öğle')).toBeVisible()
+  await expect(box.getByText('Bulunduğu öğünler · 12:30 · Öğle, 19:00 · Akşam')).toBeVisible()
+  await box.getByText(/Alternatif 2 ·/).click()
+  await expect(box.getByText('Karşılanan tercihler · 0 / 1')).toBeVisible()
+  await expect(box.getByText('Ders malzemesi · Karşılanmadı')).toBeVisible()
+  await expect(box.getByText('Bulunduğu öğünler · 19:00 · Akşam')).toBeVisible()
+  await expect(box.getByText('Editöre uygula')).toBeEnabled()
+  await expect.poll(()=>page.evaluate(()=>document.body.scrollWidth)).toBe(900)
+  await picker.selectOption('3')
+  await expect(consent).not.toBeChecked()
+  await expect(box.getByText('Editöre uygula')).toHaveCount(0)
+  await box.getByRole('button',{name:/Tercihi kaldır/}).click()
+  await add()
+  await expect(picker).toHaveValue('')
+  await consent.check()
+  await run.click()
+  await expect(box.getByText('Bu menüde yok.')).toBeVisible()
+  const inputs=await page.evaluate(()=>(window as any).generatorTest.calls
+    .filter((p:any)=>p.action==='menu_preview').map((p:any)=>p.scenario.preferredMeals))
+  expect(inputs).toEqual([{}, {'99':2}, {}])
+})
+
 test('catalog measure shows source and clears amounts and approval on unit changes',async ({page})=>{
   await nav(page,'Menü editörü')
   const box=panel(page)
@@ -1389,6 +1653,85 @@ test('catalog measure shows source and clears amounts and approval on unit chang
   await expect(low).toHaveValue('')
   await expect(box.getByText('Editöre uygula')).toHaveCount(0)
   await expect(box.getByLabel(/Kurgusal hedefleri/)).not.toBeChecked()
+})
+
+test('daily diversity compares changed sources to the first day and clears with consent',async ({page})=>{
+  await page.setViewportSize({width:900,height:720})
+  await page.evaluate(()=>{(window as any).generatorTest.diversity=true})
+  await nav(page,'Menü editörü')
+  await prepare(page)
+  const box=panel(page)
+  const changes=box.getByText('İlk alternatiften farklı içerikler')
+  await expect(box.getByText('Öğünler arasında 1 tekrar')).toBeVisible()
+  await expect(changes).toHaveCount(0)
+  await box.getByText(/Alternatif 2 ·/).click()
+  await expect(box.getByText('Öğünler arasında 0 tekrar')).toBeVisible()
+  await expect(changes).toBeVisible()
+  const comparison=changes.locator('..')
+  await expect(comparison.locator('b')).toHaveText(['08:00 · Kahvaltı','12:30 · Öğle'])
+  await expect(comparison.locator('p')).toHaveText([
+    'Çıkan · Yeni 0','Eklenen · Yeni 1','Çıkan · Mercimek çorbası','Eklenen · Nohut'])
+  await expect.poll(()=>page.evaluate(()=>document.body.scrollWidth)).toBe(900)
+  await box.getByText(/Alternatif 1 ·/).click()
+  await expect(changes).toHaveCount(0)
+  await box.getByLabel(/Kurgusal hedefleri/).uncheck()
+  await expect(box.getByText(/Öğünler arasında/)).toHaveCount(0)
+  await expect(box.getByText('Editöre uygula')).toHaveCount(0)
+})
+
+test('few daily menus reveal meal outcomes before applying a candidate',async ({page})=>{
+  await page.setViewportSize({width:900,height:720})
+  await page.evaluate(()=>{(window as any).generatorTest.portions=true})
+  await nav(page,'Menü editörü')
+  await prepare(page)
+  const box=panel(page)
+  const table=box.getByRole('table',{name:'Öğün başına seçenek sayıları'})
+  await expect(table).toBeVisible()
+  await expect(table.locator('tbody th')).toHaveText(['Kahvaltı08:00','Öğle12:30','Akşam19:00'])
+  await expect(table.locator('td')).toHaveText([
+    '5','1','2','1','0','1','1', '2','0','0','0','1','1','1', '2','0','0','0','0','2','2'])
+  await expect.poll(()=>page.evaluate(()=>document.body.scrollWidth)).toBe(900)
+  await box.getByText(/Alternatif 2 ·/).click()
+  await expect(table).toBeVisible()
+  await expect(box.getByText('Editöre uygula')).toBeEnabled()
+  await box.getByLabel(/Kurgusal hedefleri/).uncheck()
+  await expect(table).toHaveCount(0)
+})
+
+test('an excluded meal stops the search before any suitability counts',async ({page})=>{
+  await page.evaluate(()=>{(window as any).generatorTest.blocked=true})
+  await nav(page,'Menü editörü')
+  await prepare(page)
+  const box=panel(page)
+  await expect(box.getByText(/Arama yapılmadı/)).toBeVisible()
+  const table=box.getByRole('table',{name:'Öğün başına seçenek sayıları'})
+  await expect(table.locator('thead th')).toHaveText(['Öğün','Toplam','Dışlanan'])
+  await expect(table.locator('td')).toHaveText(['2','2','2','0','2','0'])
+  await expect(box.getByText(/sınır ihlali|farklı içerik/i)).toHaveCount(0)
+  await expect(box.getByText('Editöre uygula')).toHaveCount(0)
+})
+
+test('missing recipe contributions stay separate from usable alternatives',async ({page})=>{
+  await page.setViewportSize({width:900,height:720})
+  await page.evaluate(()=>{(window as any).generatorTest.recipeGap=true})
+  await nav(page,'Menü editörü')
+  const box=panel(page)
+  await prepare(page)
+  const table=box.getByRole('table',{name:'Eksik katkılar'})
+  const summary=box.getByText('Eksik verinin kaynakları · 1 kayıt')
+  await expect(summary).toBeVisible()
+  await expect(table).toBeHidden()
+  await summary.click()
+  await expect(table.locator('tbody th')).toContainText('Öğle')
+  await expect(table.getByText('Tarif 1 v2')).toBeVisible()
+  await expect(table.locator('td > div')).toHaveText([
+    'Enerji (kcal)2. malzeme · FDC 170000','Yağ (g)4. malzeme · FDC 171413'])
+  await expect(table.locator('td').last()).toHaveText('3')
+  await expect.poll(()=>page.evaluate(()=>document.body.scrollWidth)).toBe(900)
+  await box.getByText(/Alternatif 2 ·/).click()
+  await expect(box.getByText('Editöre uygula')).toBeEnabled()
+  await box.getByLabel(/Kurgusal hedefleri/).uncheck()
+  await expect(summary).toHaveCount(0)
 })
 
 test('meal bounds survive template changes and invalidate consent and stale candidates',async ({page})=>{
@@ -1419,6 +1762,20 @@ test('meal bounds survive template changes and invalidate consent and stale cand
   await expect(high).toHaveValue('')
   await expect(box.getByText('Alternatifleri oluştur')).toBeDisabled()
   await expect(page.getByLabel('Net gram')).toHaveCount(0)
+})
+
+test('an empty search with only multiple failures never offers a single limiting value',async ({page})=>{
+  await nav(page,'Menü editörü')
+  await prepare(page)
+  const box=panel(page)
+  await box.getByText(/Öğün sınırları/).first().click()
+  await box.getByLabel('Kahvaltı Enerji alt sınırı').fill('62')
+  await box.getByLabel('Enerji zorunlu').check()
+  await box.getByLabel(/Kurgusal hedefleri/).check()
+  await box.getByText('Alternatifleri oluştur').click()
+  await expect(box.getByText(/8 birleşimin her biri en az iki sınırı ihlal ediyor/)).toBeVisible()
+  await expect(box.getByRole('table',{name:/Tek sınırda elenen/})).toHaveCount(0)
+  await expect(box.getByText('Editöre uygula')).toHaveCount(0)
 })
 
 test('empty preview distinguishes a gap between amounts from incompatible goals',async ({page})=>{

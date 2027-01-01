@@ -1,6 +1,7 @@
 import {useEffect, useState} from 'react'
 import {Plus, X} from 'lucide-react'
 import {message, request} from './api'
+import type {Meal} from './Editor'
 
 export type Measure = {label:string,grams:string,provider:string,release:string}
 export type CatalogItem = {
@@ -101,20 +102,35 @@ export function Additions({items,change}:{items:Portion[],change:(rows:Portion[]
   </>
 }
 
-export function FoodList({items,change,prefer=false}:{
-  items:CatalogItem[],change:(items:CatalogItem[])=>void,prefer?:boolean
+export type FoodPreference = CatalogItem & {preferredMeal?:number}
+
+export function FoodList({items,change,meals}:{
+  items:FoodPreference[],change:(items:FoodPreference[])=>void,meals?:Meal[]
 }) {
+  const prefer = !!meals
   return <details className="my-4 text-sm">
     <summary>{prefer?'Eşitlikte tercih et':'Bu günün dışında bırak'} · {items.length} besin</summary>
     <p className="muted my-2">{prefer ?
-      'Dört hedefe uzaklıklar eşitse daha fazla farklı tercih içeren aday önce gelir. Listeye eklemek öğüne satır eklemez.' :
+      'Hedeflere uzaklıklar eşitse daha çok tercihi karşılayan gün öne çıkar. Öğün seçersen besin o öğünde varsa tercih karşılanır. Eşitlik sürerse seçtiğin besinlerin diğer öğünlerde daha az tekrarlandığı gün öne çıkar. Tercih satır eklemez veya aday elemez.' :
       'Yalnız seçtiğin FDC numarası hem doğrudan hem tarif içinde aranır. Diğer ürünler, alerjenler ve çapraz temas ayrıca kontrol edilmelidir.'}</p>
     <Picker foodLabel={prefer?'Tercih edilecek besin':'Dışlanacak besin'}
       choose={item=>{if (!items.some(r=>r.fdc===item.fdc)) change([...items,item])}}/>
-    {items.map(r=><div key={r.fdc} className="flex items-center justify-between gap-2 mt-2">
-      <Description item={r}/>
-      <button type="button" aria-label={(prefer?'Tercihi kaldır ':'Dışlamayı kaldır ')+r.name}
-        onClick={()=>change(items.filter(v=>v!==r))}><X/></button>
+    {items.map(r=><div key={r.fdc} className="mt-2">
+      <div className="flex items-center justify-between gap-2 wrap-anywhere">
+        <Description item={r}/>
+        <button type="button" aria-label={(prefer?'Tercihi kaldır ':'Dışlamayı kaldır ')+r.name}
+          onClick={()=>change(items.filter(v=>v!==r))}><X/></button>
+      </div>
+      {meals && <label className="mt-1">Öğün
+        <select className="min-w-0" aria-label={r.name+' için tercih edilen öğün'}
+          value={r.preferredMeal ?? ''} onChange={e=>{
+            const preferredMeal=e.target.value ? Number(e.target.value) : undefined
+            change(items.map(item=>item===r ? {...item,preferredMeal} : item))
+          }}>
+          <option value="">Herhangi bir öğün</option>
+          {meals.map((meal,i)=><option key={meal.id} value={i+1}>{meal.at} · {meal.name}</option>)}
+        </select>
+      </label>}
     </div>)}
   </details>
 }

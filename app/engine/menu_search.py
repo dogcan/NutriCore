@@ -6,7 +6,7 @@ from bisect import bisect_left, bisect_right
 from collections import Counter
 from collections.abc import Callable
 from concurrent.futures import CancelledError
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from itertools import product
 from math import isfinite
@@ -21,6 +21,9 @@ OPERATORS = {"<": lt, "<=": le, ">": gt, ">=": ge}
 MAX_TRIALS = 25_000
 MAX_WIDE_TRIALS = 250_000
 MAX_INDEX_SIZE = 512
+
+# Complete, rejected combinations grouped by the exact set of failed nutrients.
+FailureGroups = tuple[tuple[tuple[str, ...], int], ...]
 
 
 @dataclass(frozen=True)
@@ -109,12 +112,73 @@ def intersect(rules):
 
 
 @dataclass(frozen=True)
+class SingleFailure:
+    rule: Rule
+    count: int
+    closest: Decimal
+
+
+@dataclass
+class _Rejections:
+    failures: Counter = field(default_factory=Counter)
+    groups: Counter = field(default_factory=Counter)
+    singles: dict[str, SingleFailure] = field(default_factory=dict)
+
+    def single(self, rule, value, count=1):
+        previous = self.singles.get(rule.key)
+        if previous:
+            count += previous.count
+            closest = min if rule.sign.startswith("<") else max
+            value = closest(previous.closest, value)
+        self.singles[rule.key] = SingleFailure(rule, count, value)
+
+
+@dataclass(frozen=True)
+class OptionCounts:
+    """Disjoint outcomes for the whole meal options left after catalog review."""
+    missing: int
+    outside: int
+    unmatched: int
+    usable: int
+
+
+def _option_counts(slots, analyzed, intervals, matches, control):
+    # Entry objects stay alive in slots. A portion can occur in many matched days.
+    used = [set() for _ in slots]
+    for entries in matches:
+        control.check()
+        for ids, entry in zip(used, entries, strict=True):
+            ids.add(id(entry))
+    for meal, (slot, ids) in enumerate(zip(slots, used, strict=True), 1):
+        required = {i.code for i in intervals if i.meal in (None, meal)}
+        local = [i for i in intervals if i.meal == meal]
+        missing = outside = unmatched = usable = 0
+        for entry in slot:
+            control.check()
+            if id(entry) in ids:
+                usable += 1
+                continue
+            values = {n.code: n.value.complete_amount for n in analyzed[id(entry)].nutrients
+                      if n.code in required}
+            if any(values.get(code) is None for code in required):
+                missing += 1
+            elif any(not i.accepts(values[i.code]) for i in local):
+                outside += 1
+            else:
+                unmatched += 1
+        yield OptionCounts(missing, outside, unmatched, usable)
+
+
+@dataclass(frozen=True)
 class SearchResult:
     checked: int
     matches: tuple[tuple[Entry, ...], ...]
     incomplete: int
     violations: int
     failures: tuple[tuple[str, int], ...]
+    failure_groups: FailureGroups
+    single_failures: tuple[SingleFailure, ...]
+    meal_options: tuple[OptionCounts, ...]
 
 
 def _index(values):
@@ -126,10 +190,38 @@ def _index(values):
     return [value for value, _ in ordered], masks
 
 
-def _screen(slots, analyzed, intervals, rules, failures, control):
+def _count_groups(rejected, groups):
+    """Partition rejected endings by nutrient without enumerating full days."""
+    parts = {}
+    for code, mask in sorted(rejected.items()):
+        # Existing parts are disjoint. Split off the overlap with this code.
+        for codes, previous in tuple(parts.items()):
+            overlap = previous & mask
+            if not overlap:
+                continue
+            if overlap == previous:
+                del parts[codes]
+            else:
+                parts[codes] = previous ^ overlap
+            parts[(*codes, code)] = overlap
+            mask ^= overlap
+        if mask:
+            parts[(code,)] = mask
+    for codes, mask in parts.items():
+        groups[codes] += mask.bit_count()
+
+
+def _positions(mask):
+    while mask:
+        bit = mask & -mask
+        yield bit.bit_length() - 1
+        mask ^= bit
+
+
+def _screen(slots, analyzed, intervals, rules, counts, control):
     """Skip whole sets of endings. Fall back for incomplete or mixed data."""
     last = slots[-1]
-    if len(last) > MAX_INDEX_SIZE or len(last) < 2 or any(i.meal for i in intervals):
+    if len(last) > MAX_INDEX_SIZE or len(last) < 2:
         yield from product(*slots)
         return
     definitions, amounts = {}, {}
@@ -147,28 +239,74 @@ def _screen(slots, analyzed, intervals, rules, failures, control):
             yield from product(*slots)
             return
         amounts[key] = row
-    indexes = {i.code: _index(amounts[id(e)][i.code] for e in last) for i in intervals}
+    daily = [i.code for i in intervals if i.meal is None]
+    indexed = {i.code for i in intervals if i.meal in (None, len(slots))}
+    indexes = {code: _index(amounts[id(e)][code] for e in last) for code in indexed}
+    all_endings = (1 << len(last)) - 1
     for prefix in product(*slots[:-1]):
         # An entire prefix may be rejected without yielding a single candidate.
         control.check()
-        sums = {code: sum((amounts[id(e)][code] for e in prefix), Decimal(0)) for code in indexes}
-        allowed = (1 << len(last)) - 1
+        sums = {code: sum((amounts[id(e)][code] for e in prefix), Decimal(0)) for code in daily}
+        allowed = all_endings
+        by_code = {}
+        by_rule = []
+        multiple = 0
         for rule in rules:
-            values, masks = indexes[rule.code]
-            # Add in the same order as total(). Subtracting the prefix from
-            # the limit instead can change a Decimal boundary decision.
-            bisect = bisect_left if rule.sign in ("<", ">=") else bisect_right
-            position = bisect(values, rule.limit, key=sums[rule.code].__add__)
-            rejected = masks[position]
-            if rule.sign in ("<", "<="):
-                rejected ^= masks[-1]
+            if rule.meal is not None and rule.meal < len(slots):
+                value = amounts[id(prefix[rule.meal - 1])][rule.code]
+                rejected = 0 if OPERATORS[rule.sign](value, rule.limit) else all_endings
+            else:
+                values, masks = indexes[rule.code]
+                # Daily totals preserve total()'s Decimal addition order.
+                # A last-meal rule compares the unmodified meal amount.
+                key = sums[rule.code].__add__ if rule.meal is None else None
+                bisect = bisect_left if rule.sign in ("<", ">=") else bisect_right
+                position = bisect(values, rule.limit, key=key)
+                rejected = masks[position]
+                if rule.sign in ("<", "<="):
+                    rejected ^= all_endings
             if rejected:
-                failures[rule.key] += rejected.bit_count()
+                counts.failures[rule.key] += rejected.bit_count()
+                by_code[rule.code] = by_code.get(rule.code, 0) | rejected
+                # Track overlapping rules before merging daily and meal scopes.
+                multiple |= rejected & ~allowed
+                by_rule.append((rule, rejected))
                 allowed &= ~rejected
-        while allowed:
-            bit = allowed & -allowed
-            yield (*prefix, last[bit.bit_length() - 1])
-            allowed ^= bit
+        if by_code:
+            _count_groups(by_code, counts.groups)
+        for rule, rejected in by_rule:
+            only = rejected & ~multiple
+            if not only:
+                continue
+            if rule.meal is not None and rule.meal < len(slots):
+                value = amounts[id(prefix[rule.meal - 1])][rule.code]
+            else:
+                closest = min if rule.sign.startswith("<") else max
+                value = closest(amounts[id(last[i])][rule.code] for i in _positions(only))
+                if rule.meal is None:
+                    value = sums[rule.code] + value
+            counts.single(rule, value, only.bit_count())
+        for i in _positions(allowed):
+            yield (*prefix, last[i])
+
+
+def _rule_meals(analyzed, intervals, control):
+    """Keep only rule inputs for repeated day sums, preserving original entries."""
+    required = {interval.code for interval in intervals}
+    definitions = {}
+    projected = {}
+    for key, meal in analyzed.items():
+        control.check()
+        for nutrient in meal.nutrients:
+            definition = nutrient.name, nutrient.unit
+            if definitions.setdefault(nutrient.code, definition) != definition:
+                # Even an unrequested nutrient can raise a cross-meal error.
+                # Leave that decision to combine_meals for each actual day.
+                return analyzed
+        selected = tuple(n for n in meal.nutrients if n.code in required)
+        projected[key] = (meal if len(selected) == len(meal.nutrients)
+                          else replace(meal, nutrients=selected))
+    return projected
 
 
 def search(slots, rules, *, wide=False, indexed=True, control=UNLIMITED):
@@ -191,14 +329,16 @@ def search(slots, rules, *, wide=False, indexed=True, control=UNLIMITED):
     if any(i.meal and i.meal > len(slots) for i in intervals):
         raise ValueError("Kuralın bağlı olduğu öğün yok.")
 
-    matches, failures = [], Counter()
+    matches, counts = [], _Rejections()
     incomplete = 0
     analyzed = {}
     for slot in slots:
         for entry in slot:
             control.check()
             analyzed[id(entry)] = analyze(entry.lines)
-    candidates = (_screen(slots, analyzed, intervals, rules, failures, control)
+    if indexed and count > len(analyzed):
+        analyzed = _rule_meals(analyzed, intervals, control)
+    candidates = (_screen(slots, analyzed, intervals, rules, counts, control)
                   if indexed else product(*slots))
     for entries in candidates:
         control.check()
@@ -213,16 +353,19 @@ def search(slots, rules, *, wide=False, indexed=True, control=UNLIMITED):
             value = n.value.complete_amount if n else None
             if value is None:
                 missing = True
-                failures[f"eksik:{interval.meal or 'gün'}:{interval.code}"] += 1
+                counts.failures[f"eksik:{interval.meal or 'gün'}:{interval.code}"] += 1
             else:
                 values[interval.code, interval.meal] = value
         if missing:
             incomplete += 1
             continue
         if not all(i.accepts(values[i.code, i.meal]) for i in intervals):
-            for r in rules:
-                if not OPERATORS[r.sign](values[r.code, r.meal], r.limit):
-                    failures[r.key] += 1
+            failed = [r for r in rules if not OPERATORS[r.sign](values[r.code, r.meal], r.limit)]
+            counts.failures.update(r.key for r in failed)
+            counts.groups[tuple(sorted({r.code for r in failed}))] += 1
+            if len(failed) == 1:
+                rule, = failed
+                counts.single(rule, values[rule.code, rule.meal])
             continue
         # Recheck the original constraints without relying on merged endpoints.
         if any(not OPERATORS[r.sign](values[r.code, r.meal], r.limit) for r in rules):
@@ -232,4 +375,9 @@ def search(slots, rules, *, wide=False, indexed=True, control=UNLIMITED):
         matches.append(entries)
     control.check()
     violations = count - incomplete - len(matches)
-    return SearchResult(count, tuple(matches), incomplete, violations, tuple(sorted(failures.items())))
+    if sum(counts.groups.values()) != violations:
+        raise ValueError("Elenen birleşim sayısı doğrulanamadı.")
+    return SearchResult(count, tuple(matches), incomplete, violations,
+                        tuple(sorted(counts.failures.items())), tuple(sorted(counts.groups.items())),
+                        tuple(counts.singles[k] for k in sorted(counts.singles)),
+                        tuple(_option_counts(slots, analyzed, intervals, matches, control)))

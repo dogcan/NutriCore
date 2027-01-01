@@ -14,6 +14,32 @@ Hedef, kilit veya besin seçimi değişince yeniden onay gerekir. Öğün düzen
 
 Tabloda hedef aralığı, toplam ve fark yan yana görünür. Toplam ve fark için en fazla dört ondalık gösterilir. Çok küçük farklar üstel biçimde yazılır. Ayrıntı için değerin üzerine gel. Sınır denetimi ekran için yuvarlamadan önce yapılır.
 
+### Öğün seçenekleri ve içerik çeşitliliği
+
+Üçten az farklı günlük menü kaldığında bu bölüm kendiliğinden açılır. Haftada seçtiğin günün sayıları görünür. Hafta oluşturulamadıysa başlıktaki tarih, aday bulunamayan ilk gündür.
+
+Bir **öğün seçeneği**, o öğündeki tüm satırları ve miktarlarını içerir. Örneğin bir tarifin üç porsiyon seçeneği ile bir besinin üç gramajı dokuz öğün seçeneği oluşturur. Dokuzu da uygun olsa bile aynı tarif ve besin tek içerik sayılır.
+
+| Sütun | Nasıl okunur? |
+|---|---|
+| Dışlanan | En az bir dışlanmış besin içerir. Tarif malzemeleri de kontrol edilir. |
+| Eksik veri | O öğün veya gün için gereken bir katkı bilinmiyor. |
+| Öğün sınırı | Verileri tam, ancak öğünün zorunlu sınırlarından en az birine uymuyor. |
+| Eşleşmeyen | Öğün sınırlarına uyuyor, ancak diğer öğünlerle birlikte tüm koşulları sağlayan bir gün oluşturamıyor. |
+| Uygun | En az bir uygun günlük menüde yer alıyor. |
+
+Bu beş sütunun toplamı **Toplam** değerini verir. **Farklı içerik**, uygun seçenekler arasındaki çeşitliliği gösterir. İlk üç alternatifin dışında kalan uygun günler de hesaba katılır. Her öğünün içeriği ayrı sayıldığı için bu sütunu toplayarak günlük menü sayısını bulamazsın.
+
+Bir öğündeki tüm seçenekler dışlandıysa arama başlamaz. Yalnız **Toplam** ve **Dışlanan** görünür. Seçeneği kalmayan öğün için dışlamalara uyan başka bir besin veya tarif ekleyebilirsin.
+
+### Günlük alternatifleri karşılaştırma
+
+Bir gün için ikinci veya üçüncü alternatifi seçtiğinde **İlk alternatiften farklı içerikler** bölümüne bak. Her öğünde ilk menüye göre çıkan ve eklenen besinler veya tarifler listelenir. Gramaj değişiklikleri bu listeye girmez. Porsiyonları alttaki öğün kartlarından kontrol edebilirsin. Menü ancak **Editöre uygula** adımını onayladığında değişir.
+
+**Öğünler arasında tekrar** sayısı, seçili günün kendi içindeki tekrarları gösterir. Aynı besin üç ayrı öğünde varsa iki tekrar sayılır. Aynı öğünde iki satıra bölünmüşse bir kez dikkate alınır. Tarif tek içeriktir. Tarifin içindeki malzemeler tekrar sayısına ayrı ayrı girmez. Dışlama ve tercih kontrollerinde malzemeler incelenmeye devam eder.
+
+Günlük aramada önce tüm zorunlu koşullar uygulanır. Kalan menülerde sırasıyla hedeflere uzaklık, karşılanan tercih sayısı ve [öğün seçtiğin besinlerin tekrarları](#dışlama-ve-tercihler) dikkate alınır. Eşitlikte toplam tekrarı daha az olan gün öne çıkar. Tekrar sayısı da eşitse o öğün için önceki alternatiflerde görmediğin içerikleri en çok sunan gün seçilir. Dolayısıyla hedeflere daha yakın bir menüde tekrar görebilirsin. Haftalık tekrar sınırı ayrı çalışır.
+
 ### Günlük sodyum denemesi
 
 Kayıtlı bir v3 danışanı aç. Günlük arama hedeflerinin altındaki **Günlük sodyum sınırını dene** seçeneğini işaretle. Bu seçenek yalnız kurgusal eğitim örneğinde kullanılır. Hastalık profili veya varsayılan sodyum sınırı atanmaz.
@@ -27,7 +53,7 @@ Eksik sodyum verisi olan birleşim sunulmaz. Kilitli satırlar ile dış tuz sı
 
 ### Tip 2 eğitim örneğinde toplam KH dağılımı
 
-Kayıtlı bir v3 vakasıyla **Günlük menü oluştur** panelini aç. **Tip 2 eğitim örneği · Toplam KH dağılımını dene** seçeneği tek gün içindir. Haftalık arama ve sodyum denemesi kapalı olmalıdır. [Kapsam ve kaynaklar](menu-carbs.md)
+Kayıtlı bir v3 vakasıyla **Günlük menü oluştur** panelini aç. **Tip 2 eğitim örneği · Toplam KH dağılımını dene** seçeneği tek gün içindir. [Kapsam ve kaynaklar](menu-carbs.md)
 
 1. Açık vakayı ve plan tarihini kontrol et. Günlük **Toplam KH** hedefini gramla gir ve **Zorunlu** kutusunu işaretle. Üst alanı boş bırakırsan tam eşitlik aranır. Örnek hedefler kurgusaldır.
 2. Her öğün için en az bir gram sınırı yaz. Alt ve üst sınırlar dahildir. Öğün tablosu ile **Öğün sınırları** aynı değerleri gösterir. Boş bıraktığın taraf serbesttir. Sıfır girersen sınır olarak uygulanır.
@@ -35,6 +61,32 @@ Kayıtlı bir v3 vakasıyla **Günlük menü oluştur** panelini aç. **Tip 2 e�
 4. **Alternatifleri oluştur** ile her adayın öğünlerini karşılaştır. Örneğin bir öğünde 10 g, günün tamamında 40 g toplam KH varsa o öğünün payı %25 olur. Kesirli sonucu görmek için miktarın veya payın üzerine gel. Eksik toplam KH verisi olan birleşimler elenir.
 
 **Editöre uygula** yalnız seçilen öğünleri aktarır. Kaynak ve arama hedefleri arşive yazılmaz. Denemeyi kapatırsan günlük ve öğünlük gram sınırları aramada kalır. Gerekmeyen sınırları ayrıca temizle. [Diyabet bölümündeki karşılaştırma](diabetes.md) ayrı çalışır.
+
+### Sodyum ve toplam KH sınırlarını birlikte deneme
+
+Kayıtlı bir v3 eğitim vakasında önce tek günü veya haftayı seç. Tekli denemeler kapalıyken **Sodyum ve toplam KH sınırlarını birlikte dene** kutusunu işaretle. Bu deneme yalnız girilen sayısal koşulları karşılaştırır. Birlikte hastalık yönetimi veya klinik uygunluk değerlendirmesi yapmaz.
+
+1. [Sodyum](#günlük-sodyum-denemesi) ve [toplam KH](#tip-2-eğitim-örneğinde-toplam-kh-dağılımı) alanlarını doldur. Her ikisinin de kaynağı ve kapsam beyanı gerekir. Haftalık aramada yedi günün sodyum değerlerini, günlük KH hedeflerini ve varsa tarihli öğün sınırlarını kontrol et.
+2. İki formu ayrı ayrı onayla. Aynı vaka ve tarihler için birlikte denemeyi onayladıktan sonra genel arama onayını ver. Bir sınır, kaynak veya öğün seçeneği değişirse önizleme kapanır ve onayları yenilemen gerekir.
+3. Aynı adayda besinlerden gelen sodyumla plan dışı katkının toplamını ve her öğünün günlük toplam KH içindeki payını incele. Birleşim bulunamazsa iki kaynağı, sodyum sınırını ve geçerli günlük ve öğünlük KH aralıklarını kontrol et. Haftada ilk başarısız tarih gösterilir. Kısmi hafta oluşturulmaz.
+4. **Editöre uygula** yalnız öğünleri aktarır. Haftayı ayrıca kaydedersen günlük karşılaştırma hedefleri saklanır. Sodyum sınırları, plan dışı tuz, öğün sınırları, kaynaklar ve onaylar arşive eklenmez. Birlikte denemeyi kapatınca ortak öğün sınırları ve günlük hedefler aramada kalır.
+
+#### Eleme nedenleri
+
+Birlikte denemede **Eleme nedenleri** bölümünü aç. Haftada her günün sayıları ayrı bir satırdadır. Seçtiğin tarih vurgulanır. Aday bulunamazsa tablo kendiliğinden açılır ve ilk başarısız günü gösterir.
+
+Her satırda, dışlamalardan sonra taranan her porsiyon birleşimi bir kez sayılır. Aynı menünün iki farklı gramajı iki birleşimdir. Geçenler daha sonra içeriğe göre gruplandığı için **farklı içerik** sayısı daha küçük olabilir.
+
+| Sütun | Hangi birleşimler sayılır? |
+|---|---|
+| Geçen | Tüm zorunlu sınırları karşılayanlar |
+| Yalnız sodyum | Sadece plan dışı katkı dahil sodyum sınırını ihlal edenler |
+| Yalnız KH | Sadece günlük veya öğünlük toplam KH sınırlarını ihlal edenler |
+| İkisi de | Hem sodyum hem KH sınırlarını ihlal eden ve diğer sınırları geçenler |
+| Diğer | Enerji, protein veya yağ sınırlarından en az birini ihlal edenler. Sodyum veya KH ihlali de varsa birleşim yine bu sütundadır. |
+| Eksik veri | Zorunlu katkılardan en az biri bilinmeyenler. Bunlar ihlal sütunlarına girmez. |
+
+Örneğin [kurgusal denemede](automatic-menu.md#1-ocak-2027--s38-birleşik-aramada-eleme-nedenleri) 1536 birleşimin 901'i geçti. 35'i yalnız sodyum, 566'sı yalnız KH, 34'ü iki sınır nedeniyle elendi. Alttaki ayrıntılarda aynı birleşim birden fazla kuralı ihlal edebilir. Elenen birleşim sayısını bulmak için kural satırlarını toplama.
 
 ### Öğün sınırları
 
@@ -52,12 +104,28 @@ Bu sınırlar kilitli öğünlere de uygulanır. Tek satır değiştirirken ayn�
 
 Tercih veya dışlama eklemezsen 1536 birleşimden 55 tanesi tüm sınırları sağlar. Altı farklı içerik kalır. Panel en fazla üç alternatif gösterir. Seçilen alternatifte sınır yazdığın her ögenin öğün toplamı ilgili kartta görünür. Bu değerler yazılım denemesi içindir.
 
+### Eksik verinin kaynakları
+
+Aramada eksik veri varsa birleşim sayısının altındaki **Eksik verinin kaynakları** bölümünü aç. Uygun aday kalmadığında bölüm açık gelir. Haftalık aramada tablonun başlığında seçili gün veya aday bulunamayan ilk tarih yer alır.
+
+- Öğün saati ve satır numarası, eksikliğin hangi seçenekte olduğunu gösterir. Besinin FDC kimliğini veya tarifin sürümünü kontrol et. Tariflerde her eksik ögenin altında katkısı bilinmeyen malzemelerin sırası ve FDC kimliği bulunur. Malzeme sırası doğrulanamıyorsa uygulama bunu belirtir.
+- Sayılar dışlamalardan sonra taranan birleşimleri kapsar. Aynı satırdaki bir besinin farklı gramajları birlikte sayılır. O besinde iki öge eksikse aynı birleşim o satırda bir kez sayılır. Farklı satırlarda eksikler çakışabilir. Örneğin dokuz birleşimin altısında kahvaltıda, altısında öğle yemeğinde veri eksikse ve dördü ortaksa toplam sekiz birleşim elenir.
+- Sıfır değeri hesapta kalır. Sodyum, yalnız ilgili alıştırma etkinse aranır. Kilitli bir satırda gerekli veri eksikse arama başlamadan ilk eksik katkının yeri gösterilir. Tek satır değiştirirken de satır numarası editördeki sırayı izler.
+
 ### Aday çıkmadığında
 
 - Günlük zorunlu üst sınır, öğünlerin zorunlu alt sınırları toplamından küçükse arama başlamaz. Tüm öğünlerin üst sınırları biliniyorsa günlük alt sınır için de benzer kontrol yapılır. Kilitli öğünlerin gerçek değerleri kullanılır.
 - Kahvaltıdaki hazır seçeneklerle enerji üst sınırına deneme için 20 kcal yazarsan mevcut seçenekler 384,58–545,72 kcal arasında kalır. Panel karşılanamayan sınırı gösterir. Başka bir seçeneğin miktarını veya sınırını kendiliğinden değiştirmez.
 - En düşük ve en yüksek değerler, dışlamalardan sonra her öge için ayrı hesaplanır. Ara değerler veya farklı ögelerin uçları aynı menüde bulunmayabilir. Tek başına aralığın dışında kalan sınır yoksa ihlal ve eksik veri sayılarını incele. Bir birleşim birkaç sınırı aynı anda aşabilir.
 - Örneğin iki miktar 57 ve 85,5 kcal veriyorsa 60–61 kcal aralığına hiçbiri girmez. Panel aralığın altında ve üstünde kalan birleşimleri ayrı sayar. Her zorunlu aralığı karşılayan en az bir birleşim varsa ancak hepsini birlikte sağlayan bir gün yoksa bunu ayrıca bildirir. Bu iki açıklama yalnız verileri tam olan birleşimleri kapsar.
+
+#### Tek sınırda elenen birleşimler
+
+Arama tamamlandığında uygun aday yoksa bu tabloyu incele. Her satır, başka hiçbir sınırı ihlal etmeyen ve verileri tam olan birleşimleri sayar. Haftalık aramada başlıktaki tarih ilk başarısız gündür. **En yakın miktar** yalnız o satırdaki birleşimler arasında gözlenen değerdir. Uygulama hedefleri değiştirmez ve elenen menüleri editöre aktarmaz.
+
+Örneğin 60–61 kcal istenen bir öğünde yalnız 57 ve 85,5 kcal seçenekleri varsa ve diğer koşullar sağlanıyorsa iki satır görürsün. Alt sınır için en yakın miktar 57 kcal, üst sınır için 85,5 kcal olur. Sodyum satırı plan dışı katkı düşüldükten sonra besinlere kalan sınırı gösterir. İşaret < ise sınıra eşit bir değer de elenir.
+
+Günlük ve öğünlük KH sınırlarının ikisini birden ihlal eden birleşim, [öge özetinde](#eleme-nedenleri) yalnız KH grubunda olabilir. Bu tabloda iki ayrı sınır ihlali sayıldığından çoklu ihlallere girer. Bütün birleşimlerde veri eksikse tek sınır yorumu yapılmaz.
 
 ### Dört zorunlu aralıkla deneme
 
@@ -69,6 +137,20 @@ USDA SR Legacy 2018-04 ile 1536 birleşimden dördü tüm aralıkları sağladı
 |---|---:|---:|---:|---:|
 | 1 | 1731,32 | 86,543 | 223,9786 | 57,392 |
 | 2 | 1734,32 | 86,773 | 224,2386 | 57,482 |
+
+### Türk mutfağından esinlenen öğün şablonları
+
+**Menü editörü → Günlük menü oluştur → Öğünler ve izinli miktarlar** bölümünde öğünün yanındaki listeden bir şablon seç. **Besin ve gramları seç** bölümünü açıp her grup için kullanmak istediğin miktarları işaretle. Bir grubun seçenekleri arasından yalnız biri kullanılır.
+
+| Şablon | Birlikte kullanılan gruplar | Miktar birleşimi |
+|---|---|---:|
+| Tahinli kahvaltı | Tahin, bal veya kuru incir, tam buğday ekmeği, süt veya yoğurt | 8 |
+| Bulgur salatası | Nohut veya mercimek, bulgur, tatlı kırmızı biber, maydanoz, limon suyu ve zeytinyağı | 4 |
+| Balık ve roka | Alabalık veya levrek, patates, roka, soğan, limon suyu ve zeytinyağı | 8 |
+| Meyve ve kuruyemiş | Armut, portakal veya kuru incir ile badem veya fındık | 6 |
+| Yoğurtlu salata | Yoğurt, salatalık veya havuç, sarımsak, dereotu veya nane | 4 |
+
+Her malzeme editöre ayrı satır olarak gelir. Miktarlar kurgusal net gramlardır. Bulgur, bakliyat, balık ve patates için pişmiş ağırlık kullanılır. Levrek kaydı birden fazla türü kapsar. Yerel ürünle eşleşmeyi ve hazırlama biçimini FDC numarası üzerinden kontrol et. Şablonlar kayıtlı tarif oluşturmaz.
 
 ### Katalogdan öğün kurma
 
@@ -97,7 +179,14 @@ Katsayı etiketin tamamı için geçerlidir. Örneğin **2 parça** olarak giril
 
 ### Dışlama ve tercihler
 
-**Bu günün dışında bırak** seçilen FDC numarasını doğrudan veya tarif içinde taşıyan öğün seçeneklerini eler. Sabit bir satırda çakışma varsa arama durur. Rapor, elenen öğün seçeneklerinin sayısını ve ilgili satırları gösterir. **Eşitlikte tercih et** yalnız bütün hedeflere uzaklıklar eşitse devreye girer. Bir besin gün içinde kaç kez geçerse geçsin bir kez sayılır.
+**Bu günün dışında bırak** seçilen FDC numarasını doğrudan veya tarif içinde taşıyan öğün seçeneklerini eler. Sabit bir satırda çakışma varsa arama durur. Rapor, elenen öğün seçeneklerinin sayısını ve ilgili satırları gösterir.
+
+**Eşitlikte tercih et** bölümünde besini adıyla veya FDC numarasıyla ara. Besini ekledikten sonra **Herhangi bir öğün** seçimini koruyabilir veya saat ve ada göre bir öğün seçebilirsin. Tercih tek başına menüye besin eklemez. Besinin o öğündeki seçeneklerde veya tariflerden birinde bulunması gerekir.
+
+- Örneğin FDC 171477 için akşamı seçtiğinde tavuk yalnız öğle yemeğindeyse tercih karşılanmaz. Akşamda da varsa tercih bir kez karşılanır.
+- Hedeflere uzaklıklar eşitse daha çok farklı tercihi karşılayan gün öne çıkar. Eşitlik sürerse öğün belirttiğin besinlerin daha az tekrarlandığı gün önce gelir. Aynı besin bir öğünde hem tarifte hem ayrı satırda bulunsa da o öğün bir kez sayılır.
+- **Karşılanan tercihler** bölümünde seçili menüde istenen ve gerçekleşen öğünleri karşılaştır. Haftada tercih yedi gün için ortaktır. Sonuç seçtiğin tarihe aittir. Haftalık tekrar sınırı ve diğer zorunlu koşullar önceliklidir.
+- Tercihi değiştirmek önizlemeyi ve onayı temizler. Bir besini listeden kaldırıp yeniden eklersen **Herhangi bir öğün** seçili gelir.
 
 Bu listeler yalnız açık arama içindir. Kayıtla birlikte saklanmaz. Bir FDC numarası aynı türdeki tüm besinleri temsil etmez. Özellikle alerji, intolerans ve çapraz temas için ayrı inceleme gerekir.
 

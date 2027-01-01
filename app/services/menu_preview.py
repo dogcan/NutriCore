@@ -5,8 +5,11 @@ from fractions import Fraction
 
 from app.engine.daily import Entry
 from app.engine.menu_catalog import Rejection, review
-from app.engine.menu_search import UNLIMITED, Rule, search
+from app.engine.menu_search import UNLIMITED, FailureGroups, OptionCounts, Rule, SingleFailure, search
 from app.engine.targets import Target
+
+
+DISPLAY_LIMIT = 3
 
 
 @dataclass(frozen=True)
@@ -22,6 +25,8 @@ class Request:
     targets: tuple[Target, ...] = ()
     wide: bool = False
     preferred: frozenset[tuple[str, str]] = frozenset()
+    diversify: bool = False
+    preferred_meals: tuple[tuple[str, int], ...] = ()  # FDC, one-based meal
 
     def __post_init__(self):
         if not all(isinstance(v, str) and v.strip() for v in
@@ -31,6 +36,11 @@ class Request:
             raise ValueError("Tekrarlı sıralama hedefi.")
         if not self.preferred <= self.allowed:
             raise ValueError("Tercih edilen kaynak izinli olmalı.")
+        codes = {code for code, _ in self.preferred}
+        if len(dict(self.preferred_meals)) != len(self.preferred_meals) or any(
+                code not in codes or type(meal) is not int or not 1 <= meal <= len(self.slots)
+                for code, meal in self.preferred_meals):
+            raise ValueError("Tercih edilen besini ve öğün sırasını kontrol et.")
         units = {r.code: r.unit for r in self.rules}
         if any(not t.code.strip() or not t.unit.strip() or units.get(t.code, t.unit) != t.unit
                for t in self.targets):
@@ -45,6 +55,12 @@ class Candidate:
 
 
 @dataclass(frozen=True)
+class MealSummary:
+    counts: OptionCounts
+    distinct: int
+
+
+@dataclass(frozen=True)
 class Preview:
     request: Request
     candidates: tuple[Candidate, ...]
@@ -54,6 +70,9 @@ class Preview:
     violations: int
     failures: tuple[tuple[str, int], ...]
     distinct: int
+    failure_groups: FailureGroups = ()
+    single_failures: tuple[SingleFailure, ...] = ()
+    meal_options: tuple[MealSummary, ...] = ()
 
 
 def _amount(entries, code, unit):
@@ -108,11 +127,14 @@ def _verify(entries, request, cache):
     return Candidate(entries, tuple(amounts), tuple(distances))
 
 
+def _source(line):
+    item = line.item
+    return ("food", item.fdc) if item.fdc else ("recipe", item.recipe_id)
+
+
 def _identity(entries):
     # Within each meal ignore row order, duplicate portions and serving sizes.
-    return tuple(tuple(sorted({("food", line.item.fdc) if line.item.fdc else
-                               ("recipe", line.item.recipe_id) for line in entry.lines}))
-                 for entry in entries)
+    return tuple(tuple(sorted(set(map(_source, entry.lines)))) for entry in entries)
 
 
 def _rank(candidate):
@@ -120,24 +142,77 @@ def _rank(candidate):
     return tuple((d is None, d) for d in candidate.distances)
 
 
-def preferred_codes(candidate, preferred):
-    """Count each preferred food once, whether direct or in a reviewed recipe."""
-    matches = set()
-    if preferred:
-        for entry in candidate.entries:
-            for line in entry.lines:
-                item = line.item
-                if (item.fdc, item.source) in preferred:
-                    matches.add(item.fdc)
-                for code, source, _ in item.ingredients:
-                    if (code, source) in preferred:
-                        matches.add(code)
-    return sorted(matches)
+def preference_summary(candidate, request):
+    """Resolve the same source-qualified occurrences for ranking and display."""
+    locations = {}
+    if not request.preferred:
+        return [], locations, 0
+    for meal, entry in enumerate(candidate.entries, 1):
+        found = set()
+        for line in entry.lines:
+            item = line.item
+            if (item.fdc, item.source) in request.preferred:
+                found.add(item.fdc)
+            for code, source, _ in item.ingredients:
+                if (code, source) in request.preferred:
+                    found.add(code)
+        for code in found:
+            locations.setdefault(code, []).append(meal)
+    wanted = dict(request.preferred_meals)
+    matched = sorted(code for code, meals in locations.items()
+                     if code not in wanted or wanted[code] in meals)
+    repeats = sum(len(meals) - 1 for code, meals in locations.items() if code in wanted)
+    return matched, locations, repeats
+
+
+def _repeats(content):
+    # Each food or recipe is counted once per meal, regardless of its portions.
+    return sum(map(len, content)) - len({item for meal in content for item in meal})
+
+
+def content_comparison(candidate, first):
+    """Zero-based display positions, one per changed source even for split portions."""
+    def positions(entry):
+        result = {}
+        for i, line in enumerate(entry.lines):
+            result.setdefault(_source(line), i)
+        return result
+
+    changes = []
+    for i, (entry, original) in enumerate(zip(candidate.entries, first.entries, strict=True)):
+        before, after = positions(original), positions(entry)
+        added = [pos for key, pos in after.items() if key not in before]
+        removed = [pos for key, pos in before.items() if key not in after]
+        if added or removed:
+            changes.append(dict(meal=i, added=added, removed=removed))
+    return dict(repeats=_repeats(_identity(candidate.entries)), changes=changes)
+
+
+def _diversify(ordered, priorities, control):
+    """Promote new meal contents only inside exact ties for the displayed places."""
+    seen = set()
+    for pos in range(min(DISPLAY_LIMIT, len(ordered))):
+        priority = priorities[ordered[pos]]
+        winner, most_new = pos, -1
+        for i in range(pos, len(ordered)):
+            control.check()
+            content = ordered[i]
+            if priorities[content] != priority:
+                break
+            unseen = sum(pair not in seen for pair in enumerate(content))
+            if unseen > most_new:
+                winner, most_new = i, unseen
+                if unseen == len(content):
+                    break
+        # Retain the stable identity order for the remaining tied candidates.
+        if winner != pos:
+            ordered.insert(pos, ordered.pop(winner))
+        seen.update(enumerate(ordered[pos]))
 
 
 def preview(request, *, control=UNLIMITED):
     ranked = ranked_pool(request, control=control)
-    return replace(ranked, candidates=ranked.candidates[:3])
+    return replace(ranked, candidates=ranked.candidates[:DISPLAY_LIMIT])
 
 
 def ranked_pool(request, *, control=UNLIMITED):
@@ -156,11 +231,21 @@ def ranked_pool(request, *, control=UNLIMITED):
         key = _identity(entries)
         if key not in best or _rank(candidate) < _rank(best[key]):
             best[key] = candidate
-    ordered = sorted(best, key=lambda key: (_rank(best[key]),
-                                            -len(preferred_codes(best[key], request.preferred)), key))
+    priorities = {}
+    for key, candidate in best.items():
+        control.check()
+        matched, _, repeats = preference_summary(candidate, request)
+        priorities[key] = (_rank(candidate), -len(matched), repeats, _repeats(key) if request.diversify else 0)
+    ordered = sorted(best, key=lambda key: (priorities[key], key))
+    if request.diversify:
+        _diversify(ordered, priorities, control)
+    # Count content identities across the whole verified pool before preview() takes three.
+    summaries = tuple(MealSummary(counts, len({key[i] for key in ordered}))
+                      for i, counts in enumerate(result.meal_options))
     control.check()
     return Preview(request, tuple(best[k] for k in ordered), reviewed.rejected,
-                   result.checked, result.incomplete, result.violations, result.failures, len(best))
+                   result.checked, result.incomplete, result.violations, result.failures, len(best),
+                   result.failure_groups, result.single_failures, summaries)
 
 
 def confirm(previous, current, index, *, confirmed, control=UNLIMITED):

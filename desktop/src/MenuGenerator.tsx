@@ -5,10 +5,12 @@ import type {Meal} from './Editor'
 import {WeekShopping, type Ingredient, type Purchase} from './WeekShopping'
 import {WeekChanges, type Renewal} from './WeekChanges'
 import {decimal, labels, summaryNumber} from './menuNumbers'
+import {MenuGaps, type MissingSource} from './MenuGaps'
+import {MenuOptions, type MealOptions} from './MenuOptions'
 import {MenuCarbs, CarbResult, WeekCarbs, carbSettings, emptyCarbs, type CarbInput, type CarbDistribution} from './MenuCarbs'
 import {emptySodium, MenuSodium, SodiumResult, sodiumSettings, WeekSodiumTotals,
   type SodiumInput, type SodiumLimit, type SodiumAmounts} from './MenuSodium'
-import {Additions, FoodList, measureText, type CatalogItem, type Measure, type Portion} from './MenuChoices'
+import {Additions, FoodList, measureText, type CatalogItem, type FoodPreference, type Measure, type Portion} from './MenuChoices'
 
 type Choice = {key:string, name:string, fdc:string, grams:string}
 type Options = Record<string,Choice[][]>
@@ -18,6 +20,7 @@ type Goals = Record<string,Goal>
 type Overrides = Record<string,Goals>
 type Limits = Record<string,{low:string, high:string}>
 type Span = {meal:number|null,code:string,unit:string,low:string,high:string,sign:string,limit:string}
+type SingleFailure = Omit<Span,'low'|'high'> & {key:string,closest:string,count:number}
 type Total = {code:string, unit:string, value:string, status:string, difference:string}
 export type GeneratedMeal = {
   name:string, at:string, locked:boolean, changedRow?:number,
@@ -25,23 +28,100 @@ export type GeneratedMeal = {
   amounts?:Record<string,string>,
   lines:{fdc?:string, recipe?:number, revision?:number, name:string, original:string, grams:string}[]
 }
-type Stats = {checked:number, distinct:number, violations:number, incomplete:number, failures:Record<string,number>}
+type Stats = {
+  checked:number, distinct:number, violations:number, incomplete:number, failures:Record<string,number>
+  mealOptions?:MealOptions[]
+  breakdown?:{passed:number,sodiumOnly:number,carbsOnly:number,both:number,other:number}
+}
 export type Preview = Stats & {
   token:string, dailyStats?:Record<string,Stats>, failedDate?:string,
   sodium?:SodiumLimit
   carbSource?:string
+  carbTarget?:Limits[string]
+  carbBounds?:Limits[string][]
   candidates:{meals:GeneratedMeal[], totals:Total[], matched:string[], date?:string,
+    preferenceLocations?:Record<string,number[]>
+    diversity?:{repeats:number,changes:{meal:number,added:number[],removed:number[]}[]}
     sodium?:SodiumAmounts, sodiumLimit?:SodiumLimit, carbs?:CarbDistribution,
     carbSource?:string,carbBounds?:Limits[string][]}[]
   selection?:number[], shopping?:Ingredient[], notice?:string
   removed:number, reasons:string[], ranges?:Span[]
   separate?:boolean, gaps?:(Omit<Span,'sign'|'limit'> & {below:number,above:number})[]
+  singleFailures?:SingleFailure[], multipleFailures?:number
+  missingSources?:MissingSource[]
 }
 type Props = {
   meals:Meal[], date:string, auto:boolean, apply:(next:GeneratedMeal[],day?:string)=>void,
   lockWeek:(value:boolean)=>void, savedWeek:()=>void
 }
 const fmt = (value:number)=>value.toLocaleString('tr-TR')
+
+function SingleFailures({result,meals}:{result:Preview,meals:Meal[]}) {
+  const {singleFailures:rows,multipleFailures}=result
+  if (!rows || multipleFailures===undefined) return null
+  if (!rows.length) return <p className="my-2">Verileri tam olan {fmt(multipleFailures)} birleşimin her biri
+    en az iki sınırı ihlal ediyor.</p>
+  return <div className="metric my-3">
+    <table className="w-full text-left table-fixed wrap-anywhere">
+      <caption className="text-left font-semibold mb-1">
+        {result.failedDate && result.failedDate+' · '}Tek sınırda elenen birleşimler
+      </caption>
+      <thead><tr><th>Kapsam</th><th>Öge</th><th>Sınır</th><th>En yakın miktar</th><th className="text-right">Birleşim</th></tr></thead>
+      <tbody>{rows.map(r=>{
+        const meal=r.meal ? meals[r.meal-1] : undefined
+        const sign=r.sign==='<=' ? '≤' : r.sign==='>=' ? '≥' : r.sign
+        return <tr key={r.key}>
+          <th scope="row">{meal ? meal.at+' · '+meal.name : 'Gün'}</th>
+          <td>{r.code==='na' ? 'Besinlerden sodyum' : labels[r.code]}</td>
+          <td>{sign} {decimal(r.limit)} {r.unit}</td>
+          <td>{decimal(r.closest)} {r.unit}
+            {r.closest===r.limit && (r.sign==='<' || r.sign==='>') && <span className="block">Eşitlik kabul edilmiyor.</span>}
+          </td>
+          <td className="text-right">{fmt(r.count)}</td>
+        </tr>
+      })}</tbody>
+    </table>
+    <p className="mt-2">Her satır, yalnız o sınırı ihlal eden birleşimleri ve aralarında sınıra en yakın miktarı gösterir.
+      Sınırlar değiştirilmedi.</p>
+    {multipleFailures>0 && <p className="mt-1">Ayrıca {fmt(multipleFailures)} birleşim en az iki sınırı ihlal ediyor.</p>}
+  </div>
+}
+
+function CombinedCounts({result,stats,selected}:{result:Preview,stats:Stats,selected:string}) {
+  if (!stats.breakdown) return null
+  const dates = selected ? result.candidates.map(c=>c.date!) : [result.failedDate ?? 'Gün']
+  const {passed,sodiumOnly,carbsOnly}=stats.breakdown
+  return <details className="metric my-3" open={!passed}>
+    <summary>{fmt(passed)} birleşim tüm sınırları karşıladı · Eleme nedenleri</summary>
+    {!passed && !!sodiumOnly && !!carbsOnly && <p className="my-2">
+      Diğer zorunlu sınırları geçen seçenekler arasında sodyum ve toplam KH koşullarını ayrı ayrı
+      karşılayanlar var. İkisini birlikte karşılayan bir birleşim yok.
+    </p>}
+    <div className="overflow-x-auto">
+      <table className="w-full text-right">
+        <caption className="text-left my-2">Sodyum ve toplam KH · Birleşim sayıları</caption>
+        <thead>
+          <tr><th rowSpan={2} className="text-left">Gün</th><th rowSpan={2}>Geçen</th>
+            <th colSpan={4} className="text-center">İhlal edilen sınırlar</th><th rowSpan={2}>Eksik veri</th></tr>
+          <tr><th>Yalnız sodyum</th><th>Yalnız KH</th><th>İkisi de</th><th>Diğer</th></tr>
+        </thead>
+        <tbody>{dates.map(day=>{
+          const row=result.dailyStats?.[day] ?? result
+          const counts=row.breakdown!
+          return <tr key={day} aria-current={day===selected ? 'date' : undefined}
+            className={day===selected ? 'font-bold bg-[var(--hover)]' : ''}>
+            <th scope="row" className="text-left whitespace-nowrap">{day}</th>
+            {[counts.passed,counts.sodiumOnly,counts.carbsOnly,counts.both,counts.other,row.incomplete]
+              .map((n,i)=><td key={i}>{fmt(n)}</td>)}
+          </tr>
+        })}</tbody>
+      </table>
+    </div>
+    <p className="mt-2">Her birleşim bir kez sayılır. Günlük ve öğünlük KH tek gruptur.
+      Enerji, protein veya yağ sınırını ihlal edenler “Diğer”e girer.</p>
+    <p className="muted mt-1">Eksik veri ayrı sayılır. Aynı içeriğin farklı gramları ayrı birleşimlerdir.</p>
+  </details>
+}
 
 function goals(example=false):Record<string,Goal> {
   const values = [['1750',''],['80','90'],['220','225'],['55','60']]
@@ -150,10 +230,12 @@ export function MenuGenerator({meals,date,auto,apply,lockWeek,savedWeek}:Props) 
   const [options,setOptions] = useState<Options>()
   const [slots,setSlots] = useState<Slot[]>([])
   const [excluded,setExcluded] = useState<CatalogItem[]>([])
-  const [preferred,setPreferred] = useState<CatalogItem[]>([])
+  const [preferred,setPreferred] = useState<FoodPreference[]>([])
   const [targets,setTargets] = useState(()=>goals())
   const [sodium,setSodium] = useState<SodiumInput>()
   const [carbs,setCarbs] = useState<CarbInput>()
+  const combined = !!sodium && !!carbs
+  const [combinedApproved,setCombinedApproved] = useState(false)
   const [weekly,setWeekly] = useState(false)
   const [start,setStart] = useState(date)
   const dates=weekDates(start)
@@ -192,6 +274,7 @@ export function MenuGenerator({meals,date,auto,apply,lockWeek,savedWeek}:Props) 
     setSavedWeeks({})
     setSodium(previous=>previous && {...previous,approved:false})
     setCarbs(previous=>previous && {...previous,approved:false})
+    setCombinedApproved(false)
     setReviewed(false)
     setIndex(0)
   }
@@ -225,9 +308,10 @@ export function MenuGenerator({meals,date,auto,apply,lockWeek,savedWeek}:Props) 
   const candidate = result?.candidates[index]
   const sodiumLimit = candidate?.sodiumLimit ?? result?.sodium
   const carbSource = candidate?.carbSource ?? result?.carbSource
-  const limitNotice = sodium ? 'Sodyum sınırı ve plan dışı tuz aktarılmaz. ' :
-    carbs ? 'KH hedefleri ve kaynak aktarılmaz. ' : ''
-  const archiveNotice = carbs ? 'Günlük karşılaştırma hedefleri saklanır. Öğün sınırları ve kaynaklar aktarılmaz. ' : limitNotice
+  const sodiumNotice = sodium ? 'Sodyum sınırı ve plan dışı tuz aktarılmaz. ' : ''
+  const limitNotice = sodiumNotice + (carbs ? 'KH hedefleri ve kaynak aktarılmaz. ' : '')
+  const archiveNotice = sodiumNotice + (carbs ? 'Günlük karşılaştırma hedefleri saklanır. Öğün sınırları ve kaynaklar aktarılmaz. ' : '')
+  const pendingApproval = (sodium && !sodium.approved) || (carbs && !carbs.approved)
   const selectedDate = candidate?.date ?? ''
   const held = heldDates.includes(selectedDate)
   const stats = (candidate?.date && result?.dailyStats?.[candidate.date]) || result
@@ -241,7 +325,10 @@ export function MenuGenerator({meals,date,auto,apply,lockWeek,savedWeek}:Props) 
       scenario:{reviewed,targets,mealLimits,slots:settings,
         ...(sodium && owner ? sodiumSettings(sodium,owner,date,weekly ? dates : undefined) : {}),
         ...(carbs && owner ? carbSettings(carbs,owner,date,meals,weekly ? dates : undefined) : {}),
+        ...(combined ? {combinedApproved} : {}),
         ...(weekly ? {mainMeal,maxRepeats,dayTargets:Object.fromEntries(dates.filter(d=>dayTargets[d]).map(d=>[d,dayTargets[d]]))} : {}),
+        preferredMeals:Object.fromEntries(preferred.filter(item=>item.preferredMeal)
+          .map(item=>[item.fdc!,item.preferredMeal])),
         excluded:excluded.map(item=>item.fdc),preferred:preferred.map(item=>item.fdc)}}
   }
 
@@ -249,8 +336,8 @@ export function MenuGenerator({meals,date,auto,apply,lockWeek,savedWeek}:Props) 
     const accept=mode==='apply'
     const renew=mode==='renew' || mode==='rotate'
     const save=mode==='save'
-    if (busy || !reviewed || (sodium && (!owner || !sodium.approved)) ||
-        (carbs && (!owner || sodium || !carbs.approved || (weekly && dates.length!==7)))) return
+    if (busy || !reviewed || pendingApproval || (combined && !combinedApproved) ||
+        ((sodium || carbs) && !owner) || (weekly && dates.length!==7)) return
     if (save && (!weekly || !owner || !result?.selection || !title.trim() || saved || !window.confirm(
       `${owner.name} · ${title.trim()} · ${start} – ${result.candidates[6].date}\nYedi gün ayrı planlar olarak arşive eklensin mi? ${archiveNotice}Mevcut planlar ve açık taslak korunacak.`))) return
     if (accept && (!candidate || !window.confirm(
@@ -387,7 +474,7 @@ export function MenuGenerator({meals,date,auto,apply,lockWeek,savedWeek}:Props) 
             </div>
           })}
           <FoodList items={excluded} change={items=>{clear();setExcluded(items)}}/>
-          <FoodList prefer items={preferred} change={items=>{clear();setPreferred(items)}}/>
+          <FoodList meals={meals} items={preferred} change={items=>{clear();setPreferred(items)}}/>
           <div className="flex flex-wrap justify-between items-center gap-2 mt-5">
             <h3>{weekly?'Ortak günlük hedefler':'Günlük arama hedefleri'}</h3>
             <button type="button" onClick={()=>{clear();setTargets(goals(true))}}>Örnek hedefleri doldur</button>
@@ -400,18 +487,32 @@ export function MenuGenerator({meals,date,auto,apply,lockWeek,savedWeek}:Props) 
             change={goal=>{clear();setTargets({...targets,[code]:goal})}}/>)}
           {weekly && <DayGoals dates={dates} targets={targets} values={dayTargets} day={goalDay} select={setGoalDate}
             change={next=>{clear();setDayTargets(next)}}/>}
-          {owner && !carbs && <MenuSodium date={date} week={weekly ? dates : undefined} name={owner.name} value={sodium}
-            change={next=>{clear();setSodium(next)}}/>}
-          {owner && !sodium && <MenuCarbs date={date} name={owner.name} meals={meals} value={carbs}
+          {owner && (combined || (!sodium && !carbs)) && <div className="metric mt-4 text-sm">
+            <label><input type="checkbox" checked={combined} onChange={e=>{
+              clear()
+              setSodium(e.target.checked ? emptySodium : undefined)
+              setCarbs(e.target.checked ? emptyCarbs : undefined)
+            }}/>Sodyum ve toplam KH sınırlarını birlikte dene</label>
+            {combined && <p className="mt-2">Her aday aynı anda iki koşulu da sağlamalı.
+              Bu kurgusal deneme klinik uygunluğu değerlendirmez. Kapatınca beyanlar ve ek sınırlar temizlenir.
+              Ortak öğün sınırları ve günlük hedefler kalır.</p>}
+          </div>}
+          {owner && (!carbs || combined) && <MenuSodium combined={combined} date={date} week={weekly ? dates : undefined} name={owner.name} value={sodium}
+            change={next=>{if (!next?.approved) clear();setSodium(next)}}/>}
+          {owner && (!sodium || combined) && <MenuCarbs combined={combined} date={date} name={owner.name} meals={meals} value={carbs}
             week={weekly ? {dates,day:goalDay,select:setGoalDate,
               goals:Object.fromEntries(dates.map(d=>[d,dayTargets[d]?.carb_total ?? targets.carb_total]))} : undefined}
             goal={targets.carb_total} limits={mealLimits.map(row=>row.carb_total)}
             editLimit={(i,side,value)=>changeLimits(i,editedLimits(mealLimits[i],'carb_total',side,value))}
-            change={next=>{clear();setCarbs(next)}}/>}
+            change={next=>{if (!next?.approved) clear();setCarbs(next)}}/>}
+          {combined && <label className="mt-4"><input type="checkbox" checked={combinedApproved}
+            disabled={pendingApproval} onChange={e=>{if (e.target.checked) setCombinedApproved(true); else clear()}}/>
+            Sodyum ve toplam KH sınırlarını aynı kurgusal vaka ve {weekly?'yedi tarih':'gün'} için birlikte denemeyi onaylıyorum.
+          </label>}
           {!owner && <p className="mt-3 text-sm muted">Günlük sodyum denemesi için kayıtlı bir v3 danışanı aç.
             Tip 2 eğitim örneği de kayıtlı v3 danışanı gerektirir.</p>}
           <label className="my-4"><input type="checkbox" checked={reviewed}
-            disabled={(!!sodium && !sodium.approved) || (!!carbs && !carbs.approved)}
+            disabled={pendingApproval || (combined && !combinedApproved)}
             onChange={e=>{if (e.target.checked) setReviewed(true); else clear()}}/>
             Kurgusal hedefleri, izinli besin ve miktarları, kilitleri, alerji ve intoleransları kontrol ettim.
           </label>
@@ -430,11 +531,27 @@ export function MenuGenerator({meals,date,auto,apply,lockWeek,savedWeek}:Props) 
         {result.failedDate && <p role="alert"><strong>{result.failedDate}</strong> için uygun aday bulunamadı. Hafta oluşturulmadı.</p>}
         {!candidate && sodiumLimit && <SodiumResult limit={sodiumLimit}/>}
         {!candidate && carbSource && <p className="wrap-anywhere">Toplam KH kaynağı · {carbSource}</p>}
-        <p>{weekly && (result.failedDate ?? candidate?.date)+' · '}{fmt(stats.checked)} birleşim · {fmt(stats.incomplete)} eksik veri · {fmt(stats.violations)} sınır ihlali
-          {' · '}<strong>{fmt(stats.distinct)} farklı içerik</strong></p>
-        {!candidate && <p className="mt-2">Bu seçeneklerle uygun aday yok. Zorunlu sınırları ve içerikleri kontrol et.</p>}
-        {result.separate && <p className="my-2">Verileri tam olan birleşimlerde her zorunlu aralık ayrı ayrı
+        {!candidate && result.carbTarget && <div className="mb-3 wrap-anywhere">
+          <strong>Günlük toplam KH · {boundText(result.carbTarget)} g</strong>
+          {result.carbBounds?.map((bounds,i)=><p key={i}>
+            {meals[i].at} · {meals[i].name} · {boundText(bounds)} g
+          </p>)}
+        </div>}
+        {stats.checked===0
+          ? <p>Dışlamalardan sonra en az bir öğünde seçenek kalmadı. Arama yapılmadı.</p>
+          : <>
+            <p>{weekly && (result.failedDate ?? candidate?.date)+' · '}{fmt(stats.checked)} birleşim · {fmt(stats.incomplete)} eksik veri · {fmt(stats.violations)} sınır ihlali
+              {' · '}<strong>{fmt(stats.distinct)} farklı içerik</strong></p>
+            {!candidate && <p className="mt-2">Bu seçeneklerle uygun aday yok. Zorunlu sınırları ve içerikleri kontrol et.</p>}
+          </>}
+        {!!stats.mealOptions?.length && <MenuOptions rows={stats.mealOptions} meals={meals}
+          date={result.failedDate ?? candidate?.date} distinct={stats.distinct}/>}
+        {!!result.missingSources?.length && <MenuGaps rows={result.missingSources} meals={meals}
+          date={result.failedDate ?? candidate?.date} expanded={!candidate}/>}
+        <CombinedCounts result={result} stats={stats} selected={selectedDate}/>
+        {result.separate && !(stats.breakdown?.sodiumOnly && stats.breakdown.carbsOnly) && <p className="my-2">Verileri tam olan birleşimlerde her zorunlu aralık ayrı ayrı
           karşılanıyor. Tümünü aynı anda karşılayan bir gün yok.</p>}
+        {!candidate && <SingleFailures result={result} meals={meals}/>}
         {result.gaps?.map(g=><p className="my-2" key={g.code+':'+g.meal}>
           {g.meal ? meals[g.meal-1].name : 'Gün'} · {labels[g.code]} · {boundText(g)} {g.unit} için
           uygun miktar yok. Verileri tam olan birleşimlerin {fmt(g.below)} tanesi altta, {fmt(g.above)} tanesi üstte kalıyor.
@@ -464,6 +581,24 @@ export function MenuGenerator({meals,date,auto,apply,lockWeek,savedWeek}:Props) 
               onClick={()=>setIndex(i)}>{weekly?c.date:'Alternatif '+(i+1)} · {summaryNumber(c.totals[0].value)} kcal
               {c.date && heldDates.includes(c.date) && <span> · Sabit</span>}</button>)}
           </div>
+          {!weekly && candidate.diversity && <div className="metric mb-3 wrap-anywhere">
+            <strong>Öğünler arasında {candidate.diversity.repeats} tekrar</strong>
+            {!!candidate.diversity.changes.length && <div className="my-2">
+              <h4 className="font-semibold">İlk alternatiften farklı içerikler</h4>
+              {candidate.diversity.changes.map(({meal,removed,added})=>{
+                const current=candidate.meals[meal]
+                const first=result.candidates[0].meals[meal]
+                return <div key={meal} className="mt-1">
+                  <b>{current.at} · {current.name}</b>
+                  {!!removed.length && <p>Çıkan · {removed.map(i=>first.lines[i].name).join(', ')}</p>}
+                  {!!added.length && <p>Eklenen · {added.map(i=>current.lines[i].name).join(', ')}</p>}
+                </div>
+              })}
+            </div>}
+            <p className="muted mt-1">Her ek öğünde aynı besin veya tarif bir tekrar sayılır. Bu sayıda
+              tarifler tek kalemdir. Hedef ve tercih kontrollerinden sonra daha az tekrar, sonra
+              önceki alternatiflerden farklı öğünler öne çıkar.</p>
+          </div>}
           {sodiumLimit && <SodiumResult limit={sodiumLimit} amounts={candidate.sodium}/>}
           {candidate.carbs && carbSource && <CarbResult report={candidate.carbs} meals={candidate.meals}
             source={carbSource} total={candidate.totals.find(t=>t.code==='carb_total')!.value}/>}
@@ -514,9 +649,20 @@ export function MenuGenerator({meals,date,auto,apply,lockWeek,savedWeek}:Props) 
                   <small className="muted block">FDC {line.fdc}</small>}</p>)}
             </div>)}
           </div>
-          {!!preferred.length && <p className="mt-3">Karşılanan tercihler · {candidate.matched.length} / {preferred.length}
-            {preferred.filter(item=>candidate.matched.includes(item.fdc!)).map(item=>' · '+item.name).join('')}</p>}
-          <table className="w-full text-left mt-4">
+          {!!preferred.length && <div className="metric mt-3 wrap-anywhere">
+            <strong>Karşılanan tercihler · {candidate.matched.length} / {preferred.length}</strong>
+            {preferred.map(item=>{
+              const locations=candidate.preferenceLocations?.[item.fdc!] ?? []
+              const label=(n:number)=>meals[n-1].at+' · '+meals[n-1].name
+              return <div className="mt-2" key={item.fdc}>
+                <b>{item.name} · {candidate.matched.includes(item.fdc!)?'Karşılandı':'Karşılanmadı'}</b>
+                {item.preferredMeal && <p>İstenen öğün · {label(item.preferredMeal)}</p>}
+                <p>{locations.length ? 'Bulunduğu öğünler · '+locations.map(label).join(', ') : 'Bu menüde yok.'}</p>
+              </div>
+            })}
+            <p className="muted mt-2">Tarif malzemeleri dahildir. Aynı besin bir öğünde bir kez sayılır.</p>
+          </div>}
+          <table className="w-full text-left mt-4" aria-label="Günlük hedef karşılaştırması">
             <thead><tr><th>Öge</th><th>Hedef</th><th>Toplam</th><th>Durum</th><th>Fark</th></tr></thead>
             <tbody>{candidate.totals.map(t=>{
               const goal=(candidate.date && dayTargets[candidate.date]?.[t.code]) || targets[t.code]

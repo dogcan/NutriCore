@@ -1,7 +1,7 @@
 from concurrent.futures import CancelledError
 from dataclasses import replace
 from decimal import Decimal as D
-from itertools import permutations
+from itertools import permutations, product
 
 import pytest
 
@@ -44,6 +44,44 @@ def test_reference_catalog_exact_set_and_identity():
     assert search(slots, reversed(SIX)) == result
     assert sum(dict(result.failures).values()) == 57
     assert result.matches[0][2].lines[0].item.recipe_revision == 1
+    assert result.meal_options == (menu_search.OptionCounts(0, 0, 1, 3),) * 3
+
+
+def test_meal_options_separate_local_rejections_from_unmatched_days():
+    slots = catalog(missing=True)
+    rules = (*SIX, rule("morning", ">=", 2, 1))
+    counts = menu_search.OptionCounts
+    result = search(slots, rules)
+    assert result.meal_options == (counts(2, 1, 0, 1), counts(2, 0, 1, 1), counts(2, 0, 1, 1))
+    assert result == search(slots, reversed(rules), indexed=False)
+    # Even with no full day, a locally valid option isn't a meal-bound failure.
+    strict = search(slots, (*SIX, rule("morning", ">", 2, 1)))
+    assert strict.meal_options == (counts(2, 2, 0, 0), counts(2, 0, 2, 0), counts(2, 0, 2, 0))
+
+
+def test_meal_options_apply_only_relevant_nutrients_and_scopes():
+    first, second, _ = catalog()
+    # A nutrient present only in the first meal is not required in the second.
+    item = second[0].lines[0].item
+    other = replace(item.nutrients[0], code="y", value=total([None]))
+    line = replace(second[0].lines[0], item=replace(item, nutrients=(other,)))
+    slots = (first, (replace(second[0], lines=(line,)),))
+    result = search(slots, (rule("only-first", "<", 3, 1),))
+    assert result.meal_options == (menu_search.OptionCounts(0, 2, 0, 2), menu_search.OptionCounts(0, 0, 0, 1))
+
+
+def test_option_summary_honors_cancellation_before_return(monkeypatch):
+    original = menu_search._option_counts
+    started = False
+
+    def observe(*args):
+        nonlocal started
+        started = True
+        yield from original(*args)
+
+    monkeypatch.setattr(menu_search, "_option_counts", observe)
+    with pytest.raises(CancelledError):
+        search(catalog(), SIX, control=SearchControl(cancelled=lambda: started))
 
 
 def test_lock_meal_and_keep_scopes_separate():
@@ -146,9 +184,134 @@ def test_index_preserves_decimal_addition_and_does_not_round_threshold():
         assert len(fast.matches) == 1
 
 
-def test_index_fallback_for_gaps_and_scoped_rules():
+def test_index_matches_full_search_for_gaps_and_scoped_rules():
     for slots, rules in ((catalog(True), SIX), (catalog(), (*SIX, rule("meal", "<", 3, 2)))):
         assert search(slots, rules) == search(slots, rules, indexed=False)
+
+
+def expanded_catalog(missing=False):
+    extra = tuple(Nutrient(f"extra{i}", str(i), "g", total([D(i)])) for i in range(79))
+
+    def extend(entry):
+        line, = entry.lines
+        local = Nutrient("y", "Y", "g", total([D(1)]))
+        item = replace(line.item, nutrients=(*extra, *line.item.nutrients, local))
+        return replace(entry, lines=(replace(line, item=item),))
+
+    return tuple(tuple(map(extend, slot)) for slot in catalog(missing))
+
+
+@pytest.mark.parametrize("missing", [False, True])
+def test_only_rule_nutrients_are_summed_per_day_without_changing_results(monkeypatch, missing):
+    slots = expanded_catalog(missing)
+    rules = (*SIX, Rule("local", "y", "g", ">=", D(2), 2))
+    expected = search(slots, rules, indexed=False)
+    original = menu_search.combine_meals
+    widths = set()
+
+    def check(meals):
+        widths.update(tuple(n.code for n in m.nutrients) for m in meals)
+        return original(meals)
+
+    monkeypatch.setattr(menu_search, "combine_meals", check)
+    result = search(slots, rules)
+    assert result == expected
+    assert len(result.matches) == (1 if missing else 3)
+    assert widths == {("x", "y")}
+    assert len(result.matches[0][0].lines[0].item.nutrients) == 81
+
+
+@pytest.mark.parametrize("indexed", [False, True])
+def test_unrequested_nutrient_definition_conflict_still_stops_search(indexed):
+    first, second, third = expanded_catalog()
+    entry = second[0]
+    line, = entry.lines
+    extra, *rest = line.item.nutrients
+    item = replace(line.item, nutrients=(replace(extra, unit="mg"), *rest))
+    changed = replace(entry, lines=(replace(line, item=item),))
+    with pytest.raises(ValueError, match="extra0"):
+        search((first, (changed,), third), SIX, indexed=indexed)
+
+
+def test_cancellation_when_preparing_rule_inputs(monkeypatch):
+    original = menu_search._rule_meals
+    started = False
+
+    def interrupt(*args):
+        nonlocal started
+        started = True
+        return original(*args)
+
+    monkeypatch.setattr(menu_search, "_rule_meals", interrupt)
+    with pytest.raises(CancelledError):
+        search(expanded_catalog(), SIX, control=SearchControl(cancelled=lambda: started))
+
+
+@pytest.mark.parametrize("sign", ["<", "<=", ">", ">="])
+def test_meal_index_matches_full_scan_for_all_positions_and_exact_ties(sign):
+    slots = catalog()
+    for length in (1, 2, 3):
+        for position in range(1, length + 1):
+            scoped = rule("scoped", sign, 2, position)
+            for rules in ((scoped,), (*SIX, scoped)):
+                assert search(slots[:length], rules) == search(slots[:length], rules, indexed=False)
+
+
+def test_meal_index_groups_overlapping_rejections_once_before_aggregation(monkeypatch):
+    from unittest.mock import Mock
+
+    def entry(name, values):
+        nutrients = tuple(Nutrient(code, code, "u", total([D(v)]))
+                          for code, v in zip("xyz", values, strict=True))
+        return Entry(name, "", (Line(Item(name, D(100), nutrients), D(100)),))
+
+    slots = (tuple(entry("First", (x, 0, 0)) for x in (0, 1)),
+             tuple(entry("Last", values) for values in product((0, 1), repeat=3)))
+    rules = (rule("day", "<", 1), rule("first", "<", 1, 1), rule("last", "<=", 0, 2),
+             Rule("y-last", "y", "u", ">=", D(1), 2), Rule("z-day", "z", "u", ">", D(0)))
+    combine = Mock(wraps=menu_search.combine_meals)
+    monkeypatch.setattr(menu_search, "combine_meals", combine)
+    result = search(slots, rules)
+    assert combine.call_count == len(result.matches) == 1
+    assert result == search(slots, reversed(rules), indexed=False)
+    assert result.violations == 15 and result.incomplete == 0
+    assert dict(result.failures) == {"day": 12, "first": 8, "last": 8, "y-last": 8, "z-day": 8}
+    assert dict(result.failure_groups) == {
+        ("x",): 3, ("y",): 1, ("z",): 1, ("x", "y"): 3, ("x", "z"): 3,
+        ("y", "z"): 1, ("x", "y", "z"): 3,
+    }
+
+
+def test_missing_data_takes_priority_over_indexed_meal_violations():
+    result = search(catalog(True), (rule("first", ">", 20, 1), *SIX))
+    assert result.incomplete == 56 and result.violations == 8
+    assert result.failure_groups == ((("x",), 8),)
+    assert dict(result.failures)["first"] == 8
+    # Of the eight complete days, only (2,2,2) satisfies both daily rules.
+    assert result.single_failures == (menu_search.SingleFailure(rule("first", ">", 20, 1), 1, D(2)),)
+
+
+def test_single_violation_ignores_closer_values_failing_another_rule_for_same_nutrient():
+    slots = catalog()[:2]
+    day = rule("day", "<=", 1)
+    rules = (day, rule("first", "<=", 2, 1), rule("last", ">=", 2, 2))
+    # The minimum day (1,1) also misses the last-meal bound. Six days satisfy
+    # both meal rules, of which (1,2) is the closest to the daily maximum.
+    result = search(slots, rules)
+    assert result.failure_groups == ((("x",), 16),)
+    assert result.single_failures == (menu_search.SingleFailure(day, 6, D(3)),)
+    assert result == search(slots, reversed(rules), indexed=False)
+
+
+@pytest.mark.parametrize("sign,limit,expected", [("<", 1, 1), ("<=", 0, 1), (">", 6, 6), (">=", 7, 6)])
+def test_single_failure_keeps_nearest_endpoint_for_first_and_last_meal(sign, limit, expected):
+    first, last = catalog()[:2]
+    slots = (first, tuple(reversed(last)) + last[:1])
+    for position in (1, 2):
+        bound = rule("meal", sign, limit, position)
+        result = search(slots, (bound,))
+        assert result.single_failures == (menu_search.SingleFailure(bound, 20, D(expected)),)
+        assert result == search(slots, (bound,), indexed=False)
 
 
 def test_index_prunes_before_day_aggregation(monkeypatch):

@@ -98,7 +98,14 @@ def failed_intervals(rules, result):
                 gaps.append(dict(code=interval.code, meal=interval.meal, unit=interval.unit,
                                  low=target_decimal(interval.lower.limit), high=target_decimal(interval.upper.limit),
                                  below=below, above=above))
-    return dict(gaps=gaps, separate=separate)
+    singles = []
+    for item in result.single_failures:
+        rule = item.rule
+        singles.append(dict(key=rule.key, meal=rule.meal, code=rule.code, unit=rule.unit,
+                            sign=rule.sign, limit=target_decimal(rule.limit), count=item.count,
+                            closest=target_decimal(item.closest)))
+    return dict(gaps=gaps, separate=separate, singleFailures=singles,
+                multipleFailures=result.violations - sum(item.count for item in result.single_failures))
 
 
 def available_ranges(request, removed, control):

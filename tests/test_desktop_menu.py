@@ -398,6 +398,9 @@ def test_week_type2_failing_last_date_never_returns_a_partial_week(carb_week):
                       AND food_id=(SELECT id FROM foods WHERE external_id='169118')""")
     missing = respond(carb_week)
     assert missing["failedDate"] == last and missing["incomplete"] == 1
+    source, = missing["missingSources"]
+    assert (source["meal"], source["line"], source["fdc"], source["count"]) == (1, 1, "169118", 1)
+    assert source["nutrients"] == [dict(code="carb_total", unit="g", ingredients=[])]
 
 
 @pytest.mark.windows_profile
@@ -625,6 +628,10 @@ def test_week_uses_one_pool_per_effective_setting_and_rechecks_every_day(data, m
     assert len({d["meals"][0]["lines"][0]["fdc"] for d in days}) == 7
     assert week["dailyStats"]["2026-12-31"]["distinct"] == 1
     assert week["dailyStats"]["2027-01-01"]["distinct"] == 8
+    assert week["dailyStats"]["2026-12-31"]["mealOptions"] == [
+        dict(total=16, excluded=0, missing=0, outside=0, unmatched=15, usable=1, distinct=1)]
+    assert week["dailyStats"]["2027-01-01"]["mealOptions"] == [
+        dict(total=16, excluded=0, missing=0, outside=0, unmatched=0, usable=16, distinct=8)]
     assert days[1]["meals"][0]["lines"][0]["grams"] == "100"
     assert days[1]["totals"][0]["value"] == "57" and days[1]["totals"][0]["difference"] == "0"
     assert [d["totals"][1]["low"] for d in days] == ["80", "80", "80", "3.3", "80", "80", "3.3"]
@@ -789,6 +796,7 @@ def test_desktop_week_and_renewal_keep_dates_limits_totals_and_other_days(data, 
     assert week["checked"] == 1536 and week["distinct"] == 12
     assert week == respond(json.loads(json.dumps(data, sort_keys=True)))
     days = week["candidates"]
+    assert all("diversity" not in day for day in days)
     assert [d["date"] for d in days] == ["2026-12-30", "2026-12-31", "2027-01-01",
                                         "2027-01-02", "2027-01-03", "2027-01-04", "2027-01-05"]
     renewed = week_action(data, week, 6, action="menu_week_renew")
@@ -902,6 +910,9 @@ def test_generate_recheck_and_editor_roundtrip_check_raw_amounts(data, tmp_path)
     result = respond(data)
     assert result == respond(json.loads(json.dumps(data, sort_keys=True)))
     assert (result["checked"], result["distinct"], len(result["candidates"])) == (1536, 12, 3)
+    assert result["mealOptions"] == [
+        dict(total=n, excluded=0, missing=0, outside=0, unmatched=0, usable=n, distinct=k)
+        for n, k in [(8, 2), (8, 2), (24, 3)]]
     assert [c["totals"][0]["value"] for c in result["candidates"]] == ["1746.82", "1745.82", "1743.82"]
     with catalog.read_catalog() as db:
         for i, candidate in enumerate(result["candidates"]):
@@ -940,6 +951,7 @@ def test_lock_keeps_recipe_and_explains_conflict(data):
     data["scenario"]["slots"][1] = dict(kind="locked")
     result = respond(data)
     assert result["checked"] == 8 * 24
+    assert result["mealOptions"][1] == dict(total=1, excluded=0, missing=0, outside=0, unmatched=0, usable=1, distinct=1)
     meals = apply(data, result)["meals"]
     assert meals[1]["locked"] and meals[1]["lines"][0]["recipe"] == 1
     assert meals[1]["lines"][0]["grams"] == "275,00"
@@ -1013,6 +1025,61 @@ def only_meal(data, *groups):
     data["scenario"]["slots"] = [dict(kind="custom", extra=list(groups))]
 
 
+def test_missing_sources_count_portions_once_per_line_after_exclusions(data, tmp_path):
+    data["meals"] = data["meals"][:2]
+    group = [dict(PEAR, high="150", step="50"), dict(PEAR, fdc="171688"), dict(PEAR, fdc="170457")]
+    data["scenario"].update(slots=[dict(kind="custom", extra=[group]) for _ in range(2)],
+                            excluded=["170457"])
+    with catalog.catalog() as db:
+        db.execute("""DELETE FROM food_nutrients WHERE nutrient_code IN ('energy','fat')
+                      AND food_id IN (SELECT id FROM foods WHERE external_id IN ('169118','170457'))""")
+        db.execute("""UPDATE food_nutrients SET amount=0 WHERE nutrient_code='protein'
+                      AND food_id=(SELECT id FROM foods WHERE external_id='169118')""")
+    path = tmp_path / "foods.sqlite3"
+    before = path.read_bytes()
+    result = respond(data)
+    assert (result["removed"], result["checked"], result["incomplete"]) == (2, 9, 8)
+    assert result["mealOptions"] == [dict(total=4, excluded=1, missing=2, outside=0, unmatched=0,
+                                          usable=1, distinct=1)] * 2
+    assert len(result["candidates"]) == 1
+    assert [(r["meal"], r["line"], r["fdc"], r["count"]) for r in result["missingSources"]] == [
+        (1, 1, "169118", 6), (2, 1, "169118", 6)]
+    for row in result["missingSources"]:
+        assert row["nutrients"] == [dict(code="energy", unit="kcal", ingredients=[]),
+                                    dict(code="fat", unit="g", ingredients=[])]
+    assert apply(data, result)["meals"] and path.read_bytes() == before
+
+
+def test_recipe_gaps_keep_ingredient_order_and_disappear_with_exclusion(data):
+    only_meal(data, [PEAR, SOUP])
+    initial = respond(data)
+    with catalog.catalog() as db:
+        db.executemany("""DELETE FROM food_nutrients WHERE nutrient_code=?
+                          AND food_id=(SELECT id FROM foods WHERE external_id=?)""",
+                       [("energy", "172420"), ("energy", "170000"), ("fat", "171413")])
+    assert "değişti" in apply(data, initial)["error"]
+    result = respond(data)
+    assert result["incomplete"] == 3 and result["checked"] == 4 and result["candidates"]
+    row, = result["missingSources"]
+    assert (row["name"], row["recipe"], row["revision"], row["count"]) == ("Mercimek çorbası (ders)", 1, 1, 3)
+    assert row["nutrients"] == [
+        dict(code="energy", unit="kcal", ingredients=[dict(position=1, fdc="172420"), dict(position=2, fdc="170000")]),
+        dict(code="fat", unit="g", ingredients=[dict(position=4, fdc="171413")])]
+    data["scenario"]["excluded"] = ["170000"]
+    filtered = respond(data)
+    assert filtered["checked"] == 1 and filtered["removed"] == 3 and "missingSources" not in filtered
+
+
+def test_locked_recipe_gap_uses_editor_position_after_replacement(data):
+    data["meals"][1]["lines"] = [dict(fdc="171688", grams="100"), dict(recipe=1, revision=1, grams="150")]
+    data["scenario"]["slots"][1] = dict(kind="replace", row=0, extra=[[PEAR]])
+    with catalog.catalog() as db:
+        db.execute("""DELETE FROM food_nutrients WHERE nutrient_code='energy'
+                      AND food_id=(SELECT id FROM foods WHERE external_id='170000')""")
+    error = respond(data)["error"]
+    assert "2. öğün · 2. satır · Tarif 1 v1 · 2. malzeme · FDC 170000" in error
+
+
 @pytest.fixture
 def carb_day(data):
     client, case = clients.save_versioned(example())
@@ -1036,6 +1103,157 @@ def carb_day(data):
                       SELECT food_id,'carb_available',6,quality,source_id,source_record FROM food_nutrients
                       WHERE nutrient_code='carb_total' AND food_id=(SELECT id FROM foods WHERE external_id='169118')""")
     return data
+
+
+def combined_sodium(data, day):
+    return dict(client=data["client"], case=data["case"], date=day, scope=True, eligible=True,
+                exclusions=True, saltConfirmed=True, approved=True, source="Na kartı",
+                saltG="1,25", upperMg="2000", sign="<=")
+
+
+@pytest.mark.windows_profile
+def test_combined_requires_explicit_consent_and_both_current_declarations(carb_day, monkeypatch):
+    monkeypatch.setattr("app.services.desktop_menu.read_catalog", lambda: pytest.fail("catalog opened"))
+    scenario = carb_day["scenario"]
+    scenario["combinedApproved"] = True
+    assert "hem sodyum" in respond(carb_day)["error"]
+    scenario["sodium"] = combined_sodium(carb_day, carb_day["date"])
+    for flag in (False, 1, "true", None):
+        invalid = dict(scenario, combinedApproved=flag)
+        assert "birlikte" in respond(dict(carb_day, scenario=invalid))["error"]
+    del scenario["combinedApproved"]
+    assert "birlikte" in respond(carb_day)["error"]
+    scenario["combinedApproved"] = True
+    for key in ("sodium", "type2Carbs"):
+        for change in (dict(approved=False), dict(scope=False), dict(source=""), dict(date="2027-01-01"),
+                       dict(case="other"), dict(client="other")):
+            invalid = {**scenario, key: dict(scenario[key], **change)}
+            assert "error" in respond(dict(carb_day, scenario=invalid))
+    del scenario["type2Carbs"]
+    assert "hem sodyum" in respond(carb_day)["error"]
+
+
+@pytest.mark.windows_profile
+def test_combined_day_same_candidate_equality_and_missing_contributions(carb_day, tmp_path):
+    scenario = carb_day["scenario"]
+    sodium = combined_sodium(carb_day, carb_day["date"])
+    scenario.update(combinedApproved=True, sodium=sodium)
+    with catalog.catalog() as db:
+        db.execute("""UPDATE food_nutrients SET amount=500 WHERE nutrient_code='na'
+                      AND food_id IN (SELECT id FROM foods WHERE external_id IN ('171688','169118','171284'))""")
+    paths = [tmp_path / name for name in ("foods.sqlite3", "clients.sqlite3")]
+    before = [p.read_bytes() for p in paths]
+    result = respond(carb_day)
+    candidate, = result["candidates"]
+    assert candidate["sodium"]["exactTotal"] == "2000"
+    assert candidate["carbs"]["exactGrams"] == "40"
+    assert [m["exactPercent"] for m in candidate["carbs"]["meals"]] == ["0", "25", "75"]
+    assert apply(carb_day, result) == {"meals": candidate["meals"]}
+    assert [p.read_bytes() for p in paths] == before
+    for key in ("sodium", "type2Carbs"):
+        changed = {**scenario, key: dict(scenario[key], source="Yeni kart")}
+        assert "değişti" in apply(dict(carb_day, scenario=changed), result)["error"]
+    sodium["sign"] = "<"
+    rejected = respond(carb_day)
+    assert rejected["failures"] == {"ht:food-na": 1} and not rejected["candidates"]
+    # A second option passes sodium but misses the 8 g meal minimum.
+    scenario["slots"][1]["extra"][0].append(dict(PEAR, low="75"))
+    conflict = respond(carb_day)
+    assert conflict["separate"] and not conflict["candidates"]
+    assert conflict["breakdown"] == dict(passed=0, sodiumOnly=1, carbsOnly=1, both=0, other=0)
+    assert conflict["failures"] == {"ht:food-na": 1, "carb_total:low:2": 1}
+    assert conflict["singleFailures"] == [
+        dict(key="carb_total:low:2", meal=2, code="carb_total", unit="g", sign=">=", limit="8",
+             closest="7.5", count=1),
+        dict(key="ht:food-na", meal=None, code="na", unit="mg", sign="<", limit="1500",
+             closest="1500", count=1),
+    ]
+    assert conflict["multipleFailures"] == 0
+    assert conflict["sodium"]["source"] == "Na kartı" and conflict["carbSource"] == "Ders kartı"
+    assert conflict["carbTarget"] == dict(low="35", high="45")
+    assert conflict["carbBounds"][1] == dict(low="8", high="10")
+    with catalog.catalog() as db:
+        db.execute("""DELETE FROM food_nutrients WHERE nutrient_code='na'
+                      AND food_id=(SELECT id FROM foods WHERE external_id='169118')""")
+    missing = respond(carb_day)
+    assert missing["incomplete"] == 2 and missing["failures"] == {"eksik:gün:na": 2}
+    assert sum(missing["breakdown"].values()) == 0
+    assert not missing["candidates"] and not missing.get("separate")
+    assert "singleFailures" not in missing
+
+
+@pytest.mark.windows_profile
+def test_combined_counts_portions_once_before_content_ranking(carb_day):
+    scenario = carb_day["scenario"]
+    scenario.update(combinedApproved=True, sodium=combined_sodium(carb_day, carb_day["date"]))
+    scenario["slots"][1]["extra"][0] = [dict(PEAR, low=g) for g in ("40", "75", "90", "100", "200")]
+    with catalog.catalog() as db:
+        db.execute("""UPDATE food_nutrients SET amount=500 WHERE nutrient_code='na'
+                      AND food_id IN (SELECT id FROM foods WHERE external_id IN ('171688','169118','171284'))""")
+    # 40 g and 200 g fail both meal and daily KH. Only 200 g also fails sodium.
+    result = respond(carb_day)
+    assert result["checked"] == 5 and result["distinct"] == 1 and result["violations"] == 3
+    assert sum(result["failures"].values()) == 6
+    assert result["breakdown"] == dict(passed=2, sodiumOnly=0, carbsOnly=2, both=1, other=0)
+    scenario["mealLimits"][1]["energy"] = dict(low="", high="60")
+    limited = respond(carb_day)
+    assert limited["breakdown"] == dict(passed=2, sodiumOnly=0, carbsOnly=2, both=0, other=1)
+    scenario.pop("combinedApproved")
+    scenario.pop("sodium")
+    assert "breakdown" not in respond(carb_day)
+
+
+@pytest.mark.windows_profile
+def test_combined_week_intersects_per_date_revalidates_and_preserves_archive(carb_week):
+    scenario = carb_week["scenario"]
+    fields = scenario["weekType2Carbs"]
+    last = next(reversed(fields))
+    declarations = {day: combined_sodium(carb_week, day) for day in fields}
+    scenario.update(combinedApproved=True, weekSodium=declarations)
+    with catalog.catalog() as db:
+        for i, item in enumerate(scenario["slots"][0]["extra"][0], 1):
+            db.execute("""UPDATE food_nutrients SET amount=? WHERE nutrient_code='na'
+                          AND food_id=(SELECT id FROM foods WHERE external_id=?)""", (10*i, item["fdc"]))
+    # Each day includes a fixed 30 mg / 30 g meal. The final day's outside salt adds 500 mg.
+    declarations[last]["upperMg"] = "529"
+    error = respond(carb_week)["error"]
+    assert last in error and "Kilitli" in error
+    declarations[last]["upperMg"] = "550"
+    fields[last]["limits"][0]["low"] = "30"
+    failed = respond(carb_week)
+    assert failed["failedDate"] == last and not failed["candidates"]
+    assert "selection" not in failed and "shopping" not in failed
+    assert failed["carbBounds"][0] == dict(low="30", high="80")
+    assert failed["failures"] == {"ht:food-na": 6, "carb_total:low:1": 2}
+    assert failed["breakdown"] == dict(passed=0, sodiumOnly=6, carbsOnly=2, both=0, other=0)
+    assert failed["separate"] and failed["sodium"]["foodLimitMg"] == "50"
+    assert [(s["key"], s["limit"], s["closest"], s["count"]) for s in failed["singleFailures"]] == [
+        ("carb_total:low:1", "30", "20", 2), ("ht:food-na", "50", "60", 6)]
+    fields[last]["limits"][0]["low"] = "20"
+    week = respond(carb_week)
+    assert week["candidates"][-1]["carbs"]["exactGrams"] == "50"
+    assert "singleFailures" not in week
+    assert week["dailyStats"][last]["breakdown"] == dict(passed=1, sodiumOnly=6, carbsOnly=1, both=0, other=0)
+    assert week["dailyStats"][next(iter(fields))]["breakdown"]["passed"] == 8
+    assert week["candidates"][-1]["sodium"]["exactTotal"] == "550"
+    renewed = week_action(carb_week, week, 0, action="menu_week_renew")
+    assert renewed["selection"][0] != week["selection"][0]
+    assert renewed["dailyStats"] == week["dailyStats"]
+    assert renewed["candidates"][1:] == week["candidates"][1:]
+    for row in renewed["candidates"]:
+        assert int(row["sodium"]["exactTotal"]) == 500 + int(row["carbs"]["exactGrams"])
+    assert week_action(carb_week, renewed, 6)["date"] == last
+    for group in (fields, declarations):
+        original = group[last]["source"]
+        group[last]["source"] = "Yeni kart"
+        for action in ("menu_week_apply", "menu_week_renew", "menu_week_save", "menu_week_purchase"):
+            assert "değişti" in week_action(carb_week, renewed, 0, action=action, title="Ders")["error"]
+        group[last]["source"] = original
+    saved = week_action(carb_week, renewed, 0, action="menu_week_save", title="Ders")
+    archive = respond(dict(action="plan_week", client=carb_week["client"], case=carb_week["case"], id=saved["id"]))
+    assert len(archive["days"]) == 7 and archive["days"][-1]["totals"]["carb_total"] == "50"
+    for key in ("Na kartı", "Kart 6", "sodium", "carbBounds", "combinedApproved"):
+        assert key not in json.dumps(archive, ensure_ascii=False)
 
 
 @pytest.mark.windows_profile
@@ -1148,6 +1366,35 @@ def sodium_day(data):
 
 
 @pytest.mark.windows_profile
+def test_daily_variety_cannot_promote_incomplete_or_out_of_scope_sodium(sodium_day):
+    data = sodium_day
+    data["meals"].append(dict(name="Second", at="12:30", lines=[]))
+    choices = [PEAR, dict(PEAR, fdc="171688"), dict(PEAR, fdc="170457")]
+    scenario = data["scenario"]
+    scenario["slots"] = [dict(kind="custom", extra=[choices]) for _ in range(2)]
+    for target in scenario["targets"].values():
+        target.update(low="0.001", high="9000")
+    with catalog.catalog() as db:
+        db.executemany("""UPDATE food_nutrients SET amount=? WHERE nutrient_code='na'
+                          AND food_id=(SELECT id FROM foods WHERE external_id=?)""",
+                       [(750, "169118"), (751, "171688")])
+        db.execute("""DELETE FROM food_nutrients WHERE nutrient_code='na'
+                      AND food_id=(SELECT id FROM foods WHERE external_id='170457')""")
+    # Of 3 x 3 pairs, five are incomplete. With 500 mg outside, the others
+    # total 2000, 2001, 2001 and 2002. Strict equality excludes both mixed pairs.
+    scenario["sodium"].update(upperMg="2001", sign="<")
+    strict = respond(data)
+    assert (strict["checked"], strict["incomplete"], strict["violations"]) == (9, 5, 3)
+    only, = strict["candidates"]
+    assert only["diversity"]["repeats"] == 1 and only["sodium"]["exactTotal"] == "2000"
+    scenario["sodium"]["sign"] = "<="
+    inclusive = respond(data)
+    assert [c["sodium"]["exactTotal"] for c in inclusive["candidates"]] == ["2001", "2001", "2000"]
+    assert [c["diversity"]["repeats"] for c in inclusive["candidates"]] == [0, 0, 1]
+    assert "değişti" in apply(data, strict)["error"]
+
+
+@pytest.mark.windows_profile
 def test_sodium_day_equality_revalidation_and_read_only_apply(sodium_day, tmp_path):
     data = sodium_day
     fields = data["scenario"]["sodium"]
@@ -1214,10 +1461,13 @@ def test_sodium_day_locks_missing_data_and_explicit_zero(sodium_day):
         db.execute("DELETE FROM food_nutrients WHERE nutrient_code='na'")
     result = respond(data)
     assert result["incomplete"] == 1 and result["failures"] == {"eksik:gün:na": 1}
+    assert result["missingSources"][0]["nutrients"] == [dict(code="na", unit="mg", ingredients=[])]
     assert not result["candidates"] and not result["ranges"]
-    assert "Sodyum verisi eksik" in respond(locked)["error"]
+    error = respond(locked)["error"]
+    assert "Sodyum verisi eksik" in error and "2. öğün · 1. satır · FDC 169118" in error
     del data["scenario"]["sodium"]
-    assert "sodium" not in respond(data)["candidates"][0]
+    plain = respond(data)
+    assert "sodium" not in plain["candidates"][0] and "missingSources" not in plain
 
 
 @pytest.mark.windows_profile
@@ -1318,6 +1568,7 @@ def test_binding_meal_endpoints_confirm_and_invalidate_prior_approval(data):
     scenario["mealLimits"] = [energy("57", "57")]
     result = respond(data)
     assert result["checked"] == 3 and result["violations"] == 2
+    assert result["mealOptions"] == [dict(total=3, excluded=0, missing=0, outside=2, unmatched=0, usable=1, distinct=1)]
     assert result["failures"] == {"energy:low:1": 1, "energy:high:1": 1}
     meal = apply(data, result)["meals"][0]
     assert meal["amounts"] == {"energy": "57"} and meal["lines"][0]["grams"] == "100"
@@ -1364,6 +1615,8 @@ def test_range_explanation_ignores_exclusions_and_does_not_invent_zero(data):
     scenario["mealLimits"] = [energy("", "0")]
     result = respond(data)
     assert not result["candidates"] and result["removed"] == 1
+    assert result["singleFailures"][0]["closest"] == "57"
+    assert result["singleFailures"][0]["count"] == 2
     assert result["ranges"] == [dict(meal=1, code="energy", unit="kcal", low="57", high="85.5",
                                      sign="<=", limit="0")]
     scenario["mealLimits"] = [{}]
@@ -1387,6 +1640,27 @@ def test_no_false_impossibility_inside_discrete_range_and_no_change_for_empty_li
     assert not result["candidates"] and not result["ranges"] and result["violations"] == 2
     assert not result["separate"]
     assert result["gaps"] == [dict(meal=1, code="energy", unit="kcal", low="60", high="61", below=1, above=1)]
+    assert {(s["sign"], s["limit"], s["closest"]) for s in result["singleFailures"]} == {
+        (">=", "60", "57"), ("<=", "61", "85.5")}
+
+
+def test_failed_day_counts_double_violations_separately_and_hides_partial_results(data):
+    only_meal(data, [dict(PEAR, low="50", high="150", step="50")])
+    scenario = data["scenario"]
+    scenario["targets"]["energy"].update(low="60", high="61", required=True)
+    scenario["mealLimits"] = [energy("50", "70")]
+    # 28.5 and 85.5 miss both day and meal. Only 57 misses the daily minimum alone.
+    result = respond(data)
+    assert result["singleFailures"] == [dict(key="energy:low", meal=None, code="energy",
+        unit="kcal", sign=">=", limit="60", count=1, closest="57")]
+    assert result["multipleFailures"] == 2 and not result["candidates"]
+    assert "error" in apply(data, result)
+    scenario["mealLimits"] = [energy("60", "61")]
+    none = respond(data)
+    assert none["singleFailures"] == [] and none["multipleFailures"] == 3
+    scenario["targets"]["energy"].update(low="57")
+    scenario["mealLimits"] = [energy("57", "61")]
+    assert "singleFailures" not in respond(data)
 
 
 def test_joint_constraints_are_distinguished_from_skipped_portions_and_missing_data(data):
@@ -1525,6 +1799,7 @@ def test_custom_groups_recipe_portions_and_decimal_food_range_against_raw_sql(da
     only_meal(data, [SOUP], [dict(PEAR, low="100,25", high="100,75", step="0,25")])
     result = respond(data)
     assert (result["checked"], result["distinct"]) == (9, 1)
+    assert result["mealOptions"] == [dict(total=9, excluded=0, missing=0, outside=0, unmatched=0, usable=9, distinct=1)]
     meals = apply(data, result)["meals"]
     soup, pear = meals[0]["lines"]
     assert (soup["recipe"], soup["revision"], soup["grams"]) == (1, 1, "412.5")
@@ -1581,6 +1856,7 @@ def test_ingredient_exclusion_and_empty_pool_are_explained(data):
     data["scenario"]["excluded"] = ["173468", "172420"]
     result = respond(data)
     assert result["checked"] == 1 and result["removed"] == 3
+    assert result["mealOptions"] == [dict(total=4, excluded=3, missing=0, outside=0, unmatched=0, usable=1, distinct=1)]
     assert len(result["reasons"]) == 2
     assert any("Mercimek" in r and "FDC 173468" in r for r in result["reasons"])
     assert apply(data, result)["meals"][0]["lines"][0]["fdc"] == "169118"
@@ -1588,7 +1864,41 @@ def test_ingredient_exclusion_and_empty_pool_are_explained(data):
     data["scenario"]["excluded"].append("169118")
     empty = respond(data)
     assert empty["removed"] == 4 and empty["checked"] == 0 and not empty["candidates"]
+    assert empty["mealOptions"] == [dict(total=4, excluded=4)]
     assert "error" in apply(data, empty)
+
+
+def test_empty_slot_reports_only_exclusions_across_all_meals(data):
+    data["scenario"]["excluded"] = ["173424"]
+    result = respond(data)
+    assert result["checked"] == 0 and not result["candidates"]
+    assert result["mealOptions"] == [dict(total=8, excluded=8), dict(total=8, excluded=0), dict(total=24, excluded=0)]
+
+
+def test_daily_alternatives_avoid_repeats_recheck_and_compare_locked_recipe(data, tmp_path):
+    scenario = data["scenario"]
+    for target in scenario["targets"].values():
+        target.update(low="0.001", high="9000")
+    data["meals"][0]["lines"] = [dict(recipe=1, revision=1, grams="275")]
+    scenario["slots"] = [dict(kind="locked")] + [
+        dict(kind="custom", extra=[[PEAR, dict(PEAR, fdc="171688"), SOUP]]) for _ in range(2)]
+    before = (tmp_path / "foods.sqlite3").read_bytes()
+    result = respond(data)
+    assert result["checked"] == 25 and result["distinct"] == 9
+    assert result == respond(data)
+    first, second, third = result["candidates"]
+    assert [m["lines"][0]["fdc"] for m in first["meals"][1:]] == ["169118", "171688"]
+    assert [m["lines"][0]["fdc"] for m in second["meals"][1:]] == ["171688", "169118"]
+    assert first["diversity"] == dict(repeats=0, changes=[])
+    assert second["diversity"] == dict(repeats=0, changes=[
+        dict(meal=i, added=[0], removed=[0]) for i in (1, 2)])
+    assert third["diversity"]["repeats"] == 1
+    assert third["meals"][2]["lines"][0]["recipe"] == 1
+    chosen = apply(data, result, index=1, candidates=[first])
+    assert chosen == dict(meals=second["meals"]) and chosen["meals"][0]["locked"]
+    scenario["excluded"] = ["171688"]
+    assert "değişti" in apply(data, result, index=1)["error"]
+    assert (tmp_path / "foods.sqlite3").read_bytes() == before
 
 
 def test_preference_breaks_target_ties_once_and_never_overrides_binding_goal(data):
@@ -1603,6 +1913,67 @@ def test_preference_breaks_target_ties_once_and_never_overrides_binding_goal(dat
     assert respond(data)["candidates"][0]["matched"] == []
     data["scenario"]["excluded"] = ["173468"]
     assert "birlikte" in respond(data)["error"]
+
+
+def test_preferred_meal_tracks_recipe_and_direct_food_once_and_preserves_locks(data, tmp_path):
+    data["meals"] = data["meals"][:2]
+    data["meals"][1]["lines"] = [dict(recipe=1, revision=1, grams="275"), dict(fdc="170393", grams="80")]
+    scenario = data["scenario"]
+    for target in scenario["targets"].values():
+        target.update(low="0.001", high="9000")
+    scenario.update(slots=[dict(kind="custom", extra=[[dict(PEAR, fdc="170393"), dict(PEAR, fdc="171688")]]),
+                           dict(kind="locked")], preferred=["170393"], preferredMeals={"170393": 2})
+    path = tmp_path / "foods.sqlite3"
+    before = path.read_bytes()
+    result = respond(data)
+    single, repeated = result["candidates"]
+    assert single["matched"] == repeated["matched"] == ["170393"]
+    assert single["preferenceLocations"] == {"170393": [2]}
+    assert repeated["preferenceLocations"] == {"170393": [1, 2]}
+    assert single["meals"][0]["lines"][0]["fdc"] == "171688"
+    assert single["meals"][1]["locked"]
+    assert apply(data, result, preferenceLocations={}) == dict(meals=single["meals"])
+    scenario["preferredMeals"]["170393"] = 1
+    assert "değişti" in apply(data, result)["error"]
+    chosen, missed = respond(data)["candidates"]
+    assert chosen["matched"] == ["170393"] and chosen["preferenceLocations"] == {"170393": [1, 2]}
+    assert missed["matched"] == [] and missed["preferenceLocations"] == {"170393": [2]}
+    # The soup alone still contains carrot. A preferred food outside all slots stays unmatched.
+    data["meals"][1]["lines"].pop()
+    scenario.update(preferred=["170393", "169118"], preferredMeals={"170393": 2, "169118": 1})
+    first = respond(data)["candidates"][0]
+    assert first["matched"] == ["170393"] and first["preferenceLocations"] == {"170393": [2]}
+    assert path.read_bytes() == before
+
+
+def test_preferred_meal_rejects_invalid_slots_unlisted_and_excluded_foods(data):
+    scenario = data["scenario"]
+    scenario["preferred"] = ["171477"]
+    for invalid in (None, [], {"169118": 1}, {"171477": 0}, {"171477": 4},
+                    {"171477": True}, {"171477": "2"}, {"171477": 2.0}):
+        scenario["preferredMeals"] = invalid
+        assert "öğün" in respond(data)["error"]
+    scenario.update(excluded=["171477"], preferredMeals={"171477": 2})
+    assert "birlikte" in respond(data)["error"]
+
+
+def test_week_meal_preference_uses_each_actual_day_and_rechecks_after_change(data):
+    week_request(data)
+    scenario = data["scenario"]
+    scenario.update(preferred=["171477"], preferredMeals={"171477": 2})
+    for target in scenario["targets"].values():
+        target.update(low="0.001", high="9000")
+    result = respond(data)
+    assert len(result["candidates"]) == 7
+    for day in result["candidates"]:
+        positions = [i for i, m in enumerate(day["meals"], 1)
+                     if any(line["fdc"] == "171477" for line in m["lines"])]
+        assert day["preferenceLocations"].get("171477", []) == positions
+        assert day["matched"] == (["171477"] if 2 in positions else [])
+    assert week_action(data, result, 2)["meals"] == result["candidates"][2]["meals"]
+    scenario["preferredMeals"]["171477"] = 3
+    assert "değişti" in week_action(data, result, 2)["error"]
+    assert "değişti" in week_action(data, result, 2, action="menu_week_renew")["error"]
 
 
 def test_single_row_replacement_guards_other_lines_and_locked_ingredient(data):
@@ -1621,6 +1992,59 @@ def test_single_row_replacement_guards_other_lines_and_locked_ingredient(data):
     for bad in (True, -1, 3):
         slot["row"] = bad
         assert "satırı" in respond(data)["error"]
+
+
+def select_templates(data, *names):
+    options = respond(dict(action="menu_options"))
+    data["meals"] = data["meals"][:len(names)]
+    data["scenario"]["slots"] = [
+        dict(kind=name, choices=[r["key"] for group in options[name] for r in group]) for name in names]
+
+
+def test_tahini_bulgur_fish_templates_recheck_fresh_choices_and_exclusions(data, tmp_path):
+    select_templates(data, "Tahinli kahvaltı", "Bulgur salatası", "Balık ve roka")
+    path = tmp_path / "foods.sqlite3"
+    before = path.read_bytes()
+    result = respond(data)
+    assert (result["checked"], result["distinct"], result["incomplete"]) == (256, 16, 0)
+    assert [(row["usable"], row["distinct"]) for row in result["mealOptions"]] == [(8, 4), (4, 2), (8, 2)]
+    # Independent kcal/100 g from the pinned food_nutrient.csv, nutrient 1008.
+    kcal = {"170189": 595, "169640": 304, "174665": 249, "172688": 252, "170872": 42,
+            "171284": 61, "173757": 164, "172421": 116, "170287": 83, "170108": 26,
+            "170416": 36, "167747": 22, "171413": 884, "173718": 168, "173694": 124,
+            "170440": 86, "169387": 25, "170000": 40}
+    for candidate in result["candidates"]:
+        meals = candidate["meals"]
+        assert [len(m["lines"]) for m in meals] == [4, 6, 6]
+        amount = sum(kcal[r["fdc"]] * Fraction(r["grams"]) / 100 for m in meals for r in m["lines"])
+        assert amount == Fraction(candidate["totals"][0]["value"])
+    assert apply(data, result, index=1)["meals"] == result["candidates"][1]["meals"]
+    week = respond(week_request(deepcopy(data)))
+    fish = [day["meals"][2]["lines"][0]["fdc"] for day in week["candidates"]]
+    assert len(fish) == 7 and set(fish) == {"173694", "173718"}
+    assert all(a != b for a, b in zip(fish, fish[1:]))
+    data["scenario"]["excluded"] = ["173694"]
+    assert "değişti" in apply(data, result)["error"]
+    assert respond(data)["distinct"] == 8
+    data["scenario"]["excluded"] = ["170189"]
+    empty = respond(data)
+    assert empty["checked"] == 0 and empty["removed"] == 8 and not empty["candidates"]
+    assert path.read_bytes() == before
+
+
+def test_fruit_nuts_and_yogurt_salad_sources_and_missing_values(data):
+    select_templates(data, "Meyve ve kuruyemiş", "Yoğurtlu salata")
+    result = respond(data)
+    assert (result["checked"], result["distinct"], result["incomplete"]) == (24, 24, 0)
+    with catalog.catalog() as db:
+        db.execute("""DELETE FROM food_nutrients WHERE nutrient_code='energy'
+                      AND food_id=(SELECT id FROM foods WHERE external_id='170581')""")
+    assert "değişti" in apply(data, result)["error"]
+    partial = respond(data)
+    assert (partial["incomplete"], partial["distinct"]) == (12, 12)
+    gap, = partial["missingSources"]
+    assert (gap["fdc"], gap["line"], gap["meal"], gap["count"]) == ("170581", 2, 1, 12)
+    assert all(c["meals"][0]["lines"][1]["fdc"] == "170567" for c in partial["candidates"])
 
 
 def test_turkish_inspired_templates(data):

@@ -546,6 +546,223 @@ Sunulan seçimler bağımsız olarak denetlendi. Sonuç alınamayan her örnekte
 
 **Çalışma kaydı.** 17.22–17.30 TSİ arasında ayrılan 15 dakikanın yaklaşık 8 dakikası kullanıldı. 1.525 Python testi, 60 ek kurulum, yedekleme ve v3 testi, 57 Edge testi ve bir Rust bağlantı testi geçti. Windows geliştirme derlemesi tamamlandı. Kurulu paket ve bağımsız klinik inceleme açık.
 
+### 1 Ocak 2027 · S37 Aynı adayda sodyum ve toplam KH
+
+**Plan.** 02.03 TSİ itibarıyla uygulama ve sınamalar için 15 dakika ayrıldı. S33–36 denemelerindeki kullanıcı sınırlarını açık seçimle aynı gün ve haftada sına. M02, M04, M05, M11, M13 ve M15 kapsamında iki ayrı kaynağı, onayları, birlikte karşılanamayan sınırları, yenilemeyi ve arşivi kontrol et. [Sodyum](menu-sodium.md) ve [toplam KH](menu-carbs.md) için mevcut kapsam koşullarının tamamı geçerli. Bu aritmetik deneme A4 ve A5 için bağımsız klinik incelemenin yerini tutmaz.
+
+| Kurgusal örnek | Uygulama öncesi beklenti |
+|---|---|
+| B1 · 0, 10 ve 30 g toplam KH, besinlerden 1500 mg sodyum, 1,25 g dış tuz | Günlük 35–45 g ile paylar %0, %25, %75. Toplam 2000 mg için ≤ 2000 geçer, < 2000 elenir. |
+| B2 · Bir seçenek yalnız KH sınırını, diğeri yalnız sodyum sınırını karşılıyor | Aynı aday iki koşulu sağlamadığı için sonuç boş kalır. İki kaynak ve ilgili sınırlar birlikte gösterilir. |
+| B3 · Bir beyanın tarihi, kapsamı veya onayı eksik | Katalog açılmadan işlem durur. Birleşim seçilmeden iki beyan gönderilemez. |
+| B4 · Son günün ek KH sınırıyla sodyum sınırı birlikte karşılanamıyor | Son tarih bildirilir. Kısmi hafta, alışveriş listesi veya kayıt oluşmaz. |
+
+**M02, M04, M05, M11, M13 ve M15.** [Python servisi](../app/services/desktop_menu.py) kayıtlı vaka sürümünü ve yaşı tek okumada alır. Her tarihte iki beyanı ayrı ayrı doğrular. Sodyum için plan dışı katkıyı düştükten sonra kalan miktarı aynı adayın günlük ve öğünlük KH kurallarıyla birlikte aramaya ekler. Seçilen adayın kesin katkılarıyla özgün sodyum sınırını ve KH paylarını tekrar hesaplar. B2 ve B4 sonlu seçenekler içindeki uyuşmazlığı gösterir. Farklı birimlerdeki sayılar doğrudan karşılaştırılmaz. [Servis testleri](../tests/test_desktop_menu.py) ve [editör testleri](../desktop/tests/menuGenerator.spec.ts) onay, sınır, kaynak, yenileme ve kayıt davranışlarını kapsar. SQLite şeması değişmedi.
+
+**Bağımsız tam sayım.** 370127 başlangıç değeriyle 48 haftanın her biri için 40.320 diziliş denetlendi. İlk öğünde sekiz ayrı 100 g seçenekte sırasıyla 10–80 g toplam KH (10 g adımla) ve 70, 20, 50, 0, 30, 10, 60, 40 mg sodyum vardı. İkinci öğün 30 g KH ve 50 mg sodyumla sabitti. Dış katkı gün sırasıyla 0–600 mg arasında 100 mg arttı. Günlere farklı KH aralıkları ve açık veya kapalı sodyum üst sınırları verildi. İlk öğünde her içerik en çok bir gün seçilebildi. Çözümü olan 33 haftanın tümü kuruldu. 11 haftada bir gün için aday kalmadı. Dört haftada yedi farklı içerik bir araya gelemedi. İlk gün sabitlenince 20 haftada kalan altı gün yenilendi, diğer 13 haftada önceki seçim korundu. Seçimler, toplamlar ve paylar ayrı hesapla eşleşti.
+
+**Geçici profil denemesi.** 900 piksel genişliğinde Edge, Python servisi ve geçici SR Legacy kataloğuyla 1–7 Ocak 2027 haftası denendi. Kurgusal sınırlar günlük 160–250 g toplam KH, her öğünde en çok 120 g KH, 1,25 g dış tuz ve günlük < 1300 mg sodyumdu. Ham katalog satırlarından kesirlerle hesaplanan 1536 birleşimin 901'i ve 12 farklı içerik koşulları karşıladı. İlk haftanın ve son günü yenilenmiş haftanın 14 günlük sonucu bağımsız hesapla eşleşti. Yenileme geri alınıp yinelendi. Hafta kaydedildi, seçilen gün editöre aktarıldı ve 11 satır geri alınıp yinelendi. [Kullanım ve arşiv kapsamı](desktop.md#sodyum-ve-toplam-kh-sınırlarını-birlikte-deneme).
+
+Tek günlük denemede aynı hedeflerle sodyum üst sınırı < 501 mg seçilince dış katkıdan sonra besinler için < 1 mg kaldı. Tüm birleşimler elendi. Sınır < 1300 mg yapılıp onaylar yenilenince üç alternatif sunuldu. İkinci alternatif editöre aktarıldı, geri alındı ve yinelendi.
+
+**Çalışma kaydı.** 02.03–02.16 TSİ arasında ayrılan 15 dakikanın yaklaşık 13 dakikası kullanıldı. 1528 Python testi, 60 ek kurulum, yedekleme ve v3 testi, 59 Edge testi ve bir Rust bağlantı testi geçti. Windows geliştirme derlemesi tamamlandı. Kurulu paket, kaynak beyanlarının doğruluğu ve bağımsız klinik değerlendirme açık.
+
+### 1 Ocak 2027 · S38 Birleşik aramada eleme nedenleri
+
+**Plan.** 02.17 TSİ itibarıyla uygulama ve denemelere 15 dakika ayrıldı. M01, M02, M04, M09 ve M15 kapsamında birden çok sınırı ihlal eden aynı birleşimi özette yalnız bir kez say. Günlük ve haftalık sonuçları karşılaştır. Öğün sınırlarında da son öğün dizinini kullan ve tam taramayla eşleşmeyi sına.
+
+| Kurgusal örnek | Uygulama öncesi beklenti |
+|---|---|
+| C1 · Bir birleşim günlük ve öğünlük KH sınırlarını aynı anda ihlal ediyor | İki kural sayacı artar. Özetin yalnız KH grubuna bir birleşim eklenir. |
+| C2 · Sodyum ve KH sınırlarının ikisi de ihlal ediliyor | İki sınırın birlikte ihlal edildiği gruba bir kez eklenir. Başka zorunlu sınır da ihlal edilirse diğer sınırlar grubuna ayrılır. |
+| C3 · Zorunlu veri eksik veya arama iptal edildi | Eksik birleşim sınır ihlali sayılmaz. Yarıda kesilen aramadan özet dönmez. |
+| C4 · Son günün sayıları önceki altı günden farklı | Özet seçilen tarihe aittir. Aday kalmazsa ilk başarısız tarihin sayıları gösterilir. |
+
+**Hesap.** [Arama motoru](../app/engine/menu_search.py) eksiksiz bir birleşimde ihlal edilen öge kodlarını bir kez sayar. İlk öğünlerdeki ihlal o öğün dizisiyle kurulabilecek tüm son öğün seçenekleri için geçerlidir. Son öğün sınırı doğrudan öğün miktarını, günlük sınır ise önceki toplamla son öğünün toplamını karşılaştırır. Miktarların toplanma sırası korunur. Birden fazla öge için elenen seçenekler kesişimlerine göre ayrılır. Grup sayıları toplamı elenen birleşim sayısıyla uyuşmazsa sonuç verilmez. Eksik veri, karışık öge tanımları veya son öğünde 2–512 aralığı dışında seçenek sayısı varsa tam tarama yapılır.
+
+**M01, M02, M04 ve M09.** [Motor testleri](../tests/test_menu_search.py) dört karşılaştırma işaretini, öğün konumlarını, eşitlikleri, eksik veriyi ve çakışan üç ögeyi kapsar. 380127 başlangıç değeriyle yapılan ek denemede 128 kurgusal örnekte her biri dört seçenekli üç öğün kullanıldı. 8192 birleşimin 592'si geçti, 7088'i elendi ve 512'sinde veri eksikti. Dizinli arama, tam tarama ve ayrı tam sayı hesabında aday sırası, ihlal grupları ve kural sayıları eşleşti. Tüm seçeneklerin elendiği bir arama sırasında iptal sinyali verildi. Kısmi sonuç dönmedi.
+
+**M15.** [Editörde](desktop.md#eleme-nedenleri) 900 piksel genişlikte Edge ile Python servisi ve geçici SR Legacy kataloğu birlikte sınandı. S37 örneğindeki son günün sodyum sınırı < 1250 mg olarak değiştirildi. Yedi satır da ham katalog miktarlarından yapılan kesir hesabıyla eşleşti. Son gün yenilendi, geri alındı, yinelendi ve hafta kaydedildi. Seçilen gün editöre aktarıldı. Arşiv ve SQLite şeması değişmedi.
+
+| Tarihler | Geçen | Yalnız sodyum | Yalnız KH | İkisi de | Diğer | Eksik |
+|---|---:|---:|---:|---:|---:|---:|
+| 1–6 Ocak 2027, her gün | 901 | 35 | 566 | 34 | 0 | 0 |
+| 7 Ocak 2027 | 821 | 115 | 501 | 99 | 0 | 0 |
+
+**Arama süresi.** Windows ve Python 3.13.16 ile aynı 1536 birleşimde her yöntem bir kez ısıtıldı. Ardından yöntemlerin sırası dönüşümlü olarak değiştirilerek beşer ölçüm yapıldı. Tablodaki süreler yalnız Python `search` çağrısının ortancasıdır. Katalog okuma, bağımsız son kontrol, haftanın kurulması ve arayüz dahil değildir. Ayrı testler de çalışıyordu. Bu ölçümler kurulu paket performansını göstermez.
+
+| Kurgusal günlük sodyum sınırı | Geçen | Tam tarama | Dizinli arama |
+|---|---:|---:|---:|
+| < 1300 mg | 901 | 187,77 ms | 123,11 ms |
+| < 1150 mg | 452 | 191,33 ms | 71,18 ms |
+| < 501 mg | 0 | 203,27 ms | 14,96 ms |
+
+**Çalışma kaydı.** 02.17–02.24 TSİ arasında ayrılan 15 dakikanın yaklaşık 7 dakikası kullanıldı. 1535 Python testi, 60 ek kurulum, yedekleme ve v3 testi, 60 Edge testi ve bir Rust bağlantı testi geçti. Windows geliştirme derlemesi tamamlandı. Yeni klinik eşik eklenmedi. Sınamalar arama, sayım ve gösterimle sınırlı. Kurulu paket ve bağımsız klinik değerlendirme açık.
+
+### 1 Ocak 2027 · S39 Aday çıkmadığında tek sınır ihlalleri
+
+**Plan.** 02.25 TSİ itibarıyla geliştirme ve testlere 15 dakika ayrıldı. M01, M02, M04, M05 ve M15 kapsamında, diğer tüm zorunlu sınırları karşılayıp yalnız bir sınırda elenen birleşimleri say. Her sınır için bu grupta gözlenen en yakın miktarı göster. Arama koşullarını ve taslağı değiştirme.
+
+| Kurgusal örnek | Uygulama öncesi beklenti |
+|---|---|
+| D1 · 60–61 kcal istenen öğünde 57 ve 85,5 kcal var | Alt sınır için 57, üst sınır için 85,5 kcal görünür. |
+| D2 · Hem gün hem öğün KH sınırı ihlal ediliyor | Tek öge ihlal edilmiş olsa da iki sınır ihlali var. Bu birleşim tek sınır tablosunda yer almaz. |
+| D3 · Besinlerden 1500 mg sodyum ve 500 mg dış katkı, günlük sınır < 2000 mg | Besin sınırı < 1500 mg olduğu için eşitlik elenir. Dış katkı tekrar sayılmaz. |
+| D4 · Eksik katkı, dışlanmış seçenek veya başarılı gün | Bu sonuçlardan tek sınır ihlali açıklaması üretilmez. Başarısız haftada yalnız ilk başarısız gün incelenir. |
+
+**Hesap.** [Python motoru](../app/engine/menu_search.py) aynı birleşimde ihlal edilen özgün sınırları ögeye göre gruplamadan önce karşılaştırır. Tek bir sınırı ihlal edenler arasında alt sınır için en yüksek, üst sınır için en düşük miktarı tutar. Gün ve öğün sınırları ayrıdır. Dizinli arama aynı son öğün konumunu birden fazla sınır eliyorsa o konumu tekli sayımdan çıkarır. Tam tarama aynı işlemi her birleşim için ayrı yapar. [Editördeki tablo](desktop.md#tek-sınırda-elenen-birleşimler) yalnız miktar ve sayı gösterir. Hedef önerisi üretilmez. Şema ve arşiv değişmedi.
+
+**Bağımsız sayım.** 390127 başlangıç değeriyle üretilen 256 örnekte üç öğünün her birinde dört seçenek kullanıldı. 16384 birleşimin 1033'ü geçti, 1024'ünde veri eksikti. 2659 birleşim bir, 11668 birleşim en az iki sınırı ihlal etti. Ayrı tam sayı hesabında sınıra mutlak uzaklığı en küçük değer seçildi. Tek sınır sayıları, en yakın miktarlar ve aday sıraları iki arama yöntemiyle eşleşti.
+
+**Geçici profil denemesi.** 900 piksel genişliğinde Edge ve gerçek Python servisiyle SR Legacy kataloğunun ilk üç öğünü kullanıldı. Kurgusal günlük 180–220 g KH aralığı, öğünler için sırasıyla 55, 95 ve 90 g üst sınır, 1,25 g dış tuz ve < 1007,3 mg günlük sodyum sınırı girildi. 1536 birleşimin 1178'i en az iki sınırı ihlal etti. Tek sınırda elenen 358 birleşimin dağılımı ve en yakın miktarları ham katalog satırlarından yapılan kesir hesabıyla eşleşti.
+
+| Kapsam ve sınır | En yakın miktar | Birleşim |
+|---|---:|---:|
+| Akşam KH ≤ 90 g | 104,1 g | 4 |
+| Günlük KH ≥ 180 g | 173,2264 g | 2 |
+| Besinlerden sodyum < 507,3 mg | 507,3 mg | 352 |
+
+Günlük aramada yalnız sodyum işareti ≤ olarak değiştirilip onaylar yenilendiğinde bir aday bulundu. Editöre uygulanan 11 satır geri alındı ve yinelendi. Haftada ilk altı gün için < 1300 mg, 7 Ocak için < 1007,3 mg girildi. Son günün tablosu aynı değerleri verdi. Kısmi hafta ve alışveriş listesi oluşmadı. Geçici katalog ile danışan dosyalarının baytları değişmedi.
+
+**Çalışma kaydı.** 02.25–02.31 TSİ arasında ayrılan 15 dakikanın yaklaşık 6 dakikası kullanıldı. 1541 Python testi, 60 ek kurulum, yedekleme ve v3 testi, 61 Edge testi ve bir Rust bağlantı testi geçti. Windows geliştirme derlemesi tamamlandı. Kontroller kurgusal arama, hesap ve gösterimle sınırlı. Kurulu paket ve bağımsız klinik doğrulama açık.
+
+### 1 Ocak 2027 · S40 Eksik verinin kaynağını bulma
+
+**Plan.** 02.33 TSİ itibarıyla uygulama ve denemelere 15 dakika ayrıldı. M02, M05, M06, M07, M11 ve M15 kapsamında günlük ve haftalık aramalarda eksik ögeyi, öğünü, satırı ve varsa tarifin eksik malzemesini göster. Aynı kaynağın gram seçeneklerini birleştir. Mevcut dışlama, kilit, onay ve arşiv kurallarını koru.
+
+| Kurgusal örnek | Uygulama öncesi beklenti |
+|---|---|
+| E1 · Aynı besinin iki gramajında enerji ve yağ bilinmiyor, protein sıfır | Aynı öğün ve satır için tek kaynak gösterilir. Yalnız enerji ve yağ eksik sayılır. |
+| E2 · Tarifin iki malzemesinde farklı ögeler eksik | Her öge için tarif sürümü, doğru malzeme sırası ve FDC kimliği görünür. |
+| E3 · Bir seçenek dışlanır, diğer seçeneklerin bir kısmında eksik veri vardır | Dışlama sonrası taranan birleşimler sayılır. Birleşim birden fazla kaynaktan etkilenebilir. |
+| E4 · Değiştirilecek satırdan sonra kilitli bir satırda veri eksik | Hata, editördeki özgün satır konumunu gösterir. |
+
+**Uygulama.** Python, aramada kullanılan besin ve tarifleri bellekte inceler. Öge tutarı sıfırsa katkı bilinir. Tutar yoksa veya tarifte kısmi toplam varsa eksik katkı bildirilir. Malzeme konumu ancak kapsamın boyutu tarif girdileriyle uyuşuyorsa gösterilir. Kilitli satırdaki hata ilk eksik katkıyı belirtir. Yeni SQL sorgusu, şema veya arşiv alanı eklenmedi.
+
+Her satır için kaynağın geçtiği öğün seçeneği sayısı, diğer öğünlerde kalan seçenek sayılarının çarpımıyla çarpılır. Dışlanan seçenekler iki sayıya da girmez. Bir satırda birden fazla öge eksik olsa da satır bir kez sayılır. Farklı satırların etkileri örtüşebildiğinden toplamı arama motoru verir. Başarılı haftada öğün seçenekleri ve verisi gereken ögeler yedi gün ortaktır. Hedef miktarları günlere göre değişebilir.
+
+**Edge ve Python denemeleri.** 900 piksel genişlikte, geçici USDA kopyalarında ve kurgusal vakalarda aşağıdaki sonuçlar gözlendi.
+
+| Deneme | Sonuç |
+|---|---|
+| Kahvaltıda domatesin enerjisi, öğle ve akşam nohutun yağı bilinmiyor | 1536 birleşimin 1280'i eksik. Satır sayıları sırasıyla 768, 768 ve 512. İki farklı içerik kaldı. İkinci adayın 11 satırı uygulandı, geri alındı ve yinelendi. |
+| Mercimek çorbası 0,5–1,5 porsiyon, adım 0,5 | 576 birleşim elendi. Tarif 1 v1 için enerji ilk malzemeye (FDC 172420), yağ ikinci malzemeye (FDC 170000) bağlandı. Uygulama düğmesi gösterilmedi. |
+| Haftada akşam alabalığının proteini bilinmiyor | Gün başına 512 birleşim elendi. Sekiz farklı içerikten yedi gün seçildi. FDC 173718 alışverişe girmedi. 7 Ocak yenilenemediğinde hafta ve kaynak bilgisi korundu. Gün editöre uygulandı, geri alındı ve yinelendi. |
+
+**Çalışma kaydı.** 02.33–02.41 TSİ arasında ayrılan 15 dakikanın yaklaşık 8 dakikası kullanıldı. Python 3.13.16 ile 1544 ana test ve 60 ek test, Edge ile 62 test ve Rust bağlantı testi geçti. Windows geliştirme derlemesi tamamlandı. Geçici SQLite dosyalarının deneme öncesi ve sonrasındaki içerikleri aynı kaldı. Doğrulama, kurgusal girdilerin hesaplanması ve gösterimiyle sınırlı. Kurulu paket ve bağımsız klinik doğrulama açık.
+
+### 1 Ocak 2027 · S41 Öğün seçenekleri ve içerik çeşitliliği
+
+**Plan.** 02.45 TSİ itibarıyla 15 dakika ayrıldı. A4 için bağımsız inceleme açık. M01, M02, M05, M06, M09, M12 ve M15 kapsamında, üçten az farklı günlük menü kaldığında bunun nedenini açıklamaya yardımcı olacak öğün sayılarını göster. Her öğündeki tam seçenekleri dışlama, eksik katkı, öğün sınırı, uygun güne girememe ve uygun güne katılma sırasıyla ayır. İçerik sayısını ilk üç adayla sınırlama.
+
+| Kurgusal örnek | Uygulama öncesi beklenti |
+|---|---|
+| Ç1 · Üç öğünün her birinde 1, 2, 3 ve 6 birimlik dört seçenek, günlük toplam tam 6 | Her öğünün üç seçeneği en az bir uygun güne girer. Altı birimlik seçenek hiçbirine giremez. |
+| Ç2 · Aynı örnekte 3 ve 6 birimlik seçeneklerin katkısı bilinmiyor, ilk öğün en az 2 birim | İlk öğünde iki eksik, bir öğün sınırı ihlali ve bir kullanılabilir seçenek olur. Diğer iki öğünde birer seçenek yalnız gün birleştirilirken elenir. |
+| Ç3 · Aynı tarifin ve besinin üçer miktarı | Dokuz geçerli öğün seçeneği tek içerik ve tek günlük alternatif verir. |
+| Ç4 · Bir öğünün bütün seçenekleri dışlanır | Arama yapılmadığı belirtilir. Kalan öğünler için ihlal veya uygunluk sonucu üretilmez. |
+
+**Uygulama.** Python, her öğünde uygun günlere katılan seçenekleri bir kez sayar. Diğer seçenekleri eksik katkı, öğün sınırı ve eşleşememe sırasıyla ayırır. Servis, aynı seçeneği eleyen birden çok dışlamayı tek kez sayar. Farklı içerikleri bağımsız kesir denetiminden geçmiş tüm günlük menülerden çıkarır. İlk üç aday sınırı bundan sonra uygulanır. Hesap bellekte yapılır. Yeni SQL sorgusu, şema veya arşiv alanı gerekmez.
+
+[Masaüstü tablosu](desktop.md#öğün-seçenekleri-ve-içerik-çeşitliliği) üçten az farklı günlük menü kaldığında açılır. Haftada gün değiştikçe o tarihin arama sonuçlarını gösterir. Sayılar haftalık tekrar koşullarından önceki günlük aramaya aittir.
+
+**Edge ve Python denemesi.** 900 piksel genişlikte kurgusal bir gün ve geçici USDA kataloğu kullanıldı. Edge'de görüntülenen tüm hücreler Python yanıtıyla karşılaştırıldı.
+
+| Deneme | Gözlenen sonuç |
+|---|---|
+| Örnek hedefler, zorunlu sınır yok | 1536 birleşimde 12 günlük içerik kaldı. Kahvaltıda 8 seçenek ve 2 içerik, öğlede 8 seçenek ve 2 içerik, akşamda 24 seçenek ve 3 içerik vardı. |
+| Enerji tam 1746,82 kcal | Tek günlük içerik kaldı. Kahvaltıda 7, öğlede 7 ve akşamda 23 seçenek eşleşmedi. Her öğünde bir seçenek uygun bulundu. |
+| 1–7 Ocak haftası, ortak hedefler | Gün başına 12 içerik bulundu. 7 Ocak seçilince tablo tarihi değişti. |
+| Kahvaltıda FDC 173424 dışlandı | Kahvaltının 8 seçeneği de elendi. Arama başlamadı. Öğle ve akşam için yalnız toplam ve dışlama sayıları gösterildi. |
+
+Deneme öncesinde ve sonrasında geçici SQLite dosyasının içeriği aynıydı. Bu deneme yazılımın sayımını ve gösterimini kapsar. Kurulu paket ve bağımsız klinik doğrulama kapsam dışındadır.
+
+### 1 Ocak 2027 · S42 Günlük alternatiflerde çeşitlilik
+
+**Plan.** 04.24 TSİ itibarıyla uygulama ve denemeler için 15 dakika ayrıldı. M01, M02, M05, M06, M11, M12 ve M13 kapsamında tek günlük masaüstü aramasında aynı kaynakların gereksiz tekrarını azalt ve alternatifler arasındaki içerik farklarını göster. Zorunlu kurallar, hedef sırası, tercihler, onay ve haftalık seçim korunacak. A4 için dış uzman incelemesi açık.
+
+| Kurgusal örnek | Uygulama öncesi beklenti |
+|---|---|
+| İki öğünde A ve B seçenekleri, hedefler eşit | AA yerine AB, ardından BA seçilir. Üçüncü sırada eşitlik kimlik sırasıyla çözülür. |
+| İlk öğünde A veya B, ikinci öğünde C veya D, tüm hedefler eşit | AC'den sonra iki öğünü de değişen BD gelir. |
+| A iki öğünde de kullanıldığında hedefe daha yakın | Hedef önceliği korunur. AA ilk sırada kalır. |
+| Aynı tarifin farklı porsiyonları ve kilitli bir öğün | Gramaj farkı yeni içerik sayılmaz. Kilit korunur ve seçim yeniden denetlenir. |
+
+**Uygulama.** [Günlük masaüstü önizlemesi](desktop.md#günlük-alternatifleri-karşılaştırma) her içerikten en yakın porsiyonu tutar. Python, uygun günleri hedef uzaklıkları ve karşılanan farklı tercih sayısından sonra öğünler arası tekrar sayısına göre sıralar. Bir kaynağın geçtiği farklı öğün sayısından bir çıkarılır ve bu sayılar toplanır. Besin için FDC, tarif için tarif kimliği kullanılır. Tarif malzemeleri tekrar sayısına katılmaz. Aynı öğündeki satır sırası, bölünmüş porsiyonlar ve gramajlar bu ölçüyü değiştirmez.
+
+İlk üç yer sırayla doldurulur. Yukarıdaki ölçütlerde tam eşitlik varsa aynı öğün konumunda daha önce seçilmeyen içeriklerin sayısı en yüksek aday öne alınır. Son eşitlikte kararlı kimlik sırası korunur. Bu yöntem tüm üçlüleri karşılaştırmaz. Hedefler gevşetilmez ve uygun aday havuzu daraltılmaz. Haftalık seçim kendi tekrar kurallarını kullanır. SQL sorgusu veya arşiv alanı eklenmedi.
+
+**Kurgusal deneme.** 900 piksel genişlikte Edge ile geçici USDA kataloğuna bağlı Python servisi kullanıldı. Örnek hedeflerde ilk üç adayın enerjisi önceki sırayla 1746,82, 1745,82 ve 1743,82 kcal olarak kaldı. Dört hedefi de tüm adayların eşit uzaklıkta kalacağı kadar genişletince 1536 birleşimden 12 farklı içerik bulundu.
+
+| Alternatif | Kahvaltıdaki sebze | Öğle ana bileşeni | Akşam ana bileşeni | Öğünler arası tekrar |
+|---|---|---|---|---|
+| 1 | Salatalık | Tavuk | Alabalık | 0 |
+| 2 | Domates | Nohut | Tavuk | 0 |
+| 3 | Salatalık | Tavuk | Nohut | 0 |
+
+Ekrandaki farklar birinci adayla satır satır karşılaştırıldı. İkinci adayda üç öğün, üçüncü adayda yalnız akşam değişti. Üçüncü adayın 11 satırı editöre uygulandı, geri alındı ve yinelendi. Geçici katalog dosyasının içeriği değişmedi. [A4 için aritmetik denetim ve açık işler](menu-sodium.md#a4-bağımsız-inceleme-durumu) ayrı kaydedildi.
+
+**Çalışma kaydı.** 04.24–04.34 TSİ arasında ayrılan 15 dakikanın yaklaşık 10 dakikası kullanıldı. Ayrı bir tam taramada 180 kurgusal senaryo ve 2773 günlük birleşim için gösterilen 381 adayın sırası beklentiyle eşleşti. Python 3.13 ile 1554 ana test ve 60 ek test, Edge ile 65 test ve Rust bağlantı testi geçti. Windows geliştirme derlemesi tamamlandı. Günlük önizlemede M01, M02, M05, M06, M11, M12 ve M13 için yazılım kontrolleri geçti. Kurulu pakette kabul ve bağımsız uzman incelemesi açık.
+
+### 1 Ocak 2027 · S43 Türk mutfağından esinlenen beş öğün şablonu
+
+**Plan.** 04.38 TSİ itibarıyla 10 dakika ayrıldı. A4 için dış uzman incelemesi açık. M01, M02, M06, M11, M12 ve M15 kapsamında mevcut varsayılanları koruyarak beş şablon ekle. Kurgusal kahvaltı, öğle ve akşam seçiminde 8 × 4 × 8 = 256 miktar birleşimi ve 4 × 2 × 2 = 16 farklı içerik bekleniyor. İki ek şablonda 6 × 4 = 24 içerik olmalı. Tahin dışlanırsa tahinli kahvaltı ile arama başlamamalı.
+
+**Uygulama.** [Beş şablon](desktop.md#türk-mutfağından-esinlenen-öğün-şablonları) mevcut grup seçimiyle çalışır. İlk satır, haftalık ana öğün kontrolünde kullanılacağı için bulgur salatasında bakliyat, balık ve rokada balıktır. Arama sırasında tarif veya besin kaydı oluşturulmaz. Malzemeler ve net gramlar editörde ayrı satırlardır. SQL ve şema değişmedi.
+
+**Kurgusal örnek.** Tahinli kahvaltı, bulgur salatası ve balık ve roka birlikte 256 birleşim ve 16 farklı içerik verdi. Beş şablondaki 27 farklı FDC kaydının tamamında enerji, protein, toplam KH, yağ ve sodyum alanları doluydu. USDA SR Legacy 2018-04 arşivindeki miktarlar kesirlerle bağımsız olarak toplandı. Örnek hedeflerle, zorunlu aralık olmadan ilk üç adayın 12 toplamı da eşleşti.
+
+| Alternatif | Enerji (kcal) | Protein (g) | Toplam KH (g) | Yağ (g) |
+|---|---:|---:|---:|---:|
+| 1 | 1534,68 | 80,116 | 180,4074 | 59,804 |
+| 2 | 1527,18 | 81,651 | 183,3974 | 56,869 |
+| 3 | 1505,58 | 79,171 | 173,6064 | 59,525 |
+
+**Edge denemesi.** 900 piksel genişlikte, 1–7 Ocak haftasında balıklar art arda tekrarlanmadı. Meyve ve kuruyemiş, yoğurtlu salata ve balık ve roka seçildiğinde 192 birleşimde 48 farklı içerik kaldı. İkinci alternatifin 12 satırı uygulandı, geri alındı ve yinelendi. Geçici katalog dosyasının içeriği değişmedi.
+
+**Sınırlar.** Tahin dışlanınca sekiz kahvaltı seçeneği de elendi. İki ek şablonda fındığın enerji katkısı geçici kopyada kaldırılınca 24 birleşimin 12'si eksik sayıldı. Bu kontroller yerel ürün eşdeğerliğini, alerjen güvenliğini veya klinik uygunluğu değerlendirmez.
+
+**Çalışma kaydı.** 04.38–04.46 TSİ arasında ayrılan 10 dakikanın yaklaşık 8 dakikası kullanıldı. Python 3.13 ile 1556 ana test ve 60 ek test, Edge ile 65 test ve Rust bağlantı testi geçti. Windows geliştirme derlemesi tamamlandı. Kurulu paket doğrulaması ve A4 dış uzman incelemesi açık.
+
+### 1 Ocak 2027 · S44 Besin tercihlerini öğünle eşleştirme
+
+**Plan.** 04.52 TSİ itibarıyla uygulama ve doğrulama için 12 dakika ayrıldı. A4 dış uzman incelemesi açık. M01, M05, M06, M11, M12 ve M15 kapsamında günlük ve haftalık aramada tercih edilen her besin için isteğe bağlı bir öğün seçilebilsin. Hedef sırası, kilitler, dışlamalar, haftalık tekrar sınırı ve onaylar korunacak.
+
+| Kurgusal örnek | Uygulama öncesi beklenti |
+|---|---|
+| İki öğünde A veya B, A ikinci öğünde tercih ediliyor | Hedef uzaklıkları eşitse BA, AA'dan önce gelir. AB'de A ilk öğünde görülür ama tercih karşılanmaz. |
+| Aynı öğünde A hem doğrudan hem tarifte var | Tek öğün ve tek tercih sayılır. A başka bir öğünde de varsa ek kullanım görünür. |
+| Hedefe en yakın adayda A istenen öğünde yok | Daha yakın aday önde kalır. Tercih aday elemez. |
+| Önizlemeden sonra tercihin öğünü değişiyor | Gün veya hafta yeniden onaylanmadan eski sonuç uygulanamaz. |
+
+**Uygulama.** [Öğün tercihi](desktop.md#dışlama-ve-tercihler) her besin için isteğe bağlıdır. Python, FDC ve kaynak çiftini doğrudan satırlarda ve tarif malzemelerinde arar. Birden başlayan öğün sıralarını her besin için tekilleştirir. Öğün belirtildiyse yalnız o öğünde bulunan besine, belirtilmediyse herhangi bir öğünde bulunan besine bir eşleşme verir. Hedef uzaklıkları ve eşleşme sayısı aynıysa öğün belirtilen her besinin ilk kullanımı aşan öğün sayıları toplanır. Toplamı küçük olan aday öne gelir. Günlük aramada S42 sıralaması bundan sonra uygulanır. Hafta oluşturulurken yedi günün ayrı koşulları ve mevcut tekrar sınırları korunur.
+
+Arama ve ekran aynı eşleşme hesabını kullanır. Tercih edilen besin hiçbir seçenekte bulunmuyorsa tercih karşılanmamış görünür. Eşleşme bir eleme kuralı oluşturmaz. Tercihler açık arama ve onay denetimiyle sınırlıdır. SQL, şema ve arşiv değişmez.
+
+**Geçici USDA kataloğu ve Edge denemesi.** 900 piksel genişlikte, dört hedef aralığı tüm menüleri kapsayacak şekilde genişletildi. Başlangıç şablonlarında 1536 birleşim ve 12 farklı günlük içerik korundu. FDC 171477 öğleye seçildiğinde üç adayda da yalnız öğlede yer aldı. Akşama alındığında ilk iki adayda yalnız akşamda, üçüncüde öğle ve akşamda yer aldı.
+
+1–7 Ocak haftasında akşam tercihi dört günde karşılandı. İki günde yalnız öğlede bulundu ve bir günde menüde yer almadı. Yedi tarihin gösterimi seçilen gerçek satırlarla karşılaştırıldı. Tek güne dönünce 11 satır uygulandı, geri alındı ve yinelendi. Geçici katalog dosyası aynı kaldı. Bu deneme yazılımın sıralama ve gösterim davranışını kapsar.
+
+**Çalışma kaydı.** 04.52–05.00 TSİ arasında ayrılan 12 dakikanın yaklaşık 8 dakikası kullanıldı. Ayrı bir tam taramada 240 kurgusal örnek ve 3473 birleşim için gösterilen 515 adayın sırası ve tercih konumları eşleşti. Python 3.13 ile 1560 ana test ve 60 ek test, Edge ile 66 test ve Rust bağlantı testi geçti. Windows geliştirme derlemesi tamamlandı. Kurulu paket doğrulaması ve A4 dış uzman incelemesi açık.
+
+### 1 Ocak 2027 · S45 Günlük aramada gereksiz toplamları azaltma
+
+**Plan.** 05.05 TSİ itibarıyla 10 dakika ayrıldı. M01, M02, M03 ve M09 kapsamında 14 ve 81 ögeli kurgusal kataloglarda günlük arama maliyetini ölç. Dört ögeyle aramada kullanılmayan sütunlar için her birleşimde yeniden toplam oluşturma. Eşleşme sırası, eksik katkılar, birim uyuşmazlıkları, iptal ve tam aday denetimi korunmalı. A4 dış uzman incelemesi açık.
+
+**Uygulama.** İlk ölçümde 1536 günlük birleşimin aramasında en çok süre öğünleri toplarken geçti. [Arama motoru](../app/engine/menu_search.py) her seçeneği önce tüm ögeleriyle analiz eder. Birleşim sayısı analiz edilen seçenek sayısını aşıyorsa indeksli arama, günlük toplamlar için yalnız kurallarda kullanılan ögeleri tutar. Aynı ögenin adında veya biriminde uyuşmazlık varsa özgün tam hesap yoluna döner. İndekssiz tarama karşılaştırma için korunur. Adayların özgün satırları, kesir denetimi, hedef sıralaması ve editörde sunulan tam hesap değişmez.
+
+**Ölçüm.** Yerel Windows ortamında Python 3.13 ile üç öğün, her seçenekte bir kurgusal besin ve dört bağlayıcı alt sınır kullanıldı. Bütün birleşimler geçerliydi. Aynı girdilerle daraltmayı kapatıp açarak, çalışma sırasını dönüşümlü değiştirerek her yolu beş kez ölçtük. Her çiftin tam arama sonucu eşleşti. Tabloda ortanca süreler yer alıyor.
+
+| Öge | Öğün seçenekleri | Birleşim | Tüm ögeleri toplama | Kural ögelerini toplama |
+|---|---|---:|---:|---:|
+| 14 | 8 × 8 × 24 | 1536 | 158,3 ms | 76,5 ms |
+| 81 | 8 × 8 × 24 | 1536 | 788,4 ms | 91,5 ms |
+| 14 | 16 × 16 × 24 | 6144 | 735,0 ms | 299,5 ms |
+
+Bu süreler yalnız Python aramasını kapsar. Katalog okuma, kesir denetimi, sıralama ve ekran çizimi dahil değildir. Ayrı bir geçici USDA denemesinde öğle tercihiyle üç günlük alternatif, yedi günlük plan ve tüm adayların elendiği gün için servis yanıtları iki yolda birebir eşleşti. Katalog dosyası değişmedi.
+
+**Çalışma kaydı.** 05.05–05.11 TSİ arasında ayrılan 10 dakikanın yaklaşık 6 dakikası kullanıldı. Python 3.13 ile 1565 ana test ve 60 ek test, Edge ile 66 test ve Rust bağlantı testi geçti. Windows geliştirme derlemesi tamamlandı. Kurulu pakette uçtan uca süre ölçümü ve bağımsız klinik inceleme açık.
+
 ## 11. Kabul senaryoları
 
 | Kimlik | Kurgusal deneme | Beklenen kanıt |

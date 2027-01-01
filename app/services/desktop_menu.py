@@ -18,11 +18,11 @@ from app.engine.daily import analyze_day
 from app.engine.menu_search import Rule, SearchControl
 from app.engine.optimization import FIELDS, parse
 from app.engine.targets import Target
-from app.services import desktop_week, menu_carbs, menu_choices, menu_limits, menu_sodium, workspace
+from app.services import desktop_week, menu_carbs, menu_choices, menu_gaps, menu_limits, menu_sodium, workspace
 from app.services.desktop_plan import build_entries, target_decimal, target_rows
 from app.services.menu_builder import Food, Pattern, resolve_slots
 from app.services.menu_daily import UNITS
-from app.services.menu_preview import Request, preferred_codes, preview, ranked_pool
+from app.services.menu_preview import Request, content_comparison, preference_summary, preview, ranked_pool
 from app.services.menu_week import check_repeat_limit
 
 
@@ -73,9 +73,44 @@ GROUPS = {
         (("167747", "Çiğ limon suyu", (10,)),),
         (("171413", "Zeytinyağı", (10, 15)),),
     ),
+    "Tahinli kahvaltı": (
+        (("170189", "Kavrulmuş susam tahini", (20, 30)),),
+        (("169640", "Bal", (15,)), ("174665", "Kuru incir", (30,))),
+        (("172688", "Tam buğday ekmeği", (64,)),),
+        (("170872", "Az yağlı süt", (200,)), ("171284", "Tam yağlı sade yoğurt", (150,))),
+    ),
+    "Bulgur salatası": (
+        (("173757", "Tuzsuz haşlanmış nohut", (120,)),
+         ("172421", "Tuzsuz haşlanmış mercimek", (120,))),
+        (("170287", "Pişmiş bulgur", (150, 200)),),
+        (("170108", "Çiğ tatlı kırmızı biber", (60,)),),
+        (("170416", "Taze maydanoz", (10,)),),
+        (("167747", "Çiğ limon suyu", (15,)),),
+        (("171413", "Zeytinyağı", (10,)),),
+    ),
+    "Balık ve roka": (
+        (("173718", "Pişmiş gökkuşağı alabalığı", (120, 160)),
+         ("173694", "Pişmiş levrek (çeşitli türler)", (120, 160))),
+        (("170440", "Tuzsuz haşlanmış kabuksuz patates", (150, 200)),),
+        (("169387", "Çiğ roka", (50,)),),
+        (("170000", "Çiğ soğan", (25,)),),
+        (("167747", "Çiğ limon suyu", (15,)),),
+        (("171413", "Zeytinyağı", (10,)),),
+    ),
+    "Meyve ve kuruyemiş": (
+        (("169118", "Çiğ armut", (150,)), ("169097", "Çiğ portakal", (150,)),
+         ("174665", "Kuru incir", (30,))),
+        (("170567", "Badem", (20,)), ("170581", "Fındık", (20,))),
+    ),
+    "Yoğurtlu salata": (
+        (("171284", "Tam yağlı sade yoğurt", (150,)),),
+        (("168409", "Kabuklu salatalık", (100,)), ("170393", "Çiğ havuç", (80,))),
+        (("169230", "Çiğ sarımsak", (3,)),),
+        (("172233", "Taze dereotu", (5,)), ("173475", "Taze yeşil nane", (5,))),
+    ),
 }
 LABELS = {fdc: label for groups in GROUPS.values() for group in groups for fdc, label, _ in group}
-VERSION = "editor-v4"
+VERSION = "editor-v7"
 
 
 def options():
@@ -239,6 +274,14 @@ def _resolve(payload, control):
     client, case = payload.get("client"), payload.get("case")
     declarations = _sodium_fields(scenario, weekly, settings)
     week_carbs = menu_carbs.weekly_fields(scenario, weekly, settings)
+    if weekly and "type2Carbs" in scenario:
+        raise ValueError("Tip 2 KH denemesi bu beyanla yalnız tek günde kullanılabilir.")
+    carbs = "type2Carbs" in scenario or bool(week_carbs)
+    if carbs and declarations:
+        if scenario.get("combinedApproved") is not True:
+            raise ValueError("Sodyum ve toplam KH için birlikte denemeyi onayla veya ayrı aramalar yap.")
+    elif "combinedApproved" in scenario:
+        raise ValueError("Birlikte deneme için hem sodyum hem toplam KH beyanı gerekli.")
     scoped = {}
     for day, (_, rules) in settings.items():
         with _on_date(day):
@@ -246,25 +289,20 @@ def _resolve(payload, control):
                            if week_carbs else common)
             menu_limits.check_bounds(rules, scoped[day], meals)
     sodium = {}
-    if "type2Carbs" in scenario or week_carbs:
-        if "type2Carbs" in scenario and weekly:
-            raise ValueError("Tip 2 KH denemesi yalnız tek günde ve sodyum denemesinden ayrı kullanılabilir.")
-        if declarations:
-            raise ValueError("Tip 2 KH denemesi sodyum denemesinden ayrı kullanılabilir.")
-        saved, age = workspace.records_with_age(client, case)
-        for day, (_, rules) in settings.items():
-            with _on_date(day):
-                fields = ({k: v for k, v in week_carbs[day].items() if k != "limits"}
-                          if week_carbs else scenario["type2Carbs"])
-                menu_carbs.validate(fields, client=client, case=case, day=stamp(day) if weekly else start,
-                                    age=age, meals=meals, rules=rules + scoped[day])
-    elif declarations:
+    if carbs or declarations:
         saved, age = workspace.records_with_age(client, case)
         for day, (targets, rules) in settings.items():
             with _on_date(day):
-                check = _sodium(declarations[day], client, case, stamp(day) if weekly else start, age)
-                sodium[day] = check
-                settings[day] = targets, (*rules, check.rule)
+                plan_day = stamp(day) if weekly else start
+                if carbs:
+                    fields = ({k: v for k, v in week_carbs[day].items() if k != "limits"}
+                              if week_carbs else scenario["type2Carbs"])
+                    menu_carbs.validate(fields, client=client, case=case, day=plan_day,
+                                        age=age, meals=meals, rules=rules + scoped[day])
+                if declarations:
+                    check = _sodium(declarations[day], client, case, plan_day, age)
+                    sodium[day] = check
+                    settings[day] = targets, (*rules, check.rule)
     else:
         saved = workspace.records(client, case) if client is not None or case is not None else ()
     with read_catalog() as db:
@@ -274,6 +312,10 @@ def _resolve(payload, control):
         preferred = menu_choices.food_codes(db, scenario.get("preferred", []))
         if preferred & excluded:
             raise ValueError("Aynı besini tercih ve dışlama listelerine birlikte ekleyemezsin.")
+        wanted = scenario.get("preferredMeals", {})
+        if not isinstance(wanted, dict) or not wanted.keys() <= preferred or any(
+                type(meal) is not int or not 1 <= meal <= len(meals) for meal in wanted.values()):
+            raise ValueError("Tercih edilen besini ve öğün sırasını kontrol et.")
         fixed = build_entries(db, locked.values(), saved)
         if fixed:
             day = analyze_day(fixed)
@@ -287,7 +329,8 @@ def _resolve(payload, control):
                         value = nutrients.get(rule.code)
                         name = FIELDS[rule.code][0]
                         if value is None or value.complete_amount is None:
-                            raise ValueError(f"Kilitli öğünlerde {name} verisi eksik. Öğün sırası {positions}.")
+                            detail = menu_gaps.locked_detail(locked, fixed, replacements, rule)
+                            raise ValueError(f"Kilitli öğünlerde {name} verisi eksik. {detail}")
                         if rule.code == "na" and (value.amount > rule.limit or
                                                   (rule.sign == "<" and value.amount == rule.limit)):
                             raise ValueError(f"Kilitli öğünler ({positions}) ve plan dışı tuz sodyum sınırıyla "
@@ -322,9 +365,12 @@ def _resolve(payload, control):
             allowed.update((code, source) for code, source, _ in item.ingredients)
     denied = frozenset(key for key in allowed if key[0] in excluded)
     preferred_keys = frozenset(key for key in allowed if key[0] in preferred)
+    # A valid catalog preference may have no available option in these slots.
+    available = {code for code, _ in preferred_keys}
+    preferred_meals = tuple(sorted((code, meal) for code, meal in wanted.items() if code in available))
     requests = {date: Request(client or "session", case or "session", " ".join(usda.SOURCE), VERSION,
                               slots, rules + scoped[date], frozenset(allowed - denied), denied, targets,
-                              preferred=preferred_keys)
+                              preferred=preferred_keys, diversify=not weekly, preferred_meals=preferred_meals)
                 for date, (targets, rules) in settings.items()}
     return requests, locked.keys() - replacements.keys(), replacements, items.values(), measures, names, sodium
 
@@ -363,12 +409,33 @@ def _alternative(candidate, locked, replacements, original, request, measures):
     totals = target_rows(day, request.targets)
     for row in totals:
         row["value"] = target_decimal(values[row["code"]])
-    return dict(meals=meals, totals=totals, matched=preferred_codes(candidate, request.preferred))
+    matched, locations, _ = preference_summary(candidate, request)
+    return dict(meals=meals, totals=totals, matched=matched, preferenceLocations=locations)
 
 
-def _stats(result):
-    return dict(checked=result.checked, distinct=result.distinct, incomplete=result.incomplete,
-                violations=result.violations, failures=dict(result.failures))
+def _stats(result, combined):
+    stats = dict(checked=result.checked, distinct=result.distinct, incomplete=result.incomplete,
+                 violations=result.violations, failures=dict(result.failures))
+    # Several excluded ingredients can reject the same option.
+    excluded = [set() for _ in result.request.slots]
+    for issue in result.rejected:
+        excluded[issue.meal - 1].add(issue.option)
+    rows = [dict(total=len(slot), excluded=len(removed))
+            for slot, removed in zip(result.request.slots, excluded, strict=True)]
+    if result.checked:
+        for row, summary in zip(rows, result.meal_options, strict=True):
+            row.update(asdict(summary.counts), distinct=summary.distinct)
+    stats["mealOptions"] = rows
+    if combined and result.checked:
+        groups = dict(result.failure_groups)
+        stats["breakdown"] = dict(
+            passed=result.checked - result.incomplete - result.violations,
+            sodiumOnly=groups.pop(("na",), 0),
+            carbsOnly=groups.pop(("carb_total",), 0),
+            both=groups.pop(("carb_total", "na"), 0),
+            other=sum(groups.values()),
+        )
+    return stats
 
 
 def _generate(payload):
@@ -437,7 +504,10 @@ def _generate(payload):
     def digest(output):
         return sha256(json.dumps([*state, output], sort_keys=True, default=str).encode()).hexdigest()
 
-    stats = dict(removed=len(removed), reasons=sorted(reasons), **_stats(result))
+    combined = payload["scenario"].get("combinedApproved") is True
+    stats = dict(removed=len(removed), reasons=sorted(reasons), **_stats(result, combined))
+    if result.incomplete and not (applying or saving or payload["action"] == "menu_week_purchase"):
+        stats["missingSources"] = menu_gaps.sources(result, removed, LABELS, control)
     if failed:
         if payload["action"] != "menu_week":
             raise ValueError(f"{failed} için aday kalmadı. Haftayı yeniden oluştur.")
@@ -445,15 +515,22 @@ def _generate(payload):
     elif weekly:
         week = desktop_week.generate(payload, results, render, digest, names, LABELS, control)
         if len(cache) > 1:
-            stats["dailyStats"] = {d: _stats(r) for d, r in results.items()}
+            stats["dailyStats"] = {d: _stats(r, combined) for d, r in results.items()}
         return week if applying or saving or payload["action"] == "menu_week_purchase" else dict(week, **stats)
     candidates = [render(c) for c in result.candidates]
+    if not weekly:
+        for row, candidate in zip(candidates, result.candidates, strict=True):
+            row["diversity"] = content_comparison(candidate, result.candidates[0])
     if sodium:
         stats["sodium"] = _sodium_limit(sodium[failed])
     if "type2Carbs" in payload["scenario"]:
         stats["carbSource"] = payload["scenario"]["type2Carbs"]["source"].strip()
     if week_carbs and failed:
         stats["carbSource"] = week_carbs[failed]["source"].strip()
+    if not candidates and "carbSource" in stats:
+        target = next(t for t in request.targets if t.code == "carb_total")
+        stats["carbTarget"] = dict(low=target_decimal(target.low), high=target_decimal(target.high))
+        stats["carbBounds"] = menu_carbs.displayed_limits(request.rules, payload["meals"])
     ranges = (menu_limits.available_ranges(request, removed, control)
               if not candidates and result.checked and not applying else [])
     token = digest(candidates)

@@ -67,7 +67,8 @@ function WeekFields({dates,days,change}:{
   </>
 }
 
-export function MenuSodium({value,change,date,name,week}:{
+export function MenuSodium({value,change,date,name,week,combined}:{
+  combined:boolean,
   value?:SodiumInput, change:(next?:SodiumInput)=>void, date:string, name:string, week?:string[]
 }) {
   function edit(fields:Partial<SodiumInput>) {
@@ -78,9 +79,10 @@ export function MenuSodium({value,change,date,name,week}:{
     edit({days:{[date]:{...daily,...fields}}})
   }
   return <div className="metric mt-4 text-sm sodium-input">
-    <label><input type="checkbox" checked={!!value}
-      onChange={e=>change(e.target.checked ? emptySodium : undefined)}/>
-      {week?'Yedi günün sodyum sınırlarını dene':'Günlük sodyum sınırını dene'}</label>
+    {combined ? <strong>{week?'Yedi günün sodyum sınırları':'Günlük sodyum sınırı'}</strong> :
+      <label><input type="checkbox" checked={!!value}
+        onChange={e=>change(e.target.checked ? emptySodium : undefined)}/>
+        {week?'Yedi günün sodyum sınırlarını dene':'Günlük sodyum sınırını dene'}</label>}
     {value && (!week || week.length===7) && <div className="grid grid-cols-1 gap-3 mt-3">
       <p className="wrap-anywhere"><strong>{name} · {week ? week[0]+' – '+week[6] : date}</strong>
         Yalnız bu arama için kurgusal sınır.
@@ -111,7 +113,7 @@ export function MenuSodium({value,change,date,name,week}:{
         {week ? 'Bu vaka sürümü için yedi günün öğünlerini, sınırlarını, kaynaklarını ve dış tuz beyanlarını doğruladım.'
           : 'Bu vaka sürümü ve plan günü için tüm öğünleri, sınırı ve kaynağını doğruladım.'}</label>
       <p className="muted">Editöre yalnız öğünler aktarılır. Sınır ve dış tuz kaydedilmez.
-        {week && ' Plan dışı tuz alışveriş listesine eklenmez.'} Arama türünü değiştirmek için sodyum denemesini kapat.</p>
+        {week && ' Plan dışı tuz alışveriş listesine eklenmez.'} Arama türünü değiştirmek için denemeyi kapat.</p>
     </div>}
   </div>
 }

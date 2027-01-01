@@ -71,3 +71,17 @@ NA-03 girdisi yalnız açık v3 vaka sürümü ve plan günü için beyan edilen
 31 Aralık 2026 · [Haftalık arama](desktop.md#haftada-günlük-sodyum-sınırları) S33 hesabını yedi ayrı tarihe uygular. Aynı vaka için her günün beyanı ayrı zorunludur. Tek bir günün sınırını haftaya yayma veya haftalık ortalama ile karar verme yoktur. NA-01–03 kapsamı değişmedi.
 
 Örnek olarak bir gün 1,25 g dış tuz ve < 1.300 mg, diğer gün 1,5 g dış tuz ve < 1.400 mg beyan edilsin. İki günde de besinler için < 800 mg kalır. Aynı 752 mg besin katkısı ilk gün 1.252 mg, diğer gün 1.352 mg toplam verir. Aday araması paylaşılabilir. Son kontrol ve kaynak her tarih için ayrıdır. Bu değerler klinik hedef önerisi değildir.
+
+## A4 bağımsız inceleme durumu
+
+1 Ocak 2027 · S42 sırasında [S1–S7 örnekleri](#koddan-önce-belirlenen-örnekler) bellekte, kurgusal girdilerle önceden yazılmış beklentilere karşı çalıştırıldı. S1 ve S2 eşitlik ile sınıra yakın değeri, S3 boş beyanı, S4 eksik tarif katkısını, S5 birim hatasını, S6 çelişen kural kimliklerini ve S7 tarif katkısının tek kez sayılmasını doğruladı. Yedi örnekte de beklenen yazılım davranışı görüldü.
+
+[Masaüstü için ek test](../tests/test_desktop_menu.py) geçici katalogda iki öğünün dokuz birleşimini karşılaştırır. Beş birleşimde katkı bilinmez. Kalan dört toplam 2000, 2001, 2001 ve 2002 mg'dır. Kurgusal < 2001 mg sınırında yalnız tekrarlı gün kalır. ≤ 2001 mg sınırında iki tekrarsız gün de geçer. Çeşitlilik yalnız sınırı geçen adayları sıralar. İşaret değişince eski önizleme kullanılamaz.
+
+| Bağımsız incelemede açık iş | Kaydedilecek kanıt |
+|---|---|
+| NA-01 ve NA-02 kaynaklarını, düzeltmelerini ve kapsamını incelemek | Değerlendiren, tarih, kaynak sürümü, kapsam ve dışlama kararları |
+| NA-03 girdisinin kaynağını, gününü ve vaka eşleşmesini incelemek | Eksik veya geçersiz beyanda beklenen durma kararı ve gözlenen davranış |
+| Örnekleri dışarıdan yeniden hesaplamak ve editör akışını incelemek | Bağımsız hesaplar, sapmalar, düzeltmeler, tekrar deneme ve kabul kararı |
+
+Dış uzman değerlendirmesi kaydedilmedi. A4 açık kalır. Bu kontroller kaynakların klinik geçerliliğini veya sodyum ve toplam karbonhidrat profillerinin birlikte kullanımını doğrulamaz.
