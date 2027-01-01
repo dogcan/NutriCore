@@ -22,7 +22,9 @@ from app.services import desktop_week, menu_carbs, menu_choices, menu_gaps, menu
 from app.services.desktop_plan import build_entries, target_decimal, target_rows
 from app.services.menu_builder import Food, Pattern, resolve_slots
 from app.services.menu_daily import UNITS
-from app.services.menu_preview import Request, content_comparison, preference_summary, preview, ranked_pool
+from app.services.menu_preview import (
+    Request, content_comparison, preference_summary, preview, ranked_pool, ranking_reason,
+)
 from app.services.menu_week import check_repeat_limit
 
 
@@ -165,10 +167,10 @@ def _patterns(db, meals, slots):
     return patterns, locked, replacements, measures
 
 
-def _goals(data):
+def _goals(data, priority):
     if not isinstance(data, dict) or data.keys() != UNITS.keys():
         raise ValueError("Enerji ve üç makro hedefini gir.")
-    targets, rules = [], []
+    targets, rules = {}, []
     for code, unit in UNITS.items():
         fields = data[code]
         if not isinstance(fields, dict) or fields.keys() != {"low", "high", "required"}:
@@ -177,13 +179,14 @@ def _goals(data):
         high = low if fields["high"] == "" else parse(fields["high"])
         if low > high or type(fields["required"]) is not bool:
             raise ValueError(f"{FIELDS[code][0]} hedef aralığını ve zorunluluğunu kontrol et.")
-        targets.append(Target(code, unit, low, high))
+        targets[code] = Target(code, unit, low, high)
         # Even a ranking-only nutrient must have complete data.
         required = fields["required"]
         rules.append(Rule(f"{code}:low", code, unit, ">=", low if required else Decimal(0)))
         if required:
             rules.append(Rule(f"{code}:high", code, unit, "<=", high))
-    return tuple(targets), tuple(rules)
+    # Keep rule evaluation and failure reports independent of ranking priority.
+    return tuple(targets[code] for code in priority), tuple(rules)
 
 
 @contextmanager
@@ -197,7 +200,11 @@ def _on_date(day):
 
 
 def _daily_settings(scenario, start, weekly):
-    base = _goals(scenario["targets"])
+    priority = scenario.get("targetOrder", list(UNITS))
+    if (not isinstance(priority, list) or len(priority) != len(UNITS)
+            or not all(isinstance(code, str) for code in priority) or set(priority) != UNITS.keys()):
+        raise ValueError("Hedef önceliği için enerji, protein, toplam KH ve yağı birer kez sırala.")
+    base = _goals(scenario["targets"], priority)
     if not weekly:
         if "dayTargets" in scenario or "maxRepeats" in scenario:
             raise ValueError("Tarihe özel hedefler ve tekrar sınırı yalnız haftalık aramada kullanılabilir.")
@@ -217,7 +224,7 @@ def _daily_settings(scenario, start, weekly):
                 changes = overrides[day]
                 if not isinstance(changes, dict) or not changes or changes.keys() - UNITS.keys():
                     raise ValueError("Tarihe özel hedef ögelerini kontrol et.")
-                goals = _goals({**scenario["targets"], **changes})
+                goals = _goals({**scenario["targets"], **changes}, priority)
             settings[day] = goals
     return settings
 
@@ -506,7 +513,8 @@ def _generate(payload):
 
     combined = payload["scenario"].get("combinedApproved") is True
     stats = dict(removed=len(removed), reasons=sorted(reasons), **_stats(result, combined))
-    if result.incomplete and not (applying or saving or payload["action"] == "menu_week_purchase"):
+    direct = applying or saving or payload["action"] in ("menu_week_purchase", "menu_week_options")
+    if result.incomplete and not direct:
         stats["missingSources"] = menu_gaps.sources(result, removed, LABELS, control)
     if failed:
         if payload["action"] != "menu_week":
@@ -516,11 +524,13 @@ def _generate(payload):
         week = desktop_week.generate(payload, results, render, digest, names, LABELS, control)
         if len(cache) > 1:
             stats["dailyStats"] = {d: _stats(r, combined) for d, r in results.items()}
-        return week if applying or saving or payload["action"] == "menu_week_purchase" else dict(week, **stats)
+        return week if direct else dict(week, **stats)
     candidates = [render(c) for c in result.candidates]
     if not weekly:
         for row, candidate in zip(candidates, result.candidates, strict=True):
             row["diversity"] = content_comparison(candidate, result.candidates[0])
+            if candidate is not result.candidates[0]:
+                row["rankReason"] = ranking_reason(result.candidates[0], candidate, request)
     if sodium:
         stats["sodium"] = _sodium_limit(sodium[failed])
     if "type2Carbs" in payload["scenario"]:

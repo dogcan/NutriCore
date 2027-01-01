@@ -763,6 +763,98 @@ Bu süreler yalnız Python aramasını kapsar. Katalog okuma, kesir denetimi, s�
 
 **Çalışma kaydı.** 05.05–05.11 TSİ arasında ayrılan 10 dakikanın yaklaşık 6 dakikası kullanıldı. Python 3.13 ile 1565 ana test ve 60 ek test, Edge ile 66 test ve Rust bağlantı testi geçti. Windows geliştirme derlemesi tamamlandı. Kurulu pakette uçtan uca süre ölçümü ve bağımsız klinik inceleme açık.
 
+### 2 Ocak 2027 · S46 Hedef önceliği ve S47 aday karşılaştırması
+
+**Plan.** 00.16 TSİ itibarıyla iki adım için toplam 15 dakika ayrıldı. M01, M02, M05 ve M15 kapsamında günlük ve haftalık aramanın dört hedefini kullanıcı sıralayabilsin. Tüm günleri veya alternatifleri kendi hedefleriyle aynı tabloda inceleyebilsin. Hedef tutturma sırası bir klinik öneri değildir. A4 bağımsız incelemesi açık.
+
+| Kurgusal deneme | Önceden belirlenen sonuç |
+|---|---|
+| Enerjiye ve proteine en yakın iki içerik farklı | İlk hedef değişince ilk aday değişir. Aynı sırayla tekrarlandığında sonuç sabittir. |
+| Zorunlu sınır veya kilitli öğün var | Öncelik değişse de kısıtlar ve kilitler korunur. Eksik, tekrarlı veya bilinmeyen hedef kodu reddedilir. |
+| Önizlemeden sonra sıra değişir | Eski onayla günlük veya haftalık plan uygulanamaz. |
+| Haftada tek güne farklı hedef girilir | Karşılaştırmada o gün kendi hedefini kullanır. Günler arasında ortalama alınmaz. |
+
+**S46 · Arama sırası.** [Masaüstü servisi](../app/services/desktop_menu.py) isteğe bağlı `targetOrder` dizisinde dört ögenin de tam bir kez yer almasını bekler. Alan gönderilmezse enerji, protein, toplam KH, yağ sırasını kullanır. Her tarih için hedefler bu sırada oluşturulur. Kural sırası, zorunlu sınırlar, eksik veri denetimi, kilitler ve haftalık tekrar sınırı değişmez. Sıra değiştiğinde önceki onay geçersizdir. Haftayı kaydederken karşılaştırma hedefleri eski sabit sıraya döner. Aynı içerik ve hedeflerle yalnız arama sırasını değiştirmek ikinci bir arşiv kaydı oluşturmaz. SQL ve şema değişmedi.
+
+**S47 · Karşılaştırma.** [Hedef tablosu](desktop.md#hedef-önceliği-ve-aday-karşılaştırması) her alternatifin veya tarihin kendi günlük toplamını, hedefini ve farkını gösterir. Seçim, ayrıntılarla birlikte güncellenir. Günlük adaylar için [sıralama işlevi](../app/services/menu_preview.py) ile aynı ölçütler kullanılarak ilk adaydan ayrılan ilk ölçüt bulunur. Önce tam kesirlerle hedef uzaklıkları, ardından tercih sayısı, öğün belirtilen tercihlerde ek kullanım ve öğünler arası tekrar karşılaştırılır. Tümü eşitse klinik üstünlük çıkarılmaz. Haftada tarihler birbirinin alternatifi olarak sıralanmaz.
+
+**Kurgusal sınamalar.** [Otomatik testlerde](../tests/test_desktop_menu.py) eşit gramda armut, elma, yumurta ve tavuk için 24 öncelik sırası ayrı kesir hesabıyla karşılaştırıldı. Dört içerik de en az bir sırada birinci oldu. Sıra değişirken aynı dört içerik aramada kaldı. Tarihe özgü hedefler, kilit, eski onay ve yinelenen kayıt denetimleri geçti. Ayrıca geçici katalogla 24 sıranın her birinde üç ek deneme yapıldı. Gerçek sıfır toplam KH kabul edildi ve katkısı bilinmeyen seçenek elendi. Yedinci günde kilitli öğünün tek başına sınırı aşması tarihi belirten hatayla durdu. Yalnız son gün hedefe erişilemediğinde kısmi hafta ve alışveriş listesi sunulmadı.
+
+**Masaüstü denemesi.** Windows geliştirme derlemesi geçici WebView2 profili ve depodaki USDA arşivinden hazırlanmış geçici katalogla çalıştırıldı. 900 piksel genişlikte 24 sıralama için sütun başlıkları ve üçer adayın enerji düğmeleri tablodaki enerji değerleriyle eşleşti. Örnek hedeflerle enerji ilk sıradayken ilk aday 1.746,82 kcal ve 91,718 g protein içeriyordu. Protein öne alındığında 1.734,32 kcal ve 86,773 g protein içeren aday ilk sıraya geldi. [Ekran görüntüsü](images/menu-target-priority.png)
+
+1–7 Ocak denemesinde son güne özel protein aralığı yalnız o tarihte gösterildi. Son günü yenileme ve geri alma, ardından günlük alternatiften 11 satırı editöre aktarma, geri alma ve yineleme doğrulandı. Katalog dosyasının içeriği değişmedi. Geçici profillerde sodyum ve toplam KH için dört ek sınama her öncelik sırasıyla tekrarlandı. Günlük birleşik sınırlar, haftalık birleşik sınırlar, tek günde sodyum eşitliği ve son gün KH sınırı için 96 deneme geçti.
+
+**Çalışma kaydı.** 00.16–00.27 TSİ arasında ayrılan 15 dakikanın yaklaşık 11 dakikası kullanıldı. Python 3.13 ile 1.570 ana test ve 60 ek test, Edge ile 68 test ve Rust bağlantı testi geçti. Kurulum paketi sınanmadı. Bu kontroller yazılım davranışını kapsar. A4 kapsamındaki bağımsız klinik inceleme açık.
+
+### 2 Ocak 2027 · S48 Haftada tek gün için alternatif seçme
+
+**Plan.** 01.32 TSİ itibarıyla 15 dakika ayrıldı. M01, M09, M10, M11, M12 ve M15 kapsamında mevcut tek gün yenilemesini koru. Aynı haftada diğer altı tarih değişmeden seçilebilecek en fazla üç farklı içeriği, hedeflere göre sıraları ve elenme nedenleriyle göster. A4 bağımsız incelemesi açık.
+
+| Kurgusal deneme | Beklenen sonuç |
+|---|---|
+| İçerik başka tarihte farklı gramlarla kullanılmış | Aynı içerik tekrar önerilmez. |
+| Denetlenen ilk satır komşu günde veya haftalık sınırda | Her seçenek tek gerekçeyle sayılır. Sınırlar gevşetilmez. |
+| Birden fazla geçerli seçenek | Sıralama korunur. Seçimden önce hafta değişmez. Seçimden sonra diğer altı tarih aynıdır. |
+| Sabit tarih, eski önizleme, başka tarihin seçeneği veya gecikmiş yanıt | Değişiklik uygulanmaz. |
+| Geçerli seçenek yok | Eleme sayıları görünür. Hafta ve alışveriş listesi korunur. |
+
+**Uygulama.** [Tek gün seçenekleri](desktop.md#tek-gün-için-alternatif-seçme) yalnız istek üzerine hesaplanır. Python önce yedi günlük seçimi, arama girdilerini ve katalog içeriğini yeniden doğrular. [Hafta servisi](../app/services/menu_week.py) seçilen tarihin sıralanmış, içerik bazında tekilleştirilmiş adaylarını tarar. Mevcut adayı atlar. Başka günde aynı içerik, komşu günde aynı ilk satır ve haftalık tekrar üst sınırı sırasıyla denetlenir. Sayılar birbirini dışlar. İlk üç uygun aday sunulur. İlk ve son gün birbirine komşu sayılmaz.
+
+[Masaüstü servisi](../app/services/desktop_week.py) seçeneğin kimliğini haftaya, tarihe, aday sırasına ve yeniden hesaplanan içeriğe bağlar. Seçim sırasında uygunluk ve kimlik yeniden denetlenir. Yeni haftanın alışveriş listesi özgün satırlardan hesaplanır. İnceleme ve seçim salt okunurdur. SQL ve şema değişmedi. Önizlemede tarih değişikliği, sabitleme ve geri alma seçenek panelini kapatır.
+
+**Denemeler.** [Bağımsız karşılaştırmada](../tests/test_menu_week.py) 30 kurgusal hafta ve 210 gün için her olası tek gün değişikliği ayrı ayrı sınandı. Geçerli seçenek sayıları ve ilk üç sıra eşleşti. [Servis testinde](../tests/test_desktop_menu.py) başka günün seçeneği, değiştirilmiş katalog, sabit gün ve önceki haftadan gelen seçim reddedildi. Birleşik sodyum ve toplam KH senaryosu ayrıca 24 hedef sırasının tümünde geçti.
+
+**Windows geliştirme derlemesi.** Geçici USDA kataloğunda 1–7 Ocak için protein öncelikli hafta oluşturuldu. 7 Ocak için 12 farklı içerikten mevcut menü çıkarıldı. Altı içerik başka tarihteydi, iki içerik komşu gün tekrarı nedeniyle elendi. [Üç seçenekten ikincisi](images/week-day-options.png) seçildi. Diğer altı günün toplamları korundu. Geri alma, yineleme, seçilen günü editöre aktarma ve 11 satırı tek adımda geri alma denendi. Katalog dosyası değişmedi.
+
+Yedi tarihin her birinde ilk alternatifin elle seçilmesi **Yalnız bu günü yenile** ile aynı öğün satırlarını ve günlük toplamları verdi. Geçerli alternatif sayıları tarih sırasıyla 3, 4, 1, 2, 3, 2 ve 3 oldu.
+
+**Çalışma kaydı.** 01.32–01.39 TSİ arasında ayrılan 15 dakikanın yaklaşık 7 dakikası kullanıldı. Python 3.13 ile 1.574 ana test ve 60 ek test, Edge ile 70 test ve Rust bağlantı testi geçti. Kurulum paketi ve bağımsız klinik inceleme bu denemenin dışında kaldı.
+
+### 2 Ocak 2027 · S49 Alışveriş farkı ve S50 paket maliyeti
+
+**Plan.** 01.57 TSİ itibarıyla 15 dakika ayrıldı. M01, M02, M08 ve M11 kapsamında tek gün seçimini değiştirmeden önce haftalık net malzeme farklarını ve tamamlanmış satın alma hesaplarının etkisini göster. Menü sıralaması ve kayıtlar değişmemeli. A4 bağımsız incelemesi açık.
+
+| Kurgusal deneme | Beklenen sonuç |
+|---|---|
+| Haftalık 100 g net miktar 150 g olur. 80 g net için 100 g çiğ, paket 125 g ve fiyat 12,05 TL | 125 g yerine 187,5 g çiğ ürün, bir yerine iki paket, 12,05 TL artış |
+| Hazır ürün listeden çıkar, farklı hazırlama biçimi eklenir | Eski ölçüm yeni ürüne taşınmaz. Eksik fiyatla toplam fark bildirilmez. |
+| İki miktar ekranda aynı görünür, kesirler farklıdır | Değişiklik görünür. Paket sayısı tam haftalık miktardan hesaplanır. |
+| Hesap değişir, yanıt gecikir veya eski seçenek kullanılır | Eski fiyat veya ölçüm yeni seçime uygulanamaz. |
+
+**S49 · Net fark.** [Hafta servisi](../app/services/desktop_week.py) geçerli haftayı yeniden doğrular. Her seçenek için aynı altı günü koruyup yalnız seçilen günü değiştirerek malzemeleri iki hafta için ayrı ayrı toplar. Doğrudan besinler ve tarif malzemeleri FDC kimliği ve kaynak çiftiyle eşleştirilir. Karşılaştırma ve fark hesabı tam kesirlerle yapılır. Eklenen veya çıkarılan malzemenin bulunmadığı taraf açıkça gösterilir. Sadece önizleme yapıldığında hafta ve liste değişmez.
+
+**S50 · Satın alma etkisi.** Açık haftaya ait tamamlanmış hesapların ölçüm, paket ve fiyat girdileri yeniden doğrulanır. Python, çiğ gramları haftalık net toplamdan hesaplar. İki haftanın paket sayıları ayrı ayrı yukarı yuvarlanır. Paket sayısı farkı birim fiyatla tam kuruş üzerinden çarpılır. Değişen malzemelerin herhangi birinde fiyat eksikse toplam fark bildirilmez. Gerçek sıfır fiyat korunur. Değişmeyen satırlar toplam farkı etkilemez. Fiyat ve bütçe aday sıralamasına girmez. Karşılaştırma girdileri seçeneğe bağlanır. Ölçüm değişikliği veya geciken satın alma yanıtı eski karşılaştırmayı geçersiz kılar. Satın alma girdileri arşive yazılmaz. SQL ve şema değişmedi.
+
+**Denemeler.** [Kesir ve paket testlerinde](../tests/test_week_impact.py) 0,3328 g ve 1/3 g aynı iki ondalığa yuvarlandı. 80 g net için 100 g çiğ ürün ve 0,416 g paketle ikinci miktar iki paket gerektirdi. Fark 1/1875 g olarak korundu. Farklı kaynaklar, sıfır fiyat ve büyük kuruş toplamları sınandı. [Servis testleri](../tests/test_desktop_menu.py) her seçeneğin beklenen malzeme farklarını o seçimin ürettiği listeyle karşılaştırdı. Eski seçenek değiştirilmiş ölçümle kullanılamadı.
+
+**Windows geliştirme derlemesi.** 900 piksel genişlikte geçici USDA kataloğuyla 7 Ocak alternatifleri açıldı. Üç seçenekte sırasıyla 3, 8 ve 6 malzemenin miktarı değişti. İlk seçenekte 100 g paket, bire bir çiğ ve net ağırlık ile 12,05 TL ortak paket fiyatı kullanıldığında maliyet değişmedi. Salatalık paketine 24 TL girildiğinde [11,95 TL azalış](images/week-shopping-impact.png) bağımsız paket hesabıyla eşleşti. Seçme ve geri alma sonrasında eski fiyatlar kullanılmadı. Geçici katalog değişmedi.
+
+**Çalışma kaydı.** 01.57–02.04 TSİ arasında ayrılan 15 dakikanın yaklaşık 7 dakikası kullanıldı. Python 3.13 ile 1.582 ana test ve 60 ek test, Edge ile 72 test ve Rust bağlantı testi geçti. Kurulum paketi sınanmadı. Fiyat ve ölçüm dayanaklarının bağımsız doğrulaması ve A4 klinik incelemesi kapsam dışındaydı.
+
+### 2 Ocak 2027 · S51 Haftalık bütçe karşılaştırması ve S52 eksik fiyatlar
+
+**Plan.** 02.06 TSİ itibarıyla 12 dakika ayrıldı. M01, M02, M10 ve M11 kapsamında her gün alternatifinin yedi günlük maliyetini mevcut haftayla karşılaştır. Eksik fiyatın hangi kaynak ve hazırlama biçimine ait olduğunu göster. Bütçe tarayıcıda kalmalı, fiyat girişleri menü sırasını etkilememeli. A4 bağımsız incelemesi açık.
+
+| Kurgusal deneme | Beklenen sonuç |
+|---|---|
+| Aynı fiyatı eksik malzeme iki haftada da değişmeden var | Değişimin bedeli bilinebilir. İki haftanın da toplamı bilinmez. |
+| Eksik fiyatla bilinen tutar bütçeye eşit veya bir kuruş fazla | Eşitlikte uygunluk doğrulanamaz. Fazla tutar en az bir kuruş aşım olarak gösterilir. |
+| Ücretsiz ürün, boş fiyat ve sıfır bütçe | Girilmiş sıfır sayılır, eksik fiyat sıfıra dönüştürülmez. |
+| Aynı FDC koduyla iki farklı hazırlama biçimi | Yalnız seçilen satırın formu açılır, girilmiş alanlar korunur. Yeni ürünlerde yanlış forma bağlantı verilmez. |
+| Bütçe değişikliği ve geri alma | Açık karşılaştırma yerel olarak güncellenir. Hafta değişimi önceki bütçeyi temizler. |
+
+**S51 · Haftalık karşılaştırma.** [Hafta servisi](../app/services/desktop_week.py) yedi günün paket sayılarını mevcut hafta ve her seçenek için ayrı hesaplar. Değişmeyen malzemeler de haftalık tutara girer. Eksik fiyat varsa yalnız bilinen ara toplam ve fiyatlandırılan malzeme sayısı gösterilir. Değişen satırların tümü fiyatlıysa iki haftanın toplamı bilinmeden de fark hesaplanabilir. Python tam kuruş değerlerini metin olarak döndürür. [Karşılaştırma tablosu](../desktop/src/WeekCostComparison.tsx) bu değerleri ve girilen bütçeyi `BigInt` ile karşılaştırır. Bütçeyi değiştirmek Python isteği başlatmaz. Seçenek sırası korunur.
+
+**S52 · Eksik fiyatlar.** Mevcut hafta ve seçilen alternatifte eksik olan ürünler FDC kimliği ve kaynak çiftiyle birleştirilir. [Alışveriş listesi](../desktop/src/WeekShopping.tsx) eşleşen satın alma formunu açıp odağı ilk boş alana taşır. Yalnız alternatifte bulunan ürüne mevcut haftada fiyat atanamaz. Bütçe ve ölçümler haftanın önizlemesine aittir. SQL ve şema değişmedi.
+
+**Denemeler.** [Birim testleri](../tests/test_week_impact.py) ücretsiz ürünü eksik fiyattan ayırdı ve büyük tam sayıların korunduğunu doğruladı. [Servis testleri](../tests/test_desktop_menu.py) öngörülen tutarları seçimin oluşturduğu haftanın paket hesabıyla karşılaştırdı. [Edge testleri](../desktop/tests/menuGenerator.spec.ts) kısmi tutar bütçeye eşitken belirsizliği, bir kuruş fazlayken asgari aşımı, geçersiz bütçeyi ve aynı kodun iki hazırlama biçiminde yarım girişlerin korunmasını sınadı.
+
+**Windows geliştirme derlemesi.** Geçici katalogda 1–7 Ocak 2027 için 13 malzemenin haftalık miktarları 100 g paketlere ayrı ayrı yuvarlandı. Kurgusal fiyatlarla bağımsız hesap 1.168,45 TL verdi. [Tablodaki](desktop.md#haftalık-maliyetleri-karşılaştırma) ilk seçenek 1.156,50 TL bütçeye eşit çıktı. Diğer seçenekler bütçeyi 24,10 TL ve 36,05 TL aştı. 900 piksel genişlikte yatay taşma görülmedi. Seçim ve geri alma sonrasında bütçe ve ölçümler temizlendi. Geçici katalog bayt düzeyinde değişmedi.
+
+İkinci Windows denemesinde sıfır bütçe ve tek ücretsiz ürünle 0,00 TL ara toplam görüldü. Kalan 12 fiyat eksik olduğu için bütçeye uygunluk doğrulanamadı. Yalnız bu 12 satır için **Hesaba git** düğmesi gösterildi.
+
+**Çalışma kaydı.** 02.06–02.16 TSİ arasında ayrılan 12 dakikanın yaklaşık 10 dakikası kullanıldı. Python 3.13 ile 1.586 ana test ve 60 ek test, Edge ile 74 test ve Rust bağlantı testi geçti. Kurulum paketi sınanmadı. Denemeler kurgusal fiyat ve ölçümlerle yazılım davranışını kapsadı. A4 bağımsız klinik incelemesi açık.
+
 ## 11. Kabul senaryoları
 
 | Kimlik | Kurgusal deneme | Beklenen kanıt |

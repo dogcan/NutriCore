@@ -1,4 +1,4 @@
-import {useLayoutEffect, useRef, useState} from 'react'
+import {useImperativeHandle, useLayoutEffect, useRef, useState, type Ref} from 'react'
 import {message} from './api'
 import {decimal} from './menuNumbers'
 
@@ -17,10 +17,10 @@ export type Ingredient = {
 }
 
 type Calculate = (basis:Basis)=>Promise<Purchase>
-type Publish = (row:Ingredient, result?:Purchase)=>void
+type Publish = (row:Ingredient, result?:Purchase, basis?:Basis)=>void
 const empty:Measurement={raw:'',net:'',package:'',evidence:''}
 
-function tl(cents:string|bigint) {
+export function tl(cents:string|bigint) {
   const value=BigInt(cents)
   return (value/100n).toLocaleString('tr-TR')+','+String(value%100n).padStart(2,'0')+' TL'
 }
@@ -32,7 +32,7 @@ function budgetCents(value:string) {
   return BigInt(parts[1])*100n+BigInt((parts[2] ?? '').padEnd(2,'0'))
 }
 
-function comparison(limit:bigint, sum:bigint, missing:number) {
+export function comparison(limit:bigint, sum:bigint, missing:number) {
   if (missing) {
     // Every package price is nonnegative, so a partial sum can already prove an overrun.
     if (sum>limit) return 'Bütçe en az '+tl(sum-limit)+' aşıldı.'
@@ -95,18 +95,19 @@ function PurchaseForm({row,calculate,publish,disabled}:{
     setBusy(true)
     setError('')
     try {
-      const data=await calculate({fdc:row.fdc,source:row.source,...values})
+      const basis={fdc:row.fdc,source:row.source,...values}
+      const data=await calculate(basis)
       if (serial.current!==id) return
       if (data.fdc!==row.fdc || data.source!==row.source || data.grams!==row.grams)
         throw new Error('Alışveriş listesi değişti. Haftayı yeniden aç.')
-      publish(row,data)
+      publish(row,data,basis)
     } catch(e) {
       if (serial.current===id) setError(message(e))
     } finally {
       if (serial.current===id) setBusy(false)
     }
   }
-  return <details className="metric my-2">
+  return <details className="metric my-2" data-fdc={row.fdc} data-source={row.source}>
     <summary>Satın alma hesabı{result && ' · '+decimal(result.rawDisplay)+' g çiğ'}</summary>
     <p className="my-2">Aynı örneğin çiğ ağırlığını ve listedeki hazırlama biçiminde elde edilen net ağırlığı gir.
       Paket için ambalaj hariç çiğ ürün gramını kullan.</p>
@@ -149,13 +150,37 @@ function PurchaseForm({row,calculate,publish,disabled}:{
   </details>
 }
 
+export type ShoppingItem = Pick<Ingredient,'fdc'|'source'|'name'>
+export type ShoppingAccess = {open:(item?:ShoppingItem)=>void}
 type ShoppingProps = {
   rows:Ingredient[],scope:string,calculate:Calculate,publish?:Publish,disabled?:boolean,
   onBudget?:(limit:bigint|null|undefined)=>void
+  onBasis?:(row:Ingredient,basis?:Basis)=>void
 }
 
-export function WeekShopping({scope,...props}:ShoppingProps) {
-  return <details className="my-4">
+export function WeekShopping({scope,ref,...props}:ShoppingProps & {ref?:Ref<ShoppingAccess>}) {
+  const list=useRef<HTMLDetailsElement>(null)
+  useImperativeHandle(ref,()=>({
+    open(item) {
+      const root=list.current
+      if (!root) return
+      let input:HTMLInputElement|null
+      if (item) {
+        const form=Array.from(root.querySelectorAll<HTMLDetailsElement>('details[data-fdc]'))
+          .find(el=>el.dataset.fdc===item.fdc && el.dataset.source===item.source)
+        if (!form) return
+        const row=form.parentElement?.closest('details')
+        if (row) row.open=true
+        form.open=true
+        const fields=Array.from(form.querySelectorAll<HTMLInputElement>('input'))
+        input=fields.find(field=>field.type==='checkbox' ? !field.checked : !field.value.trim()) ?? fields[0]
+      } else input=root.querySelector<HTMLInputElement>('input[data-week-budget]')
+      root.open=true
+      input?.focus({preventScroll:true})
+      input?.scrollIntoView({block:'center'})
+    }
+  }),[])
+  return <details ref={list} className="my-4">
     <summary>Haftalık alışveriş listesi · {props.rows.length} malzeme</summary>
     <p className="muted my-2">Malzemeyi açarak yedi günün net miktarını ve katkılarını incele.
       Ölçümler, fiyatlar ve bütçe yalnız açık listeye aittir ve kaydedilmez. Kişisel bilgi yazma.
@@ -165,14 +190,16 @@ export function WeekShopping({scope,...props}:ShoppingProps) {
   </details>
 }
 
-function ShoppingRows({rows:initial,calculate,publish,onBudget,disabled=false}:Omit<ShoppingProps,'scope'>) {
+function ShoppingRows({rows:initial,calculate,publish,onBudget,onBasis,disabled=false}:Omit<ShoppingProps,'scope'>) {
   // The archive owns the rows for printing. Preview calculations live only for this week token.
   const [preview,setPreview]=useState(initial)
   const [budget,setBudget]=useState('')
   const limit=budgetCents(budget)
   const rows=publish ? initial : preview
-  const update:Publish=publish ?? ((row,purchase)=>setPreview(prev=>prev.map(r=>
-    r.fdc===row.fdc && r.source===row.source ? {...r,purchase} : r)))
+  const update:Publish=publish ?? ((row,purchase,basis)=>{
+    onBasis?.(row,basis)
+    setPreview(prev=>prev.map(r=>r.fdc===row.fdc && r.source===row.source ? {...r,purchase} : r))
+  })
   function editBudget(value:string) {
     setBudget(value)
     onBudget?.(budgetCents(value))
@@ -181,7 +208,7 @@ function ShoppingRows({rows:initial,calculate,publish,onBudget,disabled=false}:O
     <div className="metric my-2">
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex items-center flex-wrap gap-2">Haftalık bütçe (TL, isteğe bağlı)
-          <input className="max-w-44 mt-0!" inputMode="decimal" placeholder="Örn. 500,00"
+          <input data-week-budget="" className="max-w-44 mt-0!" inputMode="decimal" placeholder="Örn. 500,00"
             disabled={disabled} value={budget} aria-invalid={limit===null}
             onChange={e=>editBudget(e.target.value)}/>
         </label>

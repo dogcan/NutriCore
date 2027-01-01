@@ -170,6 +170,24 @@ def _repeats(content):
     return sum(map(len, content)) - len({item for meal in content for item in meal})
 
 
+def _priority(candidate, request, content):
+    matched, _, repeats = preference_summary(candidate, request)
+    return (_rank(candidate), -len(matched), repeats, _repeats(content) if request.diversify else 0)
+
+
+def ranking_reason(first, candidate, request):
+    """First distinguishing criterion against the winner, before display rounding."""
+    winner = _priority(first, request, _identity(first.entries))
+    other = _priority(candidate, request, _identity(candidate.entries))
+    for target, a, b in zip(request.targets, winner[0], other[0], strict=True):
+        if a != b:
+            return dict(kind="target", code=target.code)
+    for kind, a, b in zip(("matches", "preferredRepeats", "repeats"), winner[1:], other[1:], strict=True):
+        if a != b:
+            return dict(kind=kind)
+    return dict(kind="tie")
+
+
 def content_comparison(candidate, first):
     """Zero-based display positions, one per changed source even for split portions."""
     def positions(entry):
@@ -234,8 +252,7 @@ def ranked_pool(request, *, control=UNLIMITED):
     priorities = {}
     for key, candidate in best.items():
         control.check()
-        matched, _, repeats = preference_summary(candidate, request)
-        priorities[key] = (_rank(candidate), -len(matched), repeats, _repeats(key) if request.diversify else 0)
+        priorities[key] = _priority(candidate, request, key)
     ordered = sorted(best, key=lambda key: (priorities[key], key))
     if request.diversify:
         _diversify(ordered, priorities, control)

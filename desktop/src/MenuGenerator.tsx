@@ -2,11 +2,12 @@ import {useLayoutEffect, useRef, useState} from 'react'
 import {ArrowRight, Check, LockKeyhole, Utensils} from 'lucide-react'
 import {message, request, useOwner} from './api'
 import type {Meal} from './Editor'
-import {WeekShopping, type Ingredient, type Purchase} from './WeekShopping'
-import {WeekChanges, type Renewal} from './WeekChanges'
+import {WeekShopping, type Basis, type Ingredient, type Purchase, type ShoppingAccess} from './WeekShopping'
+import {WeekAlternatives, WeekChanges, type DayOptions, type Renewal} from './WeekChanges'
 import {decimal, labels, summaryNumber} from './menuNumbers'
 import {MenuGaps, type MissingSource} from './MenuGaps'
 import {MenuOptions, type MealOptions} from './MenuOptions'
+import {TargetComparison, type RankReason} from './TargetComparison'
 import {MenuCarbs, CarbResult, WeekCarbs, carbSettings, emptyCarbs, type CarbInput, type CarbDistribution} from './MenuCarbs'
 import {emptySodium, MenuSodium, SodiumResult, sodiumSettings, WeekSodiumTotals,
   type SodiumInput, type SodiumLimit, type SodiumAmounts} from './MenuSodium'
@@ -21,7 +22,7 @@ type Overrides = Record<string,Goals>
 type Limits = Record<string,{low:string, high:string}>
 type Span = {meal:number|null,code:string,unit:string,low:string,high:string,sign:string,limit:string}
 type SingleFailure = Omit<Span,'low'|'high'> & {key:string,closest:string,count:number}
-type Total = {code:string, unit:string, value:string, status:string, difference:string}
+type Total = {code:string, unit:string, value:string, status:string, difference:string, low:string, high:string}
 export type GeneratedMeal = {
   name:string, at:string, locked:boolean, changedRow?:number,
   measures?:Record<string,Measure & {count:string}>,
@@ -40,6 +41,7 @@ export type Preview = Stats & {
   carbTarget?:Limits[string]
   carbBounds?:Limits[string][]
   candidates:{meals:GeneratedMeal[], totals:Total[], matched:string[], date?:string,
+    rankReason?:RankReason,
     preferenceLocations?:Record<string,number[]>
     diversity?:{repeats:number,changes:{meal:number,added:number[],removed:number[]}[]}
     sodium?:SodiumAmounts, sodiumLimit?:SodiumLimit, carbs?:CarbDistribution,
@@ -55,6 +57,7 @@ type Props = {
   lockWeek:(value:boolean)=>void, savedWeek:()=>void
 }
 const fmt = (value:number)=>value.toLocaleString('tr-TR')
+const defaultOrder = Object.keys(labels)
 
 function SingleFailures({result,meals}:{result:Preview,meals:Meal[]}) {
   const {singleFailures:rows,multipleFailures}=result
@@ -150,8 +153,8 @@ function GoalRow({code,goal,change,day}:{code:string,goal:Goal,change:(g:Goal)=>
   </div>
 }
 
-function DayGoals({dates,targets,values,change,day,select}:{
-  dates:string[],targets:Goals,values:Overrides,change:(v:Overrides)=>void
+function DayGoals({dates,targets,order,values,change,day,select}:{
+  dates:string[],targets:Goals,order:string[],values:Overrides,change:(v:Overrides)=>void
   day:string,select:(day:string)=>void
 }) {
   if (!day) return <p role="alert">Yedi günlük aralık için geçerli bir başlangıç tarihi seç.</p>
@@ -172,11 +175,11 @@ function DayGoals({dates,targets,values,change,day,select}:{
       </select>
     </label>
     <p className="my-2">Seçtiğin ögeler yalnız bu tarih için değişir. İşareti kaldırınca ortak hedef geçerli olur.</p>
-    <div className="flex flex-wrap gap-3 mb-2">{Object.keys(targets).map(code=>
+    <div className="flex flex-wrap gap-3 mb-2">{order.map(code=>
       <label key={code}><input type="checkbox" aria-label={labels[code]+' için güne özel hedef'}
         checked={!!current[code]} onChange={e=>edit(code,e.target.checked ? targets[code] : undefined)}/>
         {labels[code]}</label>)}</div>
-    {Object.keys(targets).map(code=>current[code] && <GoalRow key={code} code={code} day={day}
+    {order.map(code=>current[code] && <GoalRow key={code} code={code} day={day}
       goal={current[code]} change={goal=>edit(code,goal)}/>)}
     {custom.map(d=><p className="mt-2 wrap-anywhere" key={d}><strong>{d}</strong>
       {Object.entries(values[d]).map(([code,g])=><span key={code}> · {labels[code]} {decimal(g.low) || '…'}
@@ -232,6 +235,7 @@ export function MenuGenerator({meals,date,auto,apply,lockWeek,savedWeek}:Props) 
   const [excluded,setExcluded] = useState<CatalogItem[]>([])
   const [preferred,setPreferred] = useState<FoodPreference[]>([])
   const [targets,setTargets] = useState(()=>goals())
+  const [targetOrder,setTargetOrder] = useState(defaultOrder)
   const [sodium,setSodium] = useState<SodiumInput>()
   const [carbs,setCarbs] = useState<CarbInput>()
   const combined = !!sodium && !!carbs
@@ -252,6 +256,20 @@ export function MenuGenerator({meals,date,auto,apply,lockWeek,savedWeek}:Props) 
   const [reviewed,setReviewed] = useState(false)
   const [result,setResult] = useState<Preview>()
   const [renewal,setRenewal] = useState<Renewal>()
+  const [dayOptions,setDayOptions] = useState<DayOptions>()
+  const measurements=useRef<Basis[]>([])
+  const shopping=useRef<ShoppingAccess>(null)
+  const [budget,setBudget]=useState<bigint|null>()
+  useLayoutEffect(()=>{
+    measurements.current=[]
+    setBudget(undefined)
+  },[result?.token])
+  function updateMeasurement(row:Ingredient,basis?:Basis) {
+    const next=measurements.current.filter(b=>b.fdc!==row.fdc || b.source!==row.source)
+    if (basis) next.push(basis)
+    measurements.current=next
+    setDayOptions(undefined)
+  }
   const saved = result && savedWeeks[result.token]
   const [index,setIndex] = useState(0)
   const [busy,setBusy] = useState('')
@@ -266,6 +284,11 @@ export function MenuGenerator({meals,date,auto,apply,lockWeek,savedWeek}:Props) 
     setError('')
   }
 
+  function selectCandidate(next:number) {
+    setDayOptions(undefined)
+    setIndex(next)
+  }
+
   function clear() {
     cancelPending()
     setResult(undefined)
@@ -276,7 +299,7 @@ export function MenuGenerator({meals,date,auto,apply,lockWeek,savedWeek}:Props) 
     setCarbs(previous=>previous && {...previous,approved:false})
     setCombinedApproved(false)
     setReviewed(false)
-    setIndex(0)
+    selectCandidate(0)
   }
 
   async function load() {
@@ -322,7 +345,7 @@ export function MenuGenerator({meals,date,auto,apply,lockWeek,savedWeek}:Props) 
     const settings = slots.map(slot=>({...slot,extra:slot.extra.map(group=>group.map(
       ({fdc,recipe,revision,unit,measure,low,high,step})=>({fdc,recipe,revision,unit,measure,low,high,step})))}))
     return {client:owner?.client,case:owner?.case,date:weekly?start:date,meals,
-      scenario:{reviewed,targets,mealLimits,slots:settings,
+      scenario:{reviewed,targets,targetOrder,mealLimits,slots:settings,
         ...(sodium && owner ? sodiumSettings(sodium,owner,date,weekly ? dates : undefined) : {}),
         ...(carbs && owner ? carbSettings(carbs,owner,date,meals,weekly ? dates : undefined) : {}),
         ...(combined ? {combinedApproved} : {}),
@@ -332,12 +355,13 @@ export function MenuGenerator({meals,date,auto,apply,lockWeek,savedWeek}:Props) 
         excluded:excluded.map(item=>item.fdc),preferred:preferred.map(item=>item.fdc)}}
   }
 
-  async function run(mode:'preview'|'apply'|'renew'|'rotate'|'save') {
+  async function run(mode:'preview'|'apply'|'renew'|'rotate'|'save'|'options'|'pick',option?:string) {
     const accept=mode==='apply'
-    const renew=mode==='renew' || mode==='rotate'
+    const renew=mode==='renew' || mode==='rotate' || mode==='pick'
     const save=mode==='save'
     if (busy || !reviewed || pendingApproval || (combined && !combinedApproved) ||
         ((sodium || carbs) && !owner) || (weekly && dates.length!==7)) return
+    if ((mode==='options' || mode==='pick') && (!weekly || held || !result?.selection)) return
     if (save && (!weekly || !owner || !result?.selection || !title.trim() || saved || !window.confirm(
       `${owner.name} · ${title.trim()} · ${start} – ${result.candidates[6].date}\nYedi gün ayrı planlar olarak arşive eklensin mi? ${archiveNotice}Mevcut planlar ve açık taslak korunacak.`))) return
     if (accept && (!candidate || !window.confirm(
@@ -345,12 +369,20 @@ export function MenuGenerator({meals,date,auto,apply,lockWeek,savedWeek}:Props) 
         : `Alternatif ${index+1} kilitsiz satırların yerine uygulansın mı? ${limitNotice}${notice}`))) return
     const id = ++serial.current
     const input = searchInput()
+    const bases=measurements.current
     const selected = {index,token:result?.token,selection:result?.selection}
     setError('')
     setBusy(save?'Yedi gün doğrulanıp kaydediliyor…':accept?'Seçim yeniden doğrulanıyor…':
-      mode==='rotate'?'Serbest günler yenileniyor…':renew?'Gün yenileniyor…':'Menüler karşılaştırılıyor…')
+      mode==='options'?'Gün alternatifleri aranıyor…':mode==='rotate'?'Serbest günler yenileniyor…':
+      renew?'Gün yenileniyor…':'Menüler karşılaştırılıyor…')
     try {
-      if (save) {
+      if (mode==='options') {
+        const data=await request<DayOptions>('menu_week_options',{...input,...selected,heldDates,bases})
+        if (id===serial.current && data.date===selectedDate) {
+          if (measurements.current===bases) setDayOptions(data)
+          else setError('Satın alma hesabı değişti. Günün alternatiflerini yeniden incele.')
+        }
+      } else if (save) {
         setWriting(true)
         lockWeek(true)
         const response=await request<{id:string,created:boolean}>('menu_week_save',
@@ -363,11 +395,16 @@ export function MenuGenerator({meals,date,auto,apply,lockWeek,savedWeek}:Props) 
           {...input,...selected,confirmed:true})
         if (id===serial.current) apply(next.meals,next.date)
       } else {
-        const data = renew ? await request<Preview>(mode==='rotate'?'menu_week_rotate':'menu_week_renew',
-          {...input,...selected,heldDates})
+        const data = renew ? await request<Preview>('menu_week_'+mode,
+          {...input,...selected,heldDates,...(mode==='pick' ? {option,bases} : {})})
           : await request<Preview>(weekly?'menu_week':'menu_preview',input)
         if (id===serial.current) {
+          if (mode==='pick' && measurements.current!==bases) {
+            setError('Satın alma hesabı değişti. Günün alternatiflerini yeniden incele.')
+            return
+          }
           if (renew && result && data.token!==result.token) setRenewal({other:result,undone:false})
+          setDayOptions(undefined)
           setResult(data)
           if (!renew) setIndex(0)
         }
@@ -479,13 +516,24 @@ export function MenuGenerator({meals,date,auto,apply,lockWeek,savedWeek}:Props) 
             <h3>{weekly?'Ortak günlük hedefler':'Günlük arama hedefleri'}</h3>
             <button type="button" onClick={()=>{clear();setTargets(goals(true))}}>Örnek hedefleri doldur</button>
           </div>
-          <p className="text-sm my-2">Öncelik yukarıdan aşağıya. Üst değeri boş bırakırsan tek değer kullanılır.
-            Zorunlu aralığın iki ucu dahildir. Diğer hedefler sıralamayı belirler.
-            {weekly?' Haftayı kaydedersen her günün karşılaştırma hedefleri o günle saklanır.':
+          <p className="text-sm my-2">Sıra numarasıyla önceliği değiştir. İlk hedefe uzaklık eşitse sıradaki hedef belirleyici olur.
+            Üst değeri boş bırakırsan tek değer kullanılır. Zorunlu sınırlar her sırada geçerlidir ve iki uç dahildir.
+            {weekly?' Sıra yedi gün için ortaktır. Arşivde her günün hedefleri saklanır, arama sırası saklanmaz.':
               ' Bu hedefler arşivdeki hedefleri değiştirmez ve kaydedilmez.'}</p>
-          {Object.entries(targets).map(([code,g])=><GoalRow key={code} code={code} goal={g}
-            change={goal=>{clear();setTargets({...targets,[code]:goal})}}/>)}
-          {weekly && <DayGoals dates={dates} targets={targets} values={dayTargets} day={goalDay} select={setGoalDate}
+          {targetOrder.map((code,i)=><div key={code} className="goal-priority">
+            <select aria-label={labels[code]+' önceliği'} value={i+1} onChange={e=>{
+              const next=targetOrder.filter(item=>item!==code)
+              next.splice(Number(e.target.value)-1,0,code)
+              clear()
+              setTargetOrder(next)
+            }}>
+              {defaultOrder.map((_,j)=><option key={j} value={j+1}>{j+1}.</option>)}
+            </select>
+            <GoalRow code={code} goal={targets[code]} change={goal=>{clear();setTargets({...targets,[code]:goal})}}/>
+          </div>)}
+          {targetOrder.some((code,i)=>code!==defaultOrder[i]) &&
+            <button type="button" onClick={()=>{clear();setTargetOrder(defaultOrder)}}>Varsayılan sıraya dön</button>}
+          {weekly && <DayGoals dates={dates} targets={targets} order={targetOrder} values={dayTargets} day={goalDay} select={setGoalDate}
             change={next=>{clear();setDayTargets(next)}}/>}
           {owner && (combined || (!sodium && !carbs)) && <div className="metric mt-4 text-sm">
             <label><input type="checkbox" checked={combined} onChange={e=>{
@@ -578,9 +626,11 @@ export function MenuGenerator({meals,date,auto,apply,lockWeek,savedWeek}:Props) 
           <p className="muted">Yalnız gramları değişen menüler tek içerik sayılır. Her içerikten en yakın aday tutulur.</p>
           <div className="flex gap-2 flex-wrap my-3">
             {result.candidates.map((c,i)=><button key={i} type="button" disabled={!!busy} aria-pressed={i===index}
-              onClick={()=>setIndex(i)}>{weekly?c.date:'Alternatif '+(i+1)} · {summaryNumber(c.totals[0].value)} kcal
+              onClick={()=>selectCandidate(i)}>{weekly?c.date:'Alternatif '+(i+1)} · {summaryNumber(c.totals.find(t=>t.code==='energy')!.value)} kcal
               {c.date && heldDates.includes(c.date) && <span> · Sabit</span>}</button>)}
           </div>
+          {result.candidates.length>1 && <TargetComparison candidates={result.candidates} selected={index}
+            disabled={!!busy} select={selectCandidate}/>}
           {!weekly && candidate.diversity && <div className="metric mb-3 wrap-anywhere">
             <strong>Öğünler arasında {candidate.diversity.repeats} tekrar</strong>
             {!!candidate.diversity.changes.length && <div className="my-2">
@@ -608,9 +658,12 @@ export function MenuGenerator({meals,date,auto,apply,lockWeek,savedWeek}:Props) 
             <h3>{candidate.date} · {candidate.meals[mainMeal].lines[0].name}</h3>
             <div className="flex flex-wrap gap-3 items-center my-2">
               <label><input type="checkbox" disabled={!!busy} checked={held} onChange={e=>{
+                setDayOptions(undefined)
                 setHeldDates(e.target.checked ? [...heldDates,selectedDate] : heldDates.filter(d=>d!==selectedDate))
                 if (result.notice) setResult({...result,notice:undefined})
               }}/>Bu günü sabit tut</label>
+              {!dayOptions && <button type="button" disabled={!!busy || held}
+                onClick={()=>run('options')}>Bu günün alternatiflerini incele</button>}
               <button type="button" disabled={!!busy || held} onClick={()=>run('renew')}>Yalnız bu günü yenile</button>
               <button type="button" disabled={!!busy || heldDates.length===7}
                 onClick={()=>run('rotate')}>Serbest günleri yenile ({7-heldDates.length})</button>
@@ -618,12 +671,17 @@ export function MenuGenerator({meals,date,auto,apply,lockWeek,savedWeek}:Props) 
             <p className="muted">{heldDates.length===7 ? 'Yenilemek için en az bir günü serbest bırak.' :
               'Toplu yenilemede her serbest tarihin içeriği değişir. Menü başka bir tarihe taşınabilir. Tümü değişemezse hafta korunur.'}</p>
             {result.notice && <p role="status">{result.notice}</p>}
+            {dayOptions && <WeekAlternatives current={candidate} options={dayOptions} busy={!!busy}
+              budget={budget} openShopping={item=>shopping.current?.open(item)}
+              choose={key=>run('pick',key)} close={()=>setDayOptions(undefined)}/>}
             {renewal && <WeekChanges current={result} renewal={renewal} heldDates={heldDates} busy={!!busy}
               swap={()=>{
+                setDayOptions(undefined)
                 setResult({...renewal.other,notice:renewal.undone ? 'Yenileme yinelendi.' : 'Son yenileme geri alındı.'})
                 setRenewal({other:result,undone:!renewal.undone})
               }}/>}
             {result.shopping && <WeekShopping rows={result.shopping} scope={result.token} disabled={!!busy}
+              ref={shopping} onBudget={setBudget} onBasis={updateMeasurement}
               calculate={basis=>request<Purchase>('menu_week_purchase',
                 {...searchInput(),token:result.token,selection:result.selection,basis})}/>}
           </>}

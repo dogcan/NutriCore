@@ -14,6 +14,21 @@ Hedef, kilit veya besin seçimi değişince yeniden onay gerekir. Öğün düzen
 
 Tabloda hedef aralığı, toplam ve fark yan yana görünür. Toplam ve fark için en fazla dört ondalık gösterilir. Çok küçük farklar üstel biçimde yazılır. Ayrıntı için değerin üzerine gel. Sınır denetimi ekran için yuvarlamadan önce yapılır.
 
+### Hedef önceliği ve aday karşılaştırması
+
+**Günlük arama hedefleri** veya haftalık aramadaki **Ortak günlük hedefler** bölümünde her satırın başında bir sıra numarası vardır. Örneğin proteine **1** verirsen protein en üste taşınır. Diğer hedeflerin kendi aralarındaki sıra korunur. **Varsayılan sıraya dön** enerji, protein, toplam KH ve yağ sırasını geri getirir. Değerler ve zorunluluk işaretleri değişmez. Sırayı değiştirince önizleme kapanır ve yeniden onay gerekir.
+
+Zorunlu sınırların tümü geçerlidir. Kalan adaylarda ilk hedefe uzaklığı daha küçük olan öne çıkar. Aralık içindeki her değerin uzaklığı sıfırdır. İki aday eşit uzaklıktaysa sıradaki hedefe bakılır. Örneğin kurgusal protein aralığı 80–90 g olduğunda 81 ve 89 g arasında bu hedef açısından fark yoktur. Gram ile kalori farkları toplanmaz.
+
+- **Alternatiflerin hedeflerini karşılaştır** bölümünde her satır bir günlük menüdür. Tablonun altında diğer seçeneklerin ilk alternatiften hangi ölçütte ayrıldığını görebilirsin. Hedefler eşitse karşılanan tercihler ve tekrarlar etkili olabilir.
+- **Yedi günün hedeflerini karşılaştır** bölümünde her tarih kendi hedefleriyle gösterilir. Sıra yedi gün için ortaktır. Tekrar ve sabit gün koşulları nedeniyle seçilen gün, tek başına arandığında ilk sırada çıkmayabilir.
+
+Tabloda bir satırı seçince öğün ayrıntıları ve uygulama için seçilen menü birlikte değişir. Bu işlem editöre yazmaz. Günlük aramada **Editöre uygula**, haftada **Seçilen günü uygula** ile devam edebilirsin. Öncelik sırası yalnız açık aramada kullanılır.
+
+Bu kurgusal örnekte üç alternatif de ilk sıradaki protein aralığını karşılıyor. İkinci sıradaki enerji hedefinden uzaklıkları sırasıyla 15,68, 16,82 ve 60,68 kcal olduğu için ilk alternatif öne çıkıyor.
+
+![Protein ilk sıradayken üç günlük alternatifin hedef, toplam ve fark tablosu](images/menu-target-priority.png)
+
 ### Öğün seçenekleri ve içerik çeşitliliği
 
 Üçten az farklı günlük menü kaldığında bu bölüm kendiliğinden açılır. Haftada seçtiğin günün sayıları görünür. Hafta oluşturulamadıysa başlıktaki tarih, aday bulunamayan ilk gündür.
@@ -273,6 +288,44 @@ Tek bir günde uygun aday yoksa önce o tarihin hedeflerini, öğün sınırlar�
 | Bir tarihi yenilemek için başka içerik yok | O tarihi sabit tutup diğer serbest günleri yenilemeyi deneyebilirsin. Tek gün yenilemede diğer altı tarih zaten korunur. |
 
 Uygulama doğrulayabildiği bir engeli gösterir. Birden fazla engel olabilir. Tek neden belirlenemezse koşulların birlikte sağlanamadığını bildirir. Süre dolduysa arama tamamlanmamıştır. Uygulama hiçbir sınırı kendiliğinden değiştirmez. Yenilemede uygun başka seçim bulunamazsa hafta, alışveriş listesi ve son geri alma adımı korunur.
+
+### Tek gün için alternatif seçme
+
+Haftayı oluşturduktan sonra değiştirmek istediğin tarihi seç. **Bu günün alternatiflerini incele** diğer altı günü koruyarak kullanılabilecek içerikleri arar. Sabit bir günü değiştirmek için önce **Bu günü sabit tut** işaretini kaldır.
+
+1. Uygun alternatiflerin sayısını ve ilk üç seçeneği incele. **Günlük sıra**, seçeneğin o tarihteki bütün geçerli günlük içerikler arasındaki yeridir. Haftadaki diğer günler bazı içerikleri engellediği için ilk uygun seçenek günlük sıralamada daha geride olabilir.
+2. Seçenekler arasında geçiş yaparak değişecek besinleri, tarifleri ve gramları karşılaştır. **Fark** sütunda görünen seçeneğin o tarihteki hedefe göre farkıdır. Mevcut menüyle arasındaki değişimi görmek için iki toplamı karşılaştır. Sodyum veya toplam KH denemesi açıksa ilgili ek satırlar da gösterilir.
+3. **Bu seçeneği haftaya al** ile seçtiğin gün ve alışveriş listesini güncelle. **Seçenekleri kapat** haftayı olduğu gibi bırakır. **Yalnız bu günü yenile** ilk uygun seçeneği doğrudan kullanmaya devam eder.
+
+Mevcut menü sayımın dışındadır. Her farklı günlük içerik ilk karşılaştığı engelde bir kez sayılır. Önce başka bir günde aynı içerik olup olmadığı, sonra seçilen öğünün ilk satırının önceki veya sonraki günde tekrarı, en son haftalık tekrar sınırı kontrol edilir. Örneğin aşağıdaki 12 içerikten biri mevcut menüdür. Altısı başka günlerdedir, ikisi komşu gün tekrarına takılır ve üçü seçilebilir.
+
+![Kurgusal haftada 7 Ocak için üç seçenek, değişen öğün satırları ve hedef farkları](images/week-day-options.png)
+
+### Seçmeden önce alışveriş farkını inceleme
+
+**Bu günün alternatiflerini incele** bölümünde bir seçenek seç ve **Haftalık alışverişe etkisi** satırını aç. Tablo mevcut haftayla bu seçeneğin kullanıldığı haftayı karşılaştırır. Eklenen, çıkarılan veya miktarı değişen malzemeler görünür. Aynı kaynaktaki ve aynı hazırlama biçimindeki doğrudan besinler ve tarif malzemeleri birlikte toplanır. İlk iki miktar aynı görünüyorsa tam kesirleri karşılaştır.
+
+Çiğ alım ve maliyet farkı da görmek istersen önce açık haftanın **Haftalık alışveriş listesi** bölümünde [satın alma hesabını](#çiğ-alım-ve-paket-hesabı) tamamla. Yalnız hesaplanmış ölçümler kullanılır. Bir ölçümü veya fiyatı düzenlediğinde eski karşılaştırma kapanır. Hesaplamayı bitirip alternatifleri yeniden aç.
+
+Örneğin 80 g hazır ürün için 100 g çiğ ürün gerekiyorsa haftalık 100 g yerine 150 g hazır ürün kullanmak çiğ ihtiyacını 125 g'dan 187,5 g'a çıkarır. Paket 125 g ise bir paket yerine iki paket gerekir. Kurgusal paket fiyatı 12,05 TL olduğunda maliyet 12,05 TL artar. Her iki haftada da aynı sayıda paket gerekiyorsa miktar değişse bile o satırın maliyeti değişmez.
+
+**Maliyet farkı** yalnız değişen malzemeleri kapsar. Bunlardan birinin bile fiyatı eksikse toplam fark bilinmiyor olarak gösterilir. Özellikle yeni eklenen bir ürüne mevcut listedeki başka bir ürünün fiyatı aktarılmaz. Değişmeyen bir malzemenin fiyatı bilinmiyorsa fark hesaplanabilir, fakat haftalık toplam bilinmez. Bütçe ve fiyatlar seçenek sırasını etkilemez.
+
+Ekrandaki kurgusal örnekte her paket 100 g. Salatalık bir paket azalınca maliyet 24 TL düşüyor. Bir paket domates eklenince 12,05 TL artıyor. Bulgur 50 g azalsa da her iki hafta için 14 paket gerekiyor. Toplam fark 11,95 TL azalış. Paket bilgileri ve fiyatlar yalnız bu deneme için girildi.
+
+![Tek günlük seçimin haftalık net miktarlara, paket sayılarına ve maliyete etkisi](images/week-shopping-impact.png)
+
+### Haftalık maliyetleri karşılaştırma
+
+Bir gün seçip **Bu günün alternatiflerini incele → Haftalık maliyetleri karşılaştır** bölümünü aç. **Bütçe gir** ile haftalık alışveriş listesindeki bütçe alanına ulaşabilirsin. Tutarı değiştirince tablo güncellenir. Seçeneklerin sırası korunur. Tablodaki bir seçeneğe tıklayarak ayrıntılarını incele. Haftayı değiştirmek için **Bu seçeneği haftaya al** düğmesini kullan.
+
+**Tutar** sütunu yedi günün tamamını kapsar. Örneğin 12/13 fiyatlıysa ara toplam yalnızca fiyatı bilinen 12 malzemeyi içerir. Bu tutar bütçeyi geçiyorsa en az ne kadar aştığını görebilirsin. Ara toplam bütçeye eşit veya daha düşükse kalan malzemenin fiyatı girilene kadar bütçeye uygunluk belirsizdir.
+
+**Eksik fiyatları incele** bölümünde mevcut hafta ile seçili alternatifin eksiklerini görebilirsin. **Hesaba git** ilgili hazırlama biçiminin formunda ilk boş alana götürür. Hesabı tamamladıktan sonra alternatifleri yeniden aç. Yalnızca yeni seçenekte bulunan bir ürüne fiyat girmek için önce seçeneği haftaya alman gerekir. Hafta değiştiğinde veya seçim geri alındığında bütçe, ölçümler ve fiyatlar temizlenir.
+
+Kurgusal örnekte 13 malzemenin tamamı fiyatlandırıldı. Mevcut hafta 1.168,45 TL tutuyor. İlk seçenek maliyeti 11,95 TL azaltarak 1.156,50 TL bütçeye tam olarak uyuyor. Tabloda ikinci seçeneği incelemek mevcut haftanın tutarını değiştirmiyor.
+
+![Mevcut haftanın ve üç gün alternatifinin aynı bütçeyle karşılaştırılması](images/week-budget-options.png)
 
 ### Yenilemeyi karşılaştırma ve geri alma
 

@@ -10,7 +10,9 @@ import pytest
 
 from app.database import catalog, usda
 from app.engine.menu_search import SearchControl
-from app.services.menu_week import WeekConflict, _choose, dated_week, renew_day, shared_week, shopping_list, simulate_week
+from app.services.menu_week import (
+    WeekConflict, _choose, dated_week, day_replacements, renew_day, shared_week, shopping_list, simulate_week,
+)
 from prototypes.weekly_menu import SCENARIOS, four_meals, run, schedule
 
 
@@ -48,6 +50,43 @@ def test_shared_rotation_matches_exhaustive_sequences_and_renewal_respects_neigh
 def _dish(key, grams=100):
     lines = [SimpleNamespace(item=SimpleNamespace(fdc=code), grams=grams) for code in key]
     return SimpleNamespace(entries=[SimpleNamespace(lines=lines)])
+
+
+def test_day_replacements_match_independent_substitution_and_rank_order():
+    rng = Random(20270102)
+    dishes = [a+b for a in "ABCDE" for b in "12345"]
+    for cap in (2, 3, 4):
+        for _ in range(10):
+            keys = [rng.sample(dishes, 15) for _ in range(7)]
+            pools = [[_dish(key, 90+d) for key in row] for d, row in enumerate(keys)]
+            order = dated_week(pools, 0, max_repeats=cap)
+            current = [pool[i] for pool, i in zip(keys, order, strict=True)]
+            for day in range(7):
+                expected = []
+                for i, key in enumerate(keys[day]):
+                    if i == order[day]:
+                        continue
+                    trial = current.copy()
+                    trial[day] = key
+                    mains = [k[0] for k in trial]
+                    if (len(set(trial)) == 7 and max(mains.count(k) for k in mains) <= cap
+                            and all(a != b for a, b in zip(mains, mains[1:]))):
+                        expected.append(i)
+                positions, counts = day_replacements(pools, order, day, 0, max_repeats=cap)
+                assert positions == expected[:3] and counts["available"] == len(expected)
+                assert sum(counts.values()) == len(keys[day]) - 1
+                auto = dated_week(pools, 0, previous=order, renew=day, max_repeats=cap)
+                assert auto[day] == (expected[0] if expected else order[day])
+
+
+def test_day_replacements_count_once_ignore_grams_and_do_not_wrap_week():
+    pools = [[_dish(key)] for key in ("A1", "B1", "C1", "A2", "D1", "C2", "E1")]
+    pools[0].extend(_dish(key, 50) for key in ("1B", "B2", "C3", "E2", "A3"))
+    ranks, counts = day_replacements(pools, [0]*7, 0, 0, max_repeats=2)
+    assert ranks == [4, 5]
+    assert counts == dict(used=1, adjacent=1, limit=1, available=2)
+    with pytest.raises(CancelledError):
+        day_replacements(pools, [0]*7, 0, 0, max_repeats=2, control=SearchControl(cancelled=lambda: True))
 
 
 @pytest.mark.parametrize("keys, cap, dates, message", [

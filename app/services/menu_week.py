@@ -8,7 +8,7 @@ from app.clinical.menu_sodium import SodiumExercise
 from app.engine.menu_search import UNLIMITED
 from app.engine.menu_shopping import ingredients
 from app.services.menu_daily import DailyPreview, UNITS, simulate_day
-from app.services.menu_preview import Request
+from app.services.menu_preview import DISPLAY_LIMIT, Request
 
 
 @dataclass(frozen=True)
@@ -46,6 +46,37 @@ def check_repeat_limit(limit):
 def _valid_mains(keys, limit):
     return (all(a != b for a, b in zip(keys, keys[1:]))
             and max(Counter(keys).values()) <= limit)
+
+
+def day_replacements(pools, order, day, main, *, max_repeats, control=UNLIMITED):
+    """Classify the date's ranked pool with six positions of a validated week fixed."""
+    control.check()
+    check_repeat_limit(max_repeats)
+    if type(day) is not int or not 0 <= day < 7:
+        raise ValueError("Haftadan bir gün seç.")
+    other = {d: pool[i] for d, (pool, i) in enumerate(zip(pools, order, strict=True)) if d != day}
+    used = {_signature(c) for c in other.values()}
+    mains = {d: _food(c.entries[main].lines[0]) for d, c in other.items()}
+    neighbours = {key for d, key in mains.items() if abs(day - d) == 1}
+    counts = Counter(mains.values())
+    reasons = dict(used=0, adjacent=0, limit=0, available=0)
+    positions = []
+    for i, candidate in enumerate(pools[day]):
+        control.check()
+        if i == order[day]:
+            continue
+        key = _food(candidate.entries[main].lines[0])
+        if _signature(candidate) in used:
+            reasons["used"] += 1
+        elif key in neighbours:
+            reasons["adjacent"] += 1
+        elif counts[key] >= max_repeats:
+            reasons["limit"] += 1
+        else:
+            reasons["available"] += 1
+            if len(positions) < DISPLAY_LIMIT:
+                positions.append(i)
+    return positions, reasons
 
 
 class WeekConflict(ValueError):

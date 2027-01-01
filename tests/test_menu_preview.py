@@ -10,7 +10,7 @@ from app.engine.meal import Item, Line, Nutrient
 from app.engine.menu_search import Rule, SearchControl
 from app.engine.nutrient_totals import total
 from app.engine.targets import Target
-from app.services.menu_preview import Request, confirm, content_comparison, preview, ranked_pool
+from app.services.menu_preview import Request, confirm, content_comparison, preview, ranked_pool, ranking_reason
 
 
 def option(code, value, grams=100, extra=None):
@@ -50,6 +50,19 @@ def variety_request(first, second, **kwargs):
 
 def contents(result):
     return ["".join(e.lines[0].item.fdc for e in c.entries) for c in result.candidates]
+
+
+def test_ranking_reason_uses_exact_distances_then_preferences_repeats_and_ties():
+    req = variety_request("ab", "ab", preferred=frozenset({("a", "v1")}), preferred_meals=(("a", 2),))
+    first, second, third = preview(req).candidates
+    assert ranking_reason(first, second, req) == {"kind": "preferredRepeats"}
+    assert ranking_reason(first, third, req) == {"kind": "matches"}
+    req = variety_request("ab", "ab")
+    first, second, third = preview(req).candidates
+    assert ranking_reason(first, second, req) == {"kind": "tie"}
+    assert ranking_reason(first, third, req) == {"kind": "repeats"}
+    close = replace(second, distances=(Fraction(1, 10**24),))
+    assert ranking_reason(first, close, req) == {"kind": "target", "code": "x"}
 
 
 def test_daily_variety_preserves_full_pool_and_breaks_ties_across_all_prior_choices():

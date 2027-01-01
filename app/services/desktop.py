@@ -17,7 +17,7 @@ def dispatch(payload):
     action = payload.get("action")
     if action in ("menu_options", "menu_search", "menu_preview", "menu_apply",
                   "menu_week", "menu_week_renew", "menu_week_rotate", "menu_week_apply", "menu_week_save",
-                  "menu_week_purchase"):
+                  "menu_week_purchase", "menu_week_options", "menu_week_pick"):
         from app.services.desktop_menu import handle
         return handle(payload)
     if action in ("case_draft_read", "case_draft_save", "case_draft_delete"):

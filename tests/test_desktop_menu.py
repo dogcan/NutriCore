@@ -1,7 +1,7 @@
 from copy import deepcopy
 from datetime import date, timedelta
 from fractions import Fraction
-from itertools import product
+from itertools import permutations, product
 import json
 import shutil
 
@@ -866,6 +866,165 @@ def test_week_preserves_locked_recipe_expands_exact_ingredients_and_rechecks_ver
     assert "Tarif sürümü" in week_action(data, week, 2)["error"]
 
 
+def test_week_options_are_ranked_read_only_and_bound_to_date_week_and_catalog(data, tmp_path):
+    week_request(data)
+    only_meal(data, [dict(PEAR, fdc=code) for code in (
+        "169118", "171688", "171477", "173718", "173757", "170457", "168409", "171284",
+        "173424", "170187", "170287")])
+    data["scenario"].update(mainMeal=0, targetOrder=["protein", "carb_total", "fat", "energy"])
+    path = tmp_path / "foods.sqlite3"
+    before = path.read_bytes()
+    week = respond(data)
+    original = deepcopy(week)
+    options = week_action(data, week, 3, action="menu_week_options")
+    assert options == week_action(data, week, 3, action="menu_week_options")
+    assert week == original and options["currentRank"] == week["selection"][3] + 1
+    assert options["date"] == "2027-01-02"
+    assert options["counts"] == dict(used=6, adjacent=0, limit=0, available=4)
+    assert [row["rank"] for row in options["alternatives"]] == [8, 9, 10]
+    auto = week_action(data, week, 3, action="menu_week_renew")
+    assert options["alternatives"][0]["candidate"] == auto["candidates"][3]
+    choice = options["alternatives"][1]
+    pick = dict(action="menu_week_pick", option=choice["key"])
+    selected = week_action(data, week, 3, **pick, heldDates=["2027-01-03"], candidates=[], shopping=[])
+    assert selected["candidates"][3] == choice["candidate"]
+    assert selected["selection"][3] == 8 and selected["shopping"] != week["shopping"]
+    for i in (0, 1, 2, 4, 5, 6):
+        assert selected["candidates"][i] == week["candidates"][i]
+    assert week_action(data, selected, 3)["meals"] == choice["candidate"]["meals"]
+    for day in (2, True, -1, 7):
+        assert "error" in week_action(data, week, day, **pick)
+    for key in (None, True, 9, choice, "old"):
+        assert "error" in week_action(data, week, 3, action="menu_week_pick", option=key)
+    assert "error" in week_action(data, auto, 3, **pick)
+    for action in ("menu_week_options", "menu_week_pick"):
+        assert "error" in week_action(data, week, 3, action=action, heldDates=[options["date"]])
+    assert path.read_bytes() == before
+    with catalog.catalog() as db:
+        db.execute("UPDATE foods SET name='New' WHERE external_id='169118'")
+    assert "değişti" in week_action(data, week, 3, **pick)["error"]
+
+
+def test_week_option_shopping_recomputes_removed_and_added_items_without_carrying_prices(data, tmp_path):
+    dated_input(data)
+    week = respond(data)
+    old = week["candidates"][3]["meals"][0]["lines"][0]["fdc"]
+    current = next(row for row in week["shopping"] if row["fdc"] == old)
+    price = dict(amount="12,05", currency="TRY", date="2027-01-01", region="Ankara", source="Etiket")
+    basis = dict(fdc=old, source=current["source"], net="80", raw="100", package="125",
+                 evidence="Deneme", price=price)
+    path = tmp_path / "foods.sqlite3"
+    before = path.read_bytes()
+
+    def options(bases):
+        return week_action(data, week, 3, action="menu_week_options", bases=bases, shopping=[], deltaCents="1")
+
+    for invalid in (None, {}, [None], [basis, basis], [dict(basis, source="Different")],
+                    [dict(basis, price=dict(price, amount="-1"))], [dict(basis, packages=12)]):
+        assert "error" in options(invalid)
+    choice, = options([basis])["alternatives"]
+    impact = choice["impact"]
+    assert len(impact["changes"]) == 2 and impact["missing"] == 1 and impact["deltaCents"] is None
+    removed = next(r for r in impact["changes"] if r["fdc"] == old)
+    added = next(r for r in impact["changes"] if r["fdc"] != old)
+    assert removed["after"] is None and not removed["increase"]
+    assert removed["grams"] == removed["before"]["grams"] == current["grams"]
+    assert Fraction(removed["before"]["rawGrams"]) == Fraction(current["grams"]) * 5 / 4
+    assert int(removed["deltaCents"]) == -1205 * int(removed["before"]["packages"])
+    assert added["before"] is None and added["increase"] and "deltaCents" not in added
+    assert "packages" not in added["after"] and "rawGrams" not in added["after"]
+    no_price, = options([])["alternatives"]
+    assert no_price["candidate"] == choice["candidate"] and no_price["rank"] == choice["rank"]
+    assert no_price["impact"]["missing"] == 2
+    pick = dict(action="menu_week_pick", option=choice["key"])
+    for changed in ([], [dict(basis, price=dict(price, amount="0"))], [dict(basis, evidence="Yeni")]):
+        assert "error" in week_action(data, week, 3, **pick, bases=changed)
+    updated = week_action(data, week, 3, **pick, bases=[basis], impact={})
+    assert updated["candidates"][3] == choice["candidate"]
+    assert "Deneme" not in json.dumps(updated) and "impact" not in updated
+    assert path.read_bytes() == before
+
+
+def test_week_option_changes_equal_actual_shopping_totals_for_each_selection(data):
+    week_request(data)
+    week = respond(data)
+    def amounts(rows):
+        return {(r["fdc"], r["source"]): Fraction(r["grams"]) for r in rows}
+
+    original = amounts(week["shopping"])
+    options = week_action(data, week, 6, action="menu_week_options")
+    assert options["alternatives"]
+    for choice in options["alternatives"]:
+        selected = week_action(data, week, 6, action="menu_week_pick", option=choice["key"])
+        updated = amounts(selected["shopping"])
+        expected = {key: updated.get(key, 0) - original.get(key, 0) for key in original.keys() | updated.keys()
+                    if updated.get(key) != original.get(key)}
+        changes = choice["impact"]["changes"]
+        assert len(changes) == len(expected)
+        assert {(r["fdc"], r["source"]): Fraction(r["grams"]) * (1 if r["increase"] else -1)
+                for r in changes} == expected
+
+
+def test_projected_week_cost_uses_full_verified_list_and_exact_package_counts(data):
+    from math import ceil
+
+    week_request(data)
+    data.update(date="2027-01-01")
+    data["scenario"].update(targetOrder=["protein", "energy", "carb_total", "fat"],
+                            dayTargets={"2027-01-07": {"protein": dict(low="83", high="90", required=False)}})
+    week = respond(data)
+    price = dict(amount="12,05", currency="TRY", date="2027-01-01", region="Ankara", source="Etiket")
+    bases = [dict(fdc=row["fdc"], source=row["source"], net="80", raw="100", package="100",
+                  price=price, evidence="Ölçüm") for row in week["shopping"]]
+
+    def check(rows, cost):
+        keys = {(b["fdc"], b["source"]) for b in bases}
+        known = [r for r in rows if (r["fdc"], r["source"]) in keys]
+        expected = sum(ceil(Fraction(r["grams"]) / 80) * 1205 for r in known)
+        assert cost["count"] == len(rows) and cost["knownCents"] == str(expected)
+        assert cost["totalCents"] == (str(expected) if len(known) == len(rows) else None)
+        assert cost["missing"] == [{k: row[k] for k in ("fdc", "name", "source")} for row in rows if row not in known]
+
+    result = week_action(data, week, 6, action="menu_week_options", bases=bases, currentCost={}, budget="0")
+    check(week["shopping"], result["currentCost"])
+    assert len(result["alternatives"]) == 3
+    for option in result["alternatives"]:
+        updated = week_action(data, week, 6, action="menu_week_pick", bases=bases,
+                              option=option["key"], cost={"totalCents": "0"})
+        check(updated["shopping"], option["cost"])
+        if option["cost"]["totalCents"] is not None:
+            assert (int(option["cost"]["totalCents"]) - int(result["currentCost"]["totalCents"])
+                    == int(option["impact"]["deltaCents"]))
+        assert "currentCost" not in updated and "cost" not in updated
+
+
+def test_new_ingredient_is_missing_even_if_all_existing_products_are_free(data):
+    dated_input(data)
+    week = respond(data)
+    price = dict(amount="0", currency="TRY", date="2027-01-01", region="Ankara", source="Etiket")
+    bases = [dict(fdc=r["fdc"], source=r["source"], net="1", raw="1", package="1",
+                  price=price, evidence="Tartım") for r in week["shopping"]]
+    result = week_action(data, week, 3, action="menu_week_options", bases=bases)
+    assert result["currentCost"] == dict(count=7, knownCents="0", totalCents="0", missing=[])
+    option, = result["alternatives"]
+    missing, = option["cost"]["missing"]
+    assert missing["fdc"] == option["candidate"]["meals"][0]["lines"][0]["fdc"]
+    assert option["cost"]["knownCents"] == "0" and option["cost"]["totalCents"] is None
+
+
+def test_week_options_keep_dated_limits_and_report_no_available_replacement(data):
+    dated_input(data)
+    week = respond(data)
+    fixed = week_action(data, week, 1, action="menu_week_options")
+    assert fixed["alternatives"] == [] and sum(fixed["counts"].values()) == 0
+    options = week_action(data, week, 3, action="menu_week_options")
+    choice, = options["alternatives"]
+    assert choice["candidate"]["totals"][1]["low"] == "3.3"
+    selected = week_action(data, week, 3, action="menu_week_pick", option=choice["key"])
+    assert selected["candidates"][3] == choice["candidate"]
+    assert selected["candidates"][1] == week["candidates"][1]
+
+
 def test_week_renewal_without_alternative_keeps_the_week_and_token(data):
     week_request(data)
     # Seven single-food dinners, with two amounts each. Fourteen amounts still give seven identities.
@@ -874,6 +1033,8 @@ def test_week_renewal_without_alternative_keeps_the_week_and_token(data):
     data["scenario"]["mainMeal"] = 0
     week = respond(data)
     assert week["checked"] == 14 and week["distinct"] == 7
+    options = week_action(data, week, 3, action="menu_week_options")
+    assert not options["alternatives"] and options["counts"]["used"] == 6
     attempt = week_action(data, week, 3, action="menu_week_renew")
     assert "7 farklı içerik gerekli" in attempt["notice"] and "toplam 6 farklı içerik" in attempt["notice"]
     assert "korundu" in attempt.pop("notice")
@@ -1023,6 +1184,95 @@ PEAR = dict(fdc="169118", low="100", unit="g")
 def only_meal(data, *groups):
     data["meals"] = data["meals"][:1]
     data["scenario"]["slots"] = [dict(kind="custom", extra=list(groups))]
+
+
+def test_target_priority_checks_every_order_against_exact_distances(data, tmp_path):
+    # SR Legacy, per 100 g. Each row wins on a different first target.
+    rows = {"169118": ("57", "0.36", "15.23", "0.14"),
+            "171688": ("52", "0.26", "13.81", "0.17"),
+            "173424": ("155", "12.58", "1.12", "10.61"),
+            "171477": ("165", "31.02", "0", "3.57")}
+    only_meal(data, [dict(PEAR, fdc=code) for code in rows])
+    scenario = data["scenario"]
+    targets = dict(energy="57", protein="31", carb_total="14", fat="10")
+    for code, value in targets.items():
+        scenario["targets"][code].update(low=value, high="")
+    gaps = {food: {code: abs(Fraction(value) - Fraction(targets[code]))
+                   for code, value in zip(targets, amounts, strict=True)} for food, amounts in rows.items()}
+    path = tmp_path / "foods.sqlite3"
+    before = path.read_bytes()
+    original = respond(data)
+    winners = set()
+    for order in permutations(targets):
+        scenario["targetOrder"] = list(order)
+        result = respond(data)
+        expected = sorted(rows, key=lambda food: tuple(gaps[food][code] for code in order))
+        winners.add(expected[0])
+        assert [c["meals"][0]["lines"][0]["fdc"] for c in result["candidates"]] == expected[:3]
+        assert result["checked"] == result["distinct"] == 4
+        for i, candidate in enumerate(result["candidates"]):
+            assert [t["code"] for t in candidate["totals"]] == list(order)
+            for t in candidate["totals"]:
+                assert abs(Fraction(t["difference"])) == gaps[expected[i]][t["code"]]
+            if i:
+                deciding = next(code for code in order if gaps[expected[i]][code] != gaps[expected[0]][code])
+                assert candidate["rankReason"] == dict(kind="target", code=deciding)
+            else:
+                assert "rankReason" not in candidate
+        if order == tuple(targets):
+            assert result["candidates"] == original["candidates"]
+    assert winners == set(rows)
+    assert respond(data) == result
+    assert "değişti" in apply(data, original)["error"]
+    assert apply(data, result)["meals"] == result["candidates"][0]["meals"]
+    assert path.read_bytes() == before
+
+
+def test_target_order_rejects_bad_permutations_before_catalog_access(data, monkeypatch):
+    monkeypatch.setattr("app.services.desktop_menu.read_catalog", lambda: pytest.fail("unexpected read"))
+    for order in (None, {}, "fat", [], ["energy", "fat", "protein"],
+                  *[["energy", "protein", "fat", last] for last in ("fat", "na", True, [], {})]):
+        data["scenario"]["targetOrder"] = order
+        assert "önceliği" in respond(data)["error"]
+
+
+def test_week_priority_respects_locks_and_dated_limits_and_invalidates_approval(data):
+    scenario = dated_input(data)
+    data["meals"].append(dict(name="Ek", at="10:00", lines=[dict(fdc="169118", grams="100")]))
+    scenario["slots"].append(dict(kind="locked"))
+    scenario["dayTargets"]["2026-12-31"]["energy"]["low"] = "114"
+    scenario["targetOrder"] = ["protein", "fat", "carb_total", "energy"]
+    result = respond(data)
+    assert len(result["candidates"]) == 7
+    for day in result["candidates"]:
+        assert day["meals"][1]["locked"] and day["meals"][1]["lines"][0]["fdc"] == "169118"
+        assert [t["code"] for t in day["totals"]] == scenario["targetOrder"]
+        assert "rankReason" not in day
+    assert result["candidates"][1]["totals"][-1]["value"] == "114"
+    assert result["candidates"][3]["totals"][0]["low"] == "3.3"
+    assert week_action(data, result, 1)["date"] == "2026-12-31"
+    scenario["targetOrder"][1:3] = ["carb_total", "fat"]
+    assert "error" in week_action(data, result, 1)
+
+
+@pytest.mark.windows_profile
+def test_week_priority_alone_does_not_duplicate_archived_snapshots(data):
+    scenario = dated_input(data)
+    scenario["dayTargets"] = {}
+    for goal in scenario["targets"].values():
+        goal.update(low="0.001", high="9000")
+    data["client"], data["case"] = clients.save_versioned(example())
+
+    def save_week():
+        week = respond(data)
+        assert "error" not in week
+        return respond(dict(data, action="menu_week_save", title="A", confirmed=True,
+                            selection=week["selection"], token=week["token"]))
+
+    first = save_week()
+    assert first["created"]
+    scenario["targetOrder"] = ["fat", "carb_total", "protein", "energy"]
+    assert save_week() == dict(first, created=False)
 
 
 def test_missing_sources_count_portions_once_per_line_after_exclusions(data, tmp_path):
@@ -1236,7 +1486,13 @@ def test_combined_week_intersects_per_date_revalidates_and_preserves_archive(car
     assert week["dailyStats"][last]["breakdown"] == dict(passed=1, sodiumOnly=6, carbsOnly=1, both=0, other=0)
     assert week["dailyStats"][next(iter(fields))]["breakdown"]["passed"] == 8
     assert week["candidates"][-1]["sodium"]["exactTotal"] == "550"
+    choices = week_action(carb_week, week, 0, action="menu_week_options")
+    alternative = choices["alternatives"][0]
+    picked = week_action(carb_week, week, 0, action="menu_week_pick", option=alternative["key"])
+    assert picked["candidates"][0] == alternative["candidate"]
+    assert picked["candidates"][1:] == week["candidates"][1:]
     renewed = week_action(carb_week, week, 0, action="menu_week_renew")
+    assert picked["token"] == renewed["token"]
     assert renewed["selection"][0] != week["selection"][0]
     assert renewed["dailyStats"] == week["dailyStats"]
     assert renewed["candidates"][1:] == week["candidates"][1:]
