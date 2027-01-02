@@ -26,7 +26,7 @@ export async function request<T>(action: string, data: object = {}): Promise<T> 
       })
     if (result.error) {
       if (result.code==='REQUEST' || result.code==='MEMORY' || result.code==='INTERNAL') record(result.code)
-      throw new Error(result.error)
+      throw Object.assign(new Error(result.error),{code:result.code})
     }
     if (result.backupWarning) {
       record('DAILY')

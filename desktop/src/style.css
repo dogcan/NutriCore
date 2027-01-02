@@ -99,7 +99,18 @@ summary { cursor:pointer; font-weight:600 }
 .generator-results { display:grid; grid-template-columns:repeat(auto-fit,minmax(186px,1fr)); gap:10px }
 .generator-results p { margin-top:5px }
 .generator [aria-pressed=true] { background:var(--hover); border-color:var(--accent) }
+.week-conflict-days { display:flex; flex-wrap:wrap; gap:5px }
+.week-conflict-days button { flex:1 0 80px; max-width:142px; flex-direction:column; gap:3px; padding:8px 2px; font-size:13px }
 .generator td,.generator th { padding:7px 4px; border-bottom:1px solid var(--border); font-variant-numeric:tabular-nums }
+.elimination-counts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:10px 0 }
+.elimination-counts div { background:var(--surface); border-radius:8px; padding:8px 12px }
+.elimination-counts dt { color:var(--muted) }
+.elimination-counts dd { font-size:20px; font-weight:650; font-variant-numeric:tabular-nums }
+.elimination-detail { margin-top:12px; border-top:1px solid var(--border); padding-top:10px }
+.elimination-detail tbody + tbody { border-top:2px solid var(--border) }
+.elimination-detail .limit-link { font-size:13px; text-align:left; padding:4px 0; border:none; background:transparent; gap:4px; text-decoration:underline; text-underline-offset:3px }
+.elimination-detail .limit-link:hover { background:var(--hover) }
+.elimination-detail .limit-link svg { width:14px; height:14px }
 .sodium-input table :is(input,select), .carb-limits input { margin:0; min-width:0; padding:6px; height:38px; font-size:14px; background:var(--surface) }
 .menu-group { margin:10px 0; border-left:3px solid var(--border); padding:4px 0 4px 14px }
 .catalog-portion { background:var(--bg); border-radius:10px; padding:12px; margin:8px 0 }

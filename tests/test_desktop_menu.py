@@ -524,6 +524,10 @@ def test_week_sodium_checks_original_dates_even_for_shared_pools(sodium_week, mo
                 food = Fraction(str(per100))*Fraction(line["grams"])/100
                 assert Fraction(row["sodium"]["exactFood"]) == food
                 assert Fraction(row["sodium"]["exactTotal"]) == food + i*100 < 1000 + i*100
+                check, = [r for r in row["review"]["checks"] if r["code"] == "na"]
+                assert check["limit"] == str(1000 + i*100)
+                assert Fraction(check["value"]) == food + i*100
+                assert Fraction(check["gap"]) == 1000 - food
     assert week_action(data, renewed, 2) == dict(date=dates[2], meals=renewed["candidates"][2]["meals"])
 
 
@@ -730,6 +734,54 @@ def test_week_reports_the_controlled_meal_and_capacity_without_relaxing_rules(da
     assert "2026-12-30, 2026-12-31 · Kahvaltı" in respond(data)["error"]
     scenario["mainMeal"] = 2
     assert len(respond(data)["candidates"]) == 7
+
+
+def test_week_explanation_counts_distinct_contents_before_any_day_is_selected(data):
+    week_request(data)["scenario"]["maxRepeats"] = 2
+    assert set(respond(dict(data, explainWeek=1))) == {"error"}
+    result = respond(dict(data, explainWeek=True))
+    assert set(result) == {"weekConflict"}
+    issue = result["weekConflict"]
+    assert issue["kind"] == "limit" and issue["ceiling"] == 6 and issue["distinct"] == 12
+    assert len(issue["days"]) == 7 and all(d["distinct"] == 12 and not d["fixed"] for d in issue["days"])
+    dates = [d["date"] for d in issue["days"]]
+    assert len({r["fdc"] for r in issue["mains"]}) == 3 and issue["omitted"] == 0
+    assert all(r["dates"] == dates and r["distinct"] == 4 and r["ceiling"] == 2 for r in issue["mains"])
+    data["scenario"]["maxRepeats"] = 3
+    assert respond(dict(data, explainWeek=True)) == respond(data)
+
+
+def test_week_explanation_identifies_locked_recipe_and_only_adjacent_pair(data):
+    week_request(data)
+    data["meals"].insert(0, dict(name="Ek", at="07:00", lines=[dict(recipe=1, revision=1, grams="275")]))
+    data["scenario"]["slots"].insert(0, dict(kind="locked"))
+    data["scenario"]["mainMeal"] = 0
+    issue = respond(dict(data, explainWeek=True))["weekConflict"]
+    assert issue["kind"] == "adjacent" and issue["ceiling"] == 1
+    row, = issue["mains"]
+    assert row["recipe"] == row["revision"] == 1 and row["name"] and "fdc" not in row
+    assert row["dates"] == ["2026-12-30", "2026-12-31"] and row["distinct"] == 12
+
+
+def test_week_explanation_deduplicates_portions_and_preserves_previous_week_on_failure(data):
+    scenario = dated_input(data)
+    data["explainWeek"] = True
+    week = respond(data)
+    for action in ("menu_week_renew", "menu_week_rotate"):
+        failed = week_action(data, week, 1, action=action)
+        issue = failed.pop("weekConflict")
+        assert issue["days"] == [dict(date="2026-12-31", distinct=0, fixed=False)]
+        assert issue["kind"] == "empty" and issue["mains"] == [] and issue["ceiling"] == 0
+        assert "korundu" in failed.pop("notice") and failed == week
+    assert "error" in week_action(data, week, 1, action="menu_week_renew", token="stale")
+    scenario["dayTargets"]["2027-01-03"] = {"energy": dict(low="85,5", high="", required=True)}
+    issue = respond(data)["weekConflict"]
+    assert issue["kind"] == "content" and issue["distinct"] == issue["ceiling"] == 1
+    row, = issue["mains"]
+    assert row["fdc"] == "169118" and row["dates"] == ["2026-12-31", "2027-01-03"]
+    scenario["dayTargets"]["2027-01-03"]["energy"]["low"] = "9999"
+    failure = respond(data)
+    assert "weekConflict" not in failure and failure["failedDate"] == "2027-01-03"
 
 
 def test_dated_limits_validate_fixed_meals_and_ignore_replaced_common_bounds(data):
@@ -1012,6 +1064,163 @@ def test_new_ingredient_is_missing_even_if_all_existing_products_are_free(data):
     assert option["cost"]["knownCents"] == "0" and option["cost"]["totalCents"] is None
 
 
+def test_extra_purchase_is_scoped_to_displayed_options_and_rechecked_on_pick(data, tmp_path):
+    codes = ("169118", "171688", "171477", "173718", "173757", "170457", "168409", "171284",
+             "173424", "170187", "170287")
+    week_request(data)
+    only_meal(data, [dict(PEAR, fdc=code) for code in codes])
+    data["scenario"].update(mainMeal=0, maxRepeats=1)
+    path = tmp_path / "foods.sqlite3"
+    initial = path.read_bytes()
+    week = respond(data)
+    price = dict(amount="0", currency="TRY", date="2027-01-01", region="Ankara", source="Etiket")
+    bases = [dict(fdc=r["fdc"], source=r["source"], net="1", raw="1", package="100",
+                  price=price, evidence="Tartım") for r in week["shopping"]]
+
+    def options(extra):
+        return week_action(data, week, 3, action="menu_week_options", bases=bases, extraBases=extra)
+
+    original = options([])
+    added = [row["cost"]["missing"][0] for row in original["alternatives"]]
+    assert len(added) == 3 and original["counts"]["available"] == 4
+    hidden, = set(codes) - {r["fdc"] for r in [*bases, *added]}
+    measure = dict(fdc=added[1]["fdc"], source=added[1]["source"], net="80", raw="100",
+                   package="100", evidence="Yeni ürün")
+    priced = dict(measure, price=dict(price, amount="12,05"))
+    for bad in (None, {}, [None], [bases[0]], [priced, priced], [dict(priced, fdc=hidden)],
+                [dict(priced, source="Başka hazırlama")], [dict(priced, package="")],
+                [dict(priced, price=dict(price, amount="-1"))], [dict(priced, packages="1")]):
+        rejected = options(bad)
+        assert rejected["error"] and rejected["code"] == "MENU_MEASUREMENT"
+    assert "error" in week_action(data, week, 3, action="menu_week_options", bases=[priced])
+    assert "error" in week_action(data, week, 3, action="menu_week_purchase", basis=priced)
+    partial = options([measure])["alternatives"][1]
+    assert partial["cost"]["missing"] == [dict(added[1], packages="2")]
+    assert partial["cost"]["totalCents"] is partial["impact"]["deltaCents"] is None
+    result = options([priced])
+    assert result == options([priced]) and result["currentCost"] == original["currentCost"]
+    for i, row in enumerate(result["alternatives"]):
+        previous = original["alternatives"][i]
+        assert (row["rank"], row["candidate"]) == (previous["rank"], previous["candidate"])
+        if i != 1:
+            assert row["cost"] == previous["cost"] and row["impact"] == previous["impact"]
+    option = result["alternatives"][1]
+    assert option["cost"] == dict(count=7, knownCents="2410", totalCents="2410", missing=[])
+    assert option["impact"]["deltaCents"] == "2410"
+    new, = (r for r in option["impact"]["changes"] if not r["before"])
+    assert new["after"]["rawGrams"] == "125" and new["after"]["packages"] == "2"
+    pick = dict(action="menu_week_pick", option=option["key"], bases=bases)
+    for changed in ([], [measure], [dict(priced, evidence="Yeni ölçüm")], [dict(priced, price=price)]):
+        assert "error" in week_action(data, week, 3, **pick, extraBases=changed)
+    selected = week_action(data, week, 3, **pick, extraBases=[priced])
+    assert selected["candidates"][3] == option["candidate"]
+    assert "Yeni ürün" not in json.dumps(selected, ensure_ascii=False)
+    actual = week_action(data, selected, 3, action="menu_week_purchase", basis=priced)
+    assert actual["price"]["totalCents"] == option["cost"]["totalCents"]
+    assert path.read_bytes() == initial
+
+
+def test_swap_recomputes_both_portions_shopping_and_prices_and_rejects_stale_inputs(data, tmp_path):
+    scenario = dated_input(data)
+    scenario["slots"][0]["extra"][0].pop()  # Seven contents with two portions each.
+    scenario["dayTargets"] = {data["date"]: {"energy": dict(low="1", high="", required=False)}}
+    path = tmp_path / "foods.sqlite3"
+    before = path.read_bytes()
+    week = respond(data)
+    days = week["candidates"]
+    dates = [d["date"] for d in days]
+    held = [dates[2], dates[5]]
+    price = dict(amount="1", currency="TRY", date="2027-01-01", region="Ankara", source="Etiket")
+    bases = [dict(fdc=r["fdc"], source=r["source"], raw="100", net="100", package="100",
+                  evidence="Deneme", price=dict(price, amount=str(i))) for i, r in enumerate(week["shopping"], 1)]
+    args = dict(action="menu_week_options", bases=bases, heldDates=held)
+    legacy = week_action(data, week, 0, **args)
+    assert "swaps" not in legacy and "blocked" not in legacy
+    result = week_action(data, week, 0, **args, explainWeek=True)
+    assert result["counts"] == legacy["counts"] == dict(used=6, adjacent=0, limit=0, available=0)
+    assert result["alternatives"] == [] and result["swapCount"] == 4 and len(result["swaps"]) == 3
+    blocked = result["blocked"]
+    assert {b["used"] for b in blocked} == set(dates[1:])
+    neighbour, = [b for b in blocked if b["adjacent"]]
+    assert neighbour["adjacent"] == neighbour["limit"] == [neighbour["used"]] == [dates[1]]
+    assert result["meal"] == "Kahvaltı" and neighbour["count"] == 1
+    assert all(b["line"]["grams"] == "100" for b in blocked)
+    assert all(b["changes"] == [dict(meal="Kahvaltı", row=1, line=b["line"])] for b in blocked)
+    assert {b["used"] for b in blocked if b["exchange"] == "held"} == set(held)
+    assert sum(b["exchange"] == "available" for b in blocked) == 4
+    assert [s["rank"] for s in result["swaps"]] == [b["rank"] for b in blocked if b["used"] not in held][:3]
+
+    def line(row):
+        return row["meals"][0]["lines"][0]
+
+    for choice in result["swaps"]:
+        target, partner = choice["candidate"], choice["partner"]["candidate"]
+        j = dates.index(partner["date"])
+        assert j and partner["date"] not in held
+        assert line(target)["fdc"] == line(days[j])["fdc"] and line(target)["grams"] == "100"
+        assert line(partner)["fdc"] == line(days[0])["fdc"] and line(partner)["grams"] == "150"
+        assert target["totals"][0]["low"] == "1" and partner["totals"][0]["low"] == "1750"
+        changes = choice["impact"]["changes"]
+        assert len(changes) == 2 and all(c["grams"] == "50" for c in changes)
+        costs = {r["fdc"]: int(r["price"]["amount"])*100 for r in bases}
+        delta = costs[line(partner)["fdc"]] - costs[line(target)["fdc"]]
+        assert int(choice["impact"]["deltaCents"]) == delta
+        assert int(choice["cost"]["totalCents"]) == int(result["currentCost"]["totalCents"])+delta
+        pick = dict(action="menu_week_pick", option=choice["key"], swapDate=dates[j], bases=bases, heldDates=held)
+        changed = week_action(data, week, 0, **pick)
+        assert changed["candidates"] == [target]+[partner if i == j else days[i] for i in range(1,7)]
+        assert changed["selection"][j] == choice["partner"]["rank"]-1
+        assert week_action(data, changed, j)["meals"] == partner["meals"]
+        assert {r["fdc"]: r["grams"] for r in changed["shopping"]} == {
+            line(d)["fdc"]: line(d)["grams"] for d in changed["candidates"]}
+    assert "error" in week_action(data, changed, 0, **pick)
+    for patch in (dict(heldDates=[]), dict(heldDates=[dates[j]]), dict(bases=[]), dict(option="invalid"),
+                  dict(swapDate=dates[0]), dict(swapDate=None), dict(token="stale")):
+        assert "error" in week_action(data, week, 0, **dict(pick, **patch))
+    del pick["swapDate"]
+    assert "error" in week_action(data, week, 0, **pick)
+    assert path.read_bytes() == before
+
+
+@pytest.mark.windows_profile
+def test_swap_respects_both_dated_profiles_and_held_dates(carb_week):
+    scenario = carb_week["scenario"]
+    scenario["slots"][0]["extra"][0].pop()
+    fields = scenario["weekType2Carbs"]
+    first, second, *rest = fields
+    fields[second]["limits"][0].update(low="20", high="20")
+    declarations = {day: combined_sodium(carb_week, day) for day in fields}
+    declarations[first].update(saltG="0", upperMg="1500")
+    scenario.update(combinedApproved=True, weekSodium=declarations)
+    week = respond(carb_week)
+    args = dict(action="menu_week_options", explainWeek=True)
+    unique = week_action(carb_week, week, 1, **args)
+    assert unique["blocked"] == unique["swaps"] == [] and not unique["swapCount"]
+    review = week_action(carb_week, week, 0, **args, heldDates=rest[:-1])
+    assert next(b for b in review["blocked"] if b["used"] == second)["exchange"] == "missing"
+    choice, = review["swaps"]
+    assert choice["candidate"]["carbSource"] == "Kart 0"
+    assert choice["partner"]["candidate"]["carbSource"] == "Kart 6"
+    assert choice["partner"]["candidate"]["date"] == rest[-1]
+    for proposed, outside in ((choice["candidate"], 0), (choice["partner"]["candidate"], 500)):
+        na = proposed["sodium"]
+        assert Fraction(na["exactTotal"]) - Fraction(na["exactFood"]) == outside
+        assert proposed["meals"][1]["locked"]
+        assert proposed["meals"][1] == week["candidates"][0]["meals"][1]
+    assert choice["impact"]["changes"] == []
+    assert not week_action(carb_week, week, 0, **args, heldDates=rest)["swaps"]
+    assert "error" in week_action(carb_week, week, 0, **args, heldDates=[first])
+    changed = week_action(carb_week, week, 0, action="menu_week_pick", heldDates=rest[:-1],
+                          option=choice["key"], swapDate=rest[-1])
+    assert changed["candidates"][0] == choice["candidate"]
+    assert changed["candidates"][6] == choice["partner"]["candidate"]
+    assert changed["candidates"][1:6] == week["candidates"][1:6]
+    assert changed["shopping"] != week["shopping"]  # Same weekly totals, different dated contributions.
+    declarations[first]["saltG"] = "0,5"
+    assert "error" in week_action(carb_week, week, 0, action="menu_week_pick", heldDates=rest[:-1],
+                                  option=choice["key"], swapDate=rest[-1])
+
+
 def test_week_options_keep_dated_limits_and_report_no_available_replacement(data):
     dated_input(data)
     week = respond(data)
@@ -1212,6 +1421,13 @@ def test_target_priority_checks_every_order_against_exact_distances(data, tmp_pa
         assert result["checked"] == result["distinct"] == 4
         for i, candidate in enumerate(result["candidates"]):
             assert [t["code"] for t in candidate["totals"]] == list(order)
+            review = candidate["review"]
+            assert not review["checks"]
+            assert [p["code"] for p in review["priorities"]] == list(order)
+            for p in review["priorities"]:
+                assert not p["required"]
+                assert Fraction(p["distance"]) == gaps[expected[i]][p["code"]]
+                assert Fraction(p["firstDistance"]) == gaps[expected[0]][p["code"]]
             for t in candidate["totals"]:
                 assert abs(Fraction(t["difference"])) == gaps[expected[i]][t["code"]]
             if i:
@@ -1398,6 +1614,15 @@ def test_combined_day_same_candidate_equality_and_missing_contributions(carb_day
     assert candidate["sodium"]["exactTotal"] == "2000"
     assert candidate["carbs"]["exactGrams"] == "40"
     assert [m["exactPercent"] for m in candidate["carbs"]["meals"]] == ["0", "25", "75"]
+    review = candidate["review"]
+    assert [p["code"] for p in review["priorities"] if p["required"]] == ["carb_total"]
+    assert [(r["meal"], r["sign"], r["limit"], r["value"], r["gap"])
+            for r in review["checks"] if r["card"] == "KH-04"] == [
+        (None, ">=", "35", "40", "5"), (None, "<=", "45", "40", "5"),
+        (1, "<=", "0", "0", "0"), (2, ">=", "8", "10", "2"),
+        (2, "<=", "10", "10", "0"), (3, ">=", "25", "30", "5")]
+    na, = [r for r in review["checks"] if r["card"] == "NA-03"]
+    assert (na["value"], na["limit"], na["gap"]) == ("2000", "2000", "0")
     assert apply(carb_day, result) == {"meals": candidate["meals"]}
     assert [p.read_bytes() for p in paths] == before
     for key in ("sodium", "type2Carbs"):
@@ -1406,6 +1631,7 @@ def test_combined_day_same_candidate_equality_and_missing_contributions(carb_day
     sodium["sign"] = "<"
     rejected = respond(carb_day)
     assert rejected["failures"] == {"ht:food-na": 1} and not rejected["candidates"]
+    assert "profileConflict" not in rejected
     # A second option passes sodium but misses the 8 g meal minimum.
     scenario["slots"][1]["extra"][0].append(dict(PEAR, low="75"))
     conflict = respond(carb_day)
@@ -1419,6 +1645,9 @@ def test_combined_day_same_candidate_equality_and_missing_contributions(carb_day
              closest="1500", count=1),
     ]
     assert conflict["multipleFailures"] == 0
+    assert [(r["card"], r["sign"], r["limit"], r["value"], r["gap"], r["count"])
+            for r in conflict["profileConflict"]] == [
+        ("KH-04", ">=", "8", "7.5", "0.5", 1), ("NA-03", "<", "2000", "2000", "0", 1)]
     assert conflict["sodium"]["source"] == "Na kartı" and conflict["carbSource"] == "Ders kartı"
     assert conflict["carbTarget"] == dict(low="35", high="45")
     assert conflict["carbBounds"][1] == dict(low="8", high="10")
@@ -1428,8 +1657,63 @@ def test_combined_day_same_candidate_equality_and_missing_contributions(carb_day
     missing = respond(carb_day)
     assert missing["incomplete"] == 2 and missing["failures"] == {"eksik:gün:na": 2}
     assert sum(missing["breakdown"].values()) == 0
+    assert "profileConflict" not in missing
+    assert "carbOverlaps" not in missing
     assert not missing["candidates"] and not missing.get("separate")
     assert "singleFailures" not in missing
+
+
+@pytest.mark.windows_profile
+def test_combined_review_matches_independent_portion_grid(carb_day):
+    # The first and last meals together supply 30 g KH and 1000 mg Na.
+    scenario = carb_day["scenario"]
+    sodium = combined_sodium(carb_day, carb_day["date"])
+    scenario.update(combinedApproved=True, sodium=sodium)
+    with catalog.catalog() as db:
+        db.execute("""UPDATE food_nutrients SET amount=500 WHERE nutrient_code='na'
+                      AND food_id IN (SELECT id FROM foods WHERE external_id IN ('171688','169118','171284'))""")
+    portions = (40, 75, 80, 90, 100, 101, 150, 200)
+    scenario["slots"][1]["extra"][0] = [dict(PEAR, low=str(g)) for g in portions]
+    for salt, sign, limit in product(("0", "1.25"), ("<", "<="), (1400, 1500, 1900, 2000)):
+        sodium.update(saltG=salt, sign=sign, upperMg=str(limit))
+        result = respond(carb_day)
+        expected = dict(passed=0, sodiumOnly=0, carbsOnly=0, both=0, other=0)
+        passing = []
+        for grams in portions:
+            meal = Fraction(grams, 10)
+            na = 1000 + grams * 5 + Fraction(salt) * 2000 / 5
+            kh_ok = 8 <= meal <= 10 and 35 <= meal + 30 <= 45
+            na_ok = na < limit or (sign == "<=" and na == limit)
+            if kh_ok and na_ok:
+                passing.append(grams)
+                expected["passed"] += 1
+            elif kh_ok:
+                expected["sodiumOnly"] += 1
+            elif na_ok:
+                expected["carbsOnly"] += 1
+            else:
+                expected["both"] += 1
+        assert result["breakdown"] == expected
+        assert ("profileConflict" in result) == bool(not passing and expected["sodiumOnly"] and expected["carbsOnly"])
+        if "profileConflict" in result:
+            # Only 40 g misses both KH minima while passing sodium. 200 g
+            # misses both maxima but also fails sodium in these conflicts.
+            assert result["carbOverlaps"] == dict(remaining=0, groups=[dict(count=1, bounds=[
+                dict(key="carb_total:low", meal=None, sign=">=", limit="35"),
+                dict(key="carb_total:low:2", meal=2, sign=">=", limit="8")])])
+        else:
+            assert "carbOverlaps" not in result
+        if not passing:
+            assert not result["candidates"]
+            continue
+        candidate, = result["candidates"]
+        grams = int(candidate["meals"][1]["lines"][0]["grams"])
+        assert grams in passing
+        share = candidate["carbs"]["meals"][1]["exactPercent"]
+        assert Fraction(share) == Fraction(100 * grams, 300 + grams)
+        checks = {row["key"]: row for row in candidate["review"]["checks"]}
+        assert Fraction(checks["carb_total:low:2"]["gap"]) == Fraction(grams - 80, 10)
+        assert Fraction(checks["ht:food-na"]["gap"]) == limit - 1000 - grams * 5 - Fraction(salt) * 400
 
 
 @pytest.mark.windows_profile
@@ -1477,11 +1761,35 @@ def test_combined_week_intersects_per_date_revalidates_and_preserves_archive(car
     assert failed["failures"] == {"ht:food-na": 6, "carb_total:low:1": 2}
     assert failed["breakdown"] == dict(passed=0, sodiumOnly=6, carbsOnly=2, both=0, other=0)
     assert failed["separate"] and failed["sodium"]["foodLimitMg"] == "50"
+    assert [(r["key"], r["value"], r["gap"]) for r in failed["profileConflict"]] == [
+        ("carb_total:low:1", "20", "10"), ("ht:food-na", "560", "10")]
     assert [(s["key"], s["limit"], s["closest"], s["count"]) for s in failed["singleFailures"]] == [
         ("carb_total:low:1", "30", "20", 2), ("ht:food-na", "50", "60", 6)]
+    assert "carbOverlaps" not in failed
+    # Both sodium-compatible days now miss the daily and first-meal KH minima.
+    scenario["targets"]["carb_total"]["low"] = "60"
+    overlap = respond(carb_week)
+    assert overlap["failedDate"] == last and overlap["breakdown"] == failed["breakdown"]
+    assert [r["card"] for r in overlap["profileConflict"]] == ["NA-03"]
+    assert overlap["carbOverlaps"] == dict(remaining=0, groups=[dict(count=2, bounds=[
+        dict(key="carb_total:low", meal=None, sign=">=", limit="60"),
+        dict(key="carb_total:low:1", meal=1, sign=">=", limit="30")])])
+    assert not overlap["candidates"] and "shopping" not in overlap and "selection" not in overlap
+    report = overlap["elimination"]
+    assert (report["mealRejected"], report["dailyRejected"]) == (2, 6)
+    sample, = report["meals"][0]["groups"]
+    assert sample["count"] == 2 and sample["bounds"] == [
+        dict(key="carb_total:low:1", code="carb_total", unit="g", sign=">=", limit="30", value="20")]
+    assert report["dailyGroups"] == [dict(count=6, bounds=[
+        dict(key="ht:food-na", code="na", unit="mg", sign="<=", limit="50", low="60", high="110")])]
+    scenario["targets"]["carb_total"]["low"] = "1"
     fields[last]["limits"][0]["low"] = "20"
     week = respond(carb_week)
     assert week["candidates"][-1]["carbs"]["exactGrams"] == "50"
+    assert "profileConflict" not in week
+    checks = {r["key"]: r for r in week["candidates"][-1]["review"]["checks"]}
+    assert checks["carb_total:low:1"]["limit"] == "20"
+    assert checks["ht:food-na"]["gap"] == checks["carb_total:low:1"]["gap"] == "0"
     assert "singleFailures" not in week
     assert week["dailyStats"][last]["breakdown"] == dict(passed=1, sodiumOnly=6, carbsOnly=1, both=0, other=0)
     assert week["dailyStats"][next(iter(fields))]["breakdown"]["passed"] == 8
@@ -1490,6 +1798,7 @@ def test_combined_week_intersects_per_date_revalidates_and_preserves_archive(car
     alternative = choices["alternatives"][0]
     picked = week_action(carb_week, week, 0, action="menu_week_pick", option=alternative["key"])
     assert picked["candidates"][0] == alternative["candidate"]
+    assert ("againstDailyFirst" in alternative["candidate"]["review"]) == (alternative["rank"] > 1)
     assert picked["candidates"][1:] == week["candidates"][1:]
     renewed = week_action(carb_week, week, 0, action="menu_week_renew")
     assert picked["token"] == renewed["token"]
@@ -1508,7 +1817,7 @@ def test_combined_week_intersects_per_date_revalidates_and_preserves_archive(car
     saved = week_action(carb_week, renewed, 0, action="menu_week_save", title="Ders")
     archive = respond(dict(action="plan_week", client=carb_week["client"], case=carb_week["case"], id=saved["id"]))
     assert len(archive["days"]) == 7 and archive["days"][-1]["totals"]["carb_total"] == "50"
-    for key in ("Na kartı", "Kart 6", "sodium", "carbBounds", "combinedApproved"):
+    for key in ("Na kartı", "Kart 6", "sodium", "carbBounds", "combinedApproved", "review"):
         assert key not in json.dumps(archive, ensure_ascii=False)
 
 
@@ -1770,6 +2079,34 @@ def test_tiny_positive_sodium_and_rounded_equality_do_not_change_decisions(sodiu
         else:
             sodium = result["candidates"][0]["sodium"]
             assert sodium["totalMg"] == display and Fraction(sodium["exactTotal"]) == Fraction(amount)
+            check, = [r for r in result["candidates"][0]["review"]["checks"] if r["code"] == "na"]
+            assert Fraction(check["gap"]) == 1 - Fraction(amount)
+
+
+@pytest.mark.windows_profile
+def test_s56_recipe_salt_uses_catalog_sodium_and_only_outside_salt_uses_conversion(sodium_day, tmp_path):
+    data = sodium_day
+    only_meal(data, [dict(SOUP, low="1", high="1")])
+    fields = data["scenario"]["sodium"]
+    fields.update(source=" Ö" + "ç"*159 + " ", saltG="1,25", upperMg="839,92", sign="<")
+    paths = [tmp_path / name for name in ("foods.sqlite3", "clients.sqlite3")]
+    before = [p.read_bytes() for p in paths]
+    # Frozen SR Legacy values in the S56 worksheet, independent of SQLite and recipe analysis.
+    batch = Fraction(200*6 + 100*4 + 80*69 + 20*2 + 5*38758 + 1500*2, 100)
+    assert batch == Fraction(4079, 2)
+    result = respond(data)
+    candidate, = result["candidates"]
+    assert result["sodium"]["source"] == fields["source"].strip()
+    assert result["sodium"]["outsideMg"] == "500"
+    assert Fraction(candidate["sodium"]["exactFood"]) == batch / 6
+    assert Fraction(candidate["sodium"]["exactTotal"]) == Fraction(10079, 12)
+    assert "error" in apply(data, result, confirmed=False)
+    assert apply(data, result) == {"meals": candidate["meals"]}
+    fields.update(upperMg="839,91", sign="<=")
+    assert "error" in apply(data, result)
+    rejected = respond(data)
+    assert not rejected["candidates"] and rejected["failures"] == {"ht:food-na": 1}
+    assert [p.read_bytes() for p in paths] == before
 
 
 @pytest.mark.windows_profile
@@ -1910,13 +2247,71 @@ def test_failed_day_counts_double_violations_separately_and_hides_partial_result
     assert result["singleFailures"] == [dict(key="energy:low", meal=None, code="energy",
         unit="kcal", sign=">=", limit="60", count=1, closest="57")]
     assert result["multipleFailures"] == 2 and not result["candidates"]
+    report = result["elimination"]
+    assert (report["mealRejected"], report["dailyRejected"]) == (2, 1)
+    assert report["dailyGroups"] == [dict(count=1, bounds=[
+        dict(key="energy:low", code="energy", unit="kcal", sign=">=", limit="60", low="57", high="57")])]
+    meal, = report["meals"]
+    assert (meal["eligible"], meal["missing"], meal["remaining"]) == (1, 0, 0)
+    assert [(g["lines"][0]["grams"], g["bounds"][0]["value"], g["bounds"][0]["sign"])
+            for g in meal["groups"]] == [("50", "28.5", ">="), ("150", "85.5", "<=")]
     assert "error" in apply(data, result)
     scenario["mealLimits"] = [energy("60", "61")]
     none = respond(data)
     assert none["singleFailures"] == [] and none["multipleFailures"] == 3
+    assert none["elimination"]["dailyRejected"] == 0 and not none["elimination"]["dailyGroups"]
+    nearest = none["elimination"]["meals"][0]["groups"][0]
+    assert nearest["count"] == 2 and nearest["lines"][0]["grams"] == "100"
     scenario["targets"]["energy"].update(low="57")
     scenario["mealLimits"] = [energy("57", "61")]
-    assert "singleFailures" not in respond(data)
+    success = respond(data)
+    assert "singleFailures" not in success and "elimination" not in success
+
+
+def test_failed_meal_evidence_keeps_missing_excluded_and_local_groups_separate(data):
+    apple = dict(PEAR, fdc="171688")
+    egg = dict(PEAR, fdc="173424")
+    only_meal(data, [PEAR, apple, egg, dict(PEAR, low="150")])
+    scenario = data["scenario"]
+    scenario["excluded"] = [apple["fdc"]]
+    scenario["mealLimits"] = [dict(energy("60"), protein=dict(low="0.5", high=""))]
+    scenario["targets"]["energy"].update(low="90", required=True)
+    scenario["targets"]["fat"].update(low="1", required=True)
+    with catalog.catalog() as db:
+        db.execute("""DELETE FROM food_nutrients WHERE nutrient_code='fat'
+                      AND food_id=(SELECT id FROM foods WHERE external_id='173424')""")
+    result = respond(data)
+    report = result["elimination"]
+    assert (result["removed"], result["incomplete"], report["mealRejected"], report["dailyRejected"]) == (1, 1, 1, 1)
+    row, = report["meals"]
+    assert (row["meal"], row["eligible"], row["missing"]) == (1, 1, 1)
+    group, = row["groups"]
+    assert [(b["key"], b["value"]) for b in group["bounds"]] == [
+        ("energy:low:1", "57"), ("protein:low:1", "0.36")]
+    line, = group["lines"]
+    assert line["fdc"] == PEAR["fdc"] and line["grams"] == "100" and not line["fixed"]
+    daily, = report["dailyGroups"]
+    assert daily["count"] == 1
+    assert [(b["key"], b["low"], b["high"]) for b in daily["bounds"]] == [
+        ("energy:low", "85.5", "85.5"), ("fat:low", "0.21", "0.21")]
+
+
+def test_failed_meal_example_shows_actual_recipe_portion_and_preserved_rows(data, tmp_path):
+    only_meal(data, [dict(SOUP, low="1", high="1")])
+    data["meals"][0]["lines"] = [dict(fdc="169118", grams="100"), dict(fdc="171688", grams="50")]
+    scenario = data["scenario"]
+    scenario["slots"][0].update(kind="replace", row=1)
+    scenario["mealLimits"] = [energy("9000")]
+    path = tmp_path / "foods.sqlite3"
+    before = path.read_bytes()
+    result = respond(data)
+    group, = result["elimination"]["meals"][0]["groups"]
+    fixed, changed = group["lines"]
+    assert fixed["fixed"] and fixed["fdc"] == "169118" and fixed["grams"] == "100"
+    assert not changed["fixed"] and (changed["recipe"], changed["revision"], changed["grams"]) == (1, 1, "275")
+    assert group["bounds"][0]["value"] == result["ranges"][0]["low"]
+    assert not result["candidates"] and "error" in apply(data, result)
+    assert path.read_bytes() == before
 
 
 def test_joint_constraints_are_distinguished_from_skipped_portions_and_missing_data(data):
@@ -2121,6 +2516,7 @@ def test_ingredient_exclusion_and_empty_pool_are_explained(data):
     empty = respond(data)
     assert empty["removed"] == 4 and empty["checked"] == 0 and not empty["candidates"]
     assert empty["mealOptions"] == [dict(total=4, excluded=4)]
+    assert "elimination" not in empty
     assert "error" in apply(data, empty)
 
 

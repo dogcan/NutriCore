@@ -25,7 +25,8 @@ class SodiumCheck:
 
 
 def prepare(exercise, *, client, case, day):
-    return SodiumCheck(exercise, budget(exercise, client=client, case=case, day=day))
+    limits = budget(exercise, client=client, case=case, day=day)
+    return SodiumCheck(replace(exercise, source=exercise.source.strip()), limits)
 
 
 @dataclass(frozen=True)
@@ -44,4 +45,4 @@ def simulate(request, exercise, *, day, control=UNLIMITED):
     result = preview(replace(request, rules=(*request.rules, check.rule)), control=control)
     totals = tuple(check.total(candidate.amounts[-1]) for candidate in result.candidates)
     control.check()
-    return SodiumPreview(check.budget, exercise.source, result, totals)
+    return SodiumPreview(check.budget, check.exercise.source, result, totals)

@@ -280,6 +280,40 @@ def test_meal_index_groups_overlapping_rejections_once_before_aggregation(monkey
         ("x",): 3, ("y",): 1, ("z",): 1, ("x", "y"): 3, ("x", "z"): 3,
         ("y", "z"): 1, ("x", "y", "z"): 3,
     }
+    # Only the three days passing both y and z belong to these x-only groups.
+    assert dict(result.rule_overlaps) == {
+        ("day", "first"): 1, ("day", "last"): 1, ("day", "first", "last"): 1,
+    }
+    assert result.daily_failures == (menu_search.DailyFailure(1, (("z-day", D(0), D(0)),)),)
+
+
+@pytest.mark.parametrize("missing", [False, True])
+def test_daily_groups_only_count_complete_days_after_every_meal_passes(missing):
+    from collections import defaultdict
+
+    def entry(i, x, y):
+        nutrients = (Nutrient("x", "X", "u", total([D(x)])),
+                     Nutrient("y", "Y", "u", total([None if y is None else D(y)])))
+        return Entry(str(i), "", (Line(Item("A", D(100), nutrients), D(100)),))
+
+    values = (((1, 2), (2, 3), (3, 0)), ((0, 0), (1, None if missing else 1), (2, 4), (3, 5)))
+    slots = tuple(tuple(entry(i, *v) for v in options) for i, options in enumerate(values))
+    rules = (rule("first", ">=", 2, 1), rule("last", "<", 3, 2),
+             rule("min", ">=", 4), Rule("max", "y", "u", "<", D(4)))
+    expected = defaultdict(list)
+    for (a, b), (c, d) in product(*values):
+        if d is None or a < 2 or c >= 3:
+            continue
+        keys = tuple(k for k, failed in (("max", b + d >= 4), ("min", a + c < 4)) if failed)
+        if keys:
+            expected[keys].append({"min": a + c, "max": b + d})
+    result = search(slots, rules)
+    assert result == search(slots, reversed(rules), indexed=False)
+    assert result.daily_failures == tuple(
+        menu_search.DailyFailure(len(rows), tuple((k, min(r[k] for r in rows), max(r[k] for r in rows))
+                                                  for k in keys))
+        for keys, rows in sorted(expected.items()))
+    assert sum(map(len, expected.values())) + len(result.matches) == 2 * (2 if missing else 3)
 
 
 def test_missing_data_takes_priority_over_indexed_meal_violations():
@@ -289,6 +323,7 @@ def test_missing_data_takes_priority_over_indexed_meal_violations():
     assert dict(result.failures)["first"] == 8
     # Of the eight complete days, only (2,2,2) satisfies both daily rules.
     assert result.single_failures == (menu_search.SingleFailure(rule("first", ">", 20, 1), 1, D(2)),)
+    assert result.rule_overlaps == ((("first", "min"), 7),)
 
 
 def test_single_violation_ignores_closer_values_failing_another_rule_for_same_nutrient():
@@ -300,6 +335,9 @@ def test_single_violation_ignores_closer_values_failing_another_rule_for_same_nu
     result = search(slots, rules)
     assert result.failure_groups == ((("x",), 16),)
     assert result.single_failures == (menu_search.SingleFailure(day, 6, D(3)),)
+    assert dict(result.rule_overlaps) == {
+        ("day", "first"): 6, ("day", "last"): 2, ("day", "first", "last"): 2,
+    }
     assert result == search(slots, reversed(rules), indexed=False)
 
 

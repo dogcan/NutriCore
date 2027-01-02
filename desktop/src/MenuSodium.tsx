@@ -51,7 +51,7 @@ function WeekFields({dates,days,change}:{
           <td><select aria-label={day+' karşılaştırma'} value={fields.sign} onChange={e=>edit(day,{sign:e.target.value})}>
             <option value="">Seç</option><option value="<">&lt;</option><option value="<=">≤</option>
           </select></td>
-          <td><input aria-label={day+' sodyum sınırı (mg)'} inputMode="decimal" value={fields.upperMg}
+          <td><input data-menu-field={day+'/ht:food-na'} aria-label={day+' sodyum sınırı (mg)'} inputMode="decimal" value={fields.upperMg}
             onChange={e=>edit(day,{upperMg:e.target.value})}/></td>
           <td><input aria-label={day+' plan dışı tuz (g)'} inputMode="decimal" value={fields.saltG}
             onChange={e=>edit(day,{saltG:e.target.value})}/></td>
@@ -94,7 +94,7 @@ export function MenuSodium({value,change,date,name,week,combined}:{
           <option value="<">&lt; Altında</option>
           <option value="<=">≤ En çok</option>
         </select></label>
-        <label>Sodyum sınırı (mg)<input inputMode="decimal" value={daily.upperMg}
+        <label>Sodyum sınırı (mg)<input data-menu-field="ht:food-na" inputMode="decimal" value={daily.upperMg}
           onChange={e=>editDay({upperMg:e.target.value})}/></label>
         <label>Plan dışı tuz (g)<input inputMode="decimal" value={daily.saltG}
           onChange={e=>editDay({saltG:e.target.value})}/></label>

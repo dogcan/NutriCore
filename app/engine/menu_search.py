@@ -24,6 +24,8 @@ MAX_INDEX_SIZE = 512
 
 # Complete, rejected combinations grouped by the exact set of failed nutrients.
 FailureGroups = tuple[tuple[tuple[str, ...], int], ...]
+# Disjoint sets of rule keys and the number of combinations failing each set.
+RuleGroups = tuple[tuple[tuple[str, ...], int], ...]
 
 
 @dataclass(frozen=True)
@@ -118,10 +120,19 @@ class SingleFailure:
     closest: Decimal
 
 
+@dataclass(frozen=True)
+class DailyFailure:
+    """Complete days passing every meal bound, grouped by the exact daily failures."""
+    count: int
+    bounds: tuple[tuple[str, Decimal, Decimal], ...]  # rule key, minimum and maximum in this group
+
+
 @dataclass
 class _Rejections:
     failures: Counter = field(default_factory=Counter)
     groups: Counter = field(default_factory=Counter)
+    overlaps: Counter = field(default_factory=Counter)
+    daily: dict[tuple[str, ...], DailyFailure] = field(default_factory=dict)
     singles: dict[str, SingleFailure] = field(default_factory=dict)
 
     def single(self, rule, value, count=1):
@@ -131,6 +142,15 @@ class _Rejections:
             closest = min if rule.sign.startswith("<") else max
             value = closest(previous.closest, value)
         self.singles[rule.key] = SingleFailure(rule, count, value)
+
+    def daily_group(self, bounds, count=1):
+        keys = tuple(key for key, _, _ in bounds)
+        previous = self.daily.get(keys)
+        if previous:
+            count += previous.count
+            bounds = tuple((key, min(low, a), max(high, b))
+                           for (key, low, high), (_, a, b) in zip(bounds, previous.bounds, strict=True))
+        self.daily[keys] = DailyFailure(count, bounds)
 
 
 @dataclass(frozen=True)
@@ -179,6 +199,8 @@ class SearchResult:
     failure_groups: FailureGroups
     single_failures: tuple[SingleFailure, ...]
     meal_options: tuple[OptionCounts, ...]
+    rule_overlaps: RuleGroups = ()
+    daily_failures: tuple[DailyFailure, ...] = ()
 
 
 def _index(values):
@@ -190,8 +212,8 @@ def _index(values):
     return [value for value, _ in ordered], masks
 
 
-def _count_groups(rejected, groups):
-    """Partition rejected endings by nutrient without enumerating full days."""
+def _partition(rejected):
+    """Partition last-meal choices by the exact set of failed nutrients or rules."""
     parts = {}
     for code, mask in sorted(rejected.items()):
         # Existing parts are disjoint. Split off the overlap with this code.
@@ -207,8 +229,7 @@ def _count_groups(rejected, groups):
             mask ^= overlap
         if mask:
             parts[(code,)] = mask
-    for codes, mask in parts.items():
-        groups[codes] += mask.bit_count()
+    return parts
 
 
 def _positions(mask):
@@ -240,6 +261,7 @@ def _screen(slots, analyzed, intervals, rules, counts, control):
             return
         amounts[key] = row
     daily = [i.code for i in intervals if i.meal is None]
+    daily_codes = {r.key: r.code for r in rules if r.meal is None}
     indexed = {i.code for i in intervals if i.meal in (None, len(slots))}
     indexes = {code: _index(amounts[id(e)][code] for e in last) for code in indexed}
     all_endings = (1 << len(last)) - 1
@@ -248,6 +270,7 @@ def _screen(slots, analyzed, intervals, rules, counts, control):
         control.check()
         sums = {code: sum((amounts[id(e)][code] for e in prefix), Decimal(0)) for code in daily}
         allowed = all_endings
+        meal_pass = all_endings
         by_code = {}
         by_rule = []
         multiple = 0
@@ -266,14 +289,36 @@ def _screen(slots, analyzed, intervals, rules, counts, control):
                 if rule.sign in ("<", "<="):
                     rejected ^= all_endings
             if rejected:
+                if rule.meal is not None:
+                    meal_pass &= ~rejected
                 counts.failures[rule.key] += rejected.bit_count()
                 by_code[rule.code] = by_code.get(rule.code, 0) | rejected
                 # Track overlapping rules before merging daily and meal scopes.
                 multiple |= rejected & ~allowed
                 by_rule.append((rule, rejected))
                 allowed &= ~rejected
+        if meal_pass != allowed:
+            # Filter before grouping. A daily rule may share a code with a meal rule.
+            daily_failed = {r.key: bits & meal_pass for r, bits in by_rule if bits & meal_pass}
+            for keys, mask in _partition(daily_failed).items():
+                # All endings in this mask have the same prefix and fail exactly these rules.
+                endings = [amounts[id(last[pos])] for pos in _positions(mask)]
+                bounds = []
+                for key in keys:
+                    code = daily_codes[key]
+                    parts = [row[code] for row in endings]
+                    bounds.append((key, sums[code] + min(parts), sums[code] + max(parts)))
+                counts.daily_group(tuple(bounds), len(endings))
         if by_code:
-            _count_groups(by_code, counts.groups)
+            for codes, mask in _partition(by_code).items():
+                counts.groups[codes] += mask.bit_count()
+                # Only split same-nutrient overlaps. A mixed failure is already
+                # counted in its own group and cannot explain either side alone.
+                overlap = mask & multiple
+                if len(codes) == 1 and overlap:
+                    failed = {r.key: bits & overlap for r, bits in by_rule if bits & overlap}
+                    for keys, endings in _partition(failed).items():
+                        counts.overlaps[keys] += endings.bit_count()
         for rule, rejected in by_rule:
             only = rejected & ~multiple
             if not only:
@@ -362,10 +407,16 @@ def search(slots, rules, *, wide=False, indexed=True, control=UNLIMITED):
         if not all(i.accepts(values[i.code, i.meal]) for i in intervals):
             failed = [r for r in rules if not OPERATORS[r.sign](values[r.code, r.meal], r.limit)]
             counts.failures.update(r.key for r in failed)
-            counts.groups[tuple(sorted({r.code for r in failed}))] += 1
+            codes = tuple(sorted({r.code for r in failed}))
+            counts.groups[codes] += 1
+            if all(r.meal is None for r in failed):
+                counts.daily_group(tuple(sorted((r.key, values[r.code, None], values[r.code, None])
+                                                for r in failed)))
             if len(failed) == 1:
                 rule, = failed
                 counts.single(rule, values[rule.code, rule.meal])
+            elif len(codes) == 1:
+                counts.overlaps[tuple(sorted(r.key for r in failed))] += 1
             continue
         # Recheck the original constraints without relying on merged endpoints.
         if any(not OPERATORS[r.sign](values[r.code, r.meal], r.limit) for r in rules):
@@ -380,4 +431,5 @@ def search(slots, rules, *, wide=False, indexed=True, control=UNLIMITED):
     return SearchResult(count, tuple(matches), incomplete, violations,
                         tuple(sorted(counts.failures.items())), tuple(sorted(counts.groups.items())),
                         tuple(counts.singles[k] for k in sorted(counts.singles)),
-                        tuple(_option_counts(slots, analyzed, intervals, matches, control)))
+                        tuple(_option_counts(slots, analyzed, intervals, matches, control)),
+                        tuple(sorted(counts.overlaps.items())), tuple(counts.daily[k] for k in sorted(counts.daily)))

@@ -5,7 +5,9 @@ from fractions import Fraction
 
 from app.engine.daily import Entry
 from app.engine.menu_catalog import Rejection, review
-from app.engine.menu_search import UNLIMITED, FailureGroups, OptionCounts, Rule, SingleFailure, search
+from app.engine.menu_search import (
+    UNLIMITED, DailyFailure, FailureGroups, OptionCounts, Rule, RuleGroups, SingleFailure, search,
+)
 from app.engine.targets import Target
 
 
@@ -73,6 +75,8 @@ class Preview:
     failure_groups: FailureGroups = ()
     single_failures: tuple[SingleFailure, ...] = ()
     meal_options: tuple[MealSummary, ...] = ()
+    rule_overlaps: RuleGroups = ()
+    daily_failures: tuple[DailyFailure, ...] = ()
 
 
 def _amount(entries, code, unit):
@@ -262,7 +266,8 @@ def ranked_pool(request, *, control=UNLIMITED):
     control.check()
     return Preview(request, tuple(best[k] for k in ordered), reviewed.rejected,
                    result.checked, result.incomplete, result.violations, result.failures, len(best),
-                   result.failure_groups, result.single_failures, summaries)
+                   result.failure_groups, result.single_failures, summaries, result.rule_overlaps,
+                   result.daily_failures)
 
 
 def confirm(previous, current, index, *, confirmed, control=UNLIMITED):

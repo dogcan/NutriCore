@@ -2,7 +2,7 @@ from concurrent.futures import CancelledError
 from dataclasses import replace
 from decimal import Decimal
 from fractions import Fraction
-from itertools import combinations_with_replacement, product
+from itertools import combinations, combinations_with_replacement, product
 from random import Random
 from types import SimpleNamespace
 
@@ -11,7 +11,8 @@ import pytest
 from app.database import catalog, usda
 from app.engine.menu_search import SearchControl
 from app.services.menu_week import (
-    WeekConflict, _choose, dated_week, day_replacements, renew_day, shared_week, shopping_list, simulate_week,
+    WeekConflict, _choose, conflict_coverage, dated_week, day_replacements, renew_day, replacement_review,
+    shared_week, shopping_list, simulate_week,
 )
 from prototypes.weekly_menu import SCENARIOS, four_meals, run, schedule
 
@@ -79,6 +80,64 @@ def test_day_replacements_match_independent_substitution_and_rank_order():
                 assert auto[day] == (expected[0] if expected else order[day])
 
 
+def test_replacement_review_keeps_overlaps_and_groups_first_rows_by_blocking_dates():
+    pools = [[_dish(key)] for key in ("A1", "B1", "A2", "C1", "D1", "C2", "E1")]
+    pools[1].extend(_dish(key, 60) for key in ("A1", "A3", "A4", "C3", "1C", "E3"))
+    positions, counts, blocks, swaps = replacement_review(pools, [0]*7, 1, 0, max_repeats=2, allow_swaps=True)
+    assert counts == dict(used=2, adjacent=2, limit=1, available=1)
+    assert positions == [6] and not swaps
+    assert [(b.position, b.count, b.used, b.adjacent, b.limit) for b in blocks] == [
+        (1, 1, 0, (0, 2), (0, 2)), (2, 2, None, (0, 2), (0, 2)),
+        (4, 1, None, (), (3, 5)), (5, 1, 3, (), ())]
+
+
+def test_content_swap_matches_both_daily_pools_and_all_first_rows_by_enumeration():
+    rng = Random(721)
+    accepted = rejected = 0
+    for _ in range(60):
+        current = ['A1', 'B2', 'C3', 'A4', 'D5', 'B6', 'E7']
+        keys = []
+        for d, key in enumerate(current):
+            choices = [key]+[k[::-1] if rng.randrange(5)==0 else k for k in current if k!=key and rng.randrange(4)]
+            rng.shuffle(choices)
+            keys.append(choices)
+        pools = [[_dish(k, 70+d) for k in group] for d, group in enumerate(keys)]
+        order = [group.index(k) for k, group in zip(current, keys)]
+        for day in range(7):
+            held = frozenset(d for d in range(7) if d!=day and not rng.randrange(4))
+            positions, reasons, blocks, swaps = replacement_review(
+                pools, order, day, 0, max_repeats=2, held=held, allow_swaps=True)
+            assert not positions and reasons['used'] == len(blocks) == len(keys[day])-1
+            expected = []
+            for i, new in enumerate(keys[day]):
+                for other in range(7):
+                    if other == day or other in held or set(new)!=set(current[other]):
+                        continue
+                    for j, partner in enumerate(keys[other]):
+                        if set(partner)!=set(current[day]):
+                            continue
+                        trial = current.copy()
+                        trial[day], trial[other] = new, partner
+                        mains = [k[0] for k in trial]
+                        if max(mains.count(k) for k in mains) <= 2 and all(a != b for a, b in zip(mains, mains[1:])):
+                            expected.append((i, other, j))
+                            accepted += 1
+                        else:
+                            rejected += 1
+            assert [(s.position, s.other, s.other_position) for s in swaps] == expected
+    assert accepted and rejected
+
+
+def test_content_swap_checks_cancellation_while_looking_for_reverse_match():
+    pools = [[_dish(k)] for k in 'ABCDEFG']
+    pools[0].append(_dish('B'))
+    pools[1].append(_dish('A'))
+    checks = iter([False, False, False, True])
+    with pytest.raises(CancelledError):
+        replacement_review(pools, [0]*7, 0, 0, max_repeats=1, allow_swaps=True,
+                           control=SearchControl(cancelled=lambda: next(checks)))
+
+
 def test_day_replacements_count_once_ignore_grams_and_do_not_wrap_week():
     pools = [[_dish(key)] for key in ("A1", "B1", "C1", "A2", "D1", "C2", "E1")]
     pools[0].extend(_dish(key, 50) for key in ("1B", "B2", "C3", "E2", "A3"))
@@ -111,6 +170,8 @@ def test_conflict_check_preserves_nonconsecutive_options_and_date_specific_first
     with pytest.raises(WeekConflict, match="toplam 1 farklı içerik") as exc:
         dated_week(pools, 0)
     assert exc.value.days == (0, 1)
+    _, distinct, rows, bound = conflict_coverage(exc.value, pools, 0, max_repeats=4, control=SearchControl())
+    assert len(rows) == 2 and distinct == bound == 1
 
 
 def test_combined_conflict_does_not_blame_an_unproven_date_or_rule():
@@ -120,6 +181,36 @@ def test_combined_conflict_does_not_blame_an_unproven_date_or_rule():
     with pytest.raises(WeekConflict, match="birlikte") as exc:
         dated_week(pools, 0)
     assert exc.value.days == ()
+    assert exc.value.kind == "combined"
+    days, distinct, _, ceiling = conflict_coverage(exc.value, pools, 0, max_repeats=4, control=SearchControl())
+    assert len(days) == distinct == ceiling == 7  # Necessary bounds cannot prove a schedule.
+
+
+def test_conflict_coverage_before_pruning_observes_calendar_gaps_and_cancellation():
+    pools = [[_dish(key) for key in ("A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9")],
+             [_dish("B1")], [_dish("A2")], [_dish("A3")], [_dish("C1")], [_dish("D1")], [_dish("E1")]]
+    with pytest.raises(WeekConflict) as exc:
+        dated_week(pools, 0, max_repeats=1)
+    assert exc.value.days == (0, 2)
+    dates, distinct, rows, ceiling = conflict_coverage(exc.value, pools, 0, max_repeats=1, control=SearchControl())
+    assert dates == [(0, 9), (2, 1)] and distinct == 9 and ceiling == 1
+    assert len(rows) == 1 and rows[0][1:] == ([0, 2], 9, 1)
+    with pytest.raises(CancelledError):
+        conflict_coverage(exc.value, pools, 0, max_repeats=1, control=SearchControl(cancelled=lambda: True))
+
+
+def test_conflict_coverage_counts_only_current_for_fixed_and_only_changes_elsewhere():
+    pools = [[_dish(key)] for key in ("A1", "B1", "C1", "D1", "E1", "F1", "G1")]
+    pools[0].append(_dish("B2"))
+    pools[1].append(_dish("A2"))
+    args = dict(previous=[0]*7, held=frozenset(range(1, 7)), max_repeats=4, control=SearchControl())
+    with pytest.raises(WeekConflict) as exc:
+        dated_week(pools, 0, require_change=True, **args)
+    assert exc.value.kind == "adjacent"
+    dates, distinct, rows, ceiling = conflict_coverage(exc.value, pools, 0, **args)
+    assert dates == [(0, 1), (1, 1)] and distinct == 2 and ceiling == 1
+    assert len(rows) == 1 and rows[0][0].fdc == "B"
+    assert rows[0][1:] == ([0, 1], 2, 1)
 
 
 def test_conflict_check_is_cancellable_before_reporting_no_solution(monkeypatch):
@@ -161,6 +252,20 @@ def test_reported_date_sets_are_impossible_by_independent_enumeration():
             dated_week(pools, 0, max_repeats=cap)
         except WeekConflict as exc:
             assert not possible(exc.days or tuple(range(7)))
+            scope = exc.days or tuple(range(7))
+            dates, distinct, rows, bound = conflict_coverage(exc, pools, 0, max_repeats=cap, control=SearchControl())
+            assert dates == [(d, len(keys[d])) for d in scope]
+            contents = {k for d in scope for k in keys[d]}
+            assert distinct == len(contents) and {r[0].fdc for r in rows} == {k[0] for k in contents}
+            for item, positions, count, limit in rows:
+                assert count == sum(k[0] == item.fdc for k in contents)
+                assert positions == [d for d in scope if any(k[0] == item.fdc for k in keys[d])]
+                spaced = max(n for n in range(1, len(positions)+1)
+                             if any(all(b-a > 1 for a, b in zip(group, group[1:]))
+                                    for group in combinations(positions, n)))
+                assert limit == min(spaced, count, cap)
+            assert bound == min(len(scope), distinct, sum(row[3] for row in rows))
+            assert (bound < len(scope)) == (exc.kind != "combined")
             checked += bool(exc.days)
         else:
             assert possible(tuple(range(7)))

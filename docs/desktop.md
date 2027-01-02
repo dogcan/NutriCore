@@ -134,6 +134,22 @@ Aramada eksik veri varsa birleşim sayısının altındaki **Eksik verinin kayna
 - En düşük ve en yüksek değerler, dışlamalardan sonra her öge için ayrı hesaplanır. Ara değerler veya farklı ögelerin uçları aynı menüde bulunmayabilir. Tek başına aralığın dışında kalan sınır yoksa ihlal ve eksik veri sayılarını incele. Bir birleşim birkaç sınırı aynı anda aşabilir.
 - Örneğin iki miktar 57 ve 85,5 kcal veriyorsa 60–61 kcal aralığına hiçbiri girmez. Panel aralığın altında ve üstünde kalan birleşimleri ayrı sayar. Her zorunlu aralığı karşılayan en az bir birleşim varsa ancak hepsini birlikte sağlayan bir gün yoksa bunu ayrıca bildirir. Bu iki açıklama yalnız verileri tam olan birleşimleri kapsar.
 
+#### Birleşimler nerede elendi?
+
+Günlük aramada aday bulunamazsa veya haftanın bir günü oluşturulamazsa bu bölümü aç. Haftada ilk başarısız tarih gösterilir. Dışlama bir öğünü tamamen boşalttığında arama başlamaz. Bu durumda **seçeneklerini aç** düğmesiyle o öğünün besin ve gramlarına dönebilirsin.
+
+Taranan her birleşim aşağıdaki sırayla ilk takıldığı adımda bir kez sayılır.
+
+1. **Eksik veri** grubunda en az bir zorunlu öge bilinmiyor. Eksik katkının hangi besinden veya tariften geldiğini aşağıdaki kaynak tablosunda bulabilirsin.
+2. **Öğün sınırları** grubunda veriler tam, ancak en az bir öğün kendi sınırını kaçırıyor. Öğün adına tıkla. Aynı sınırları kaçıran seçenekler için örnek bir porsiyon, net gramlar ve o örneğin miktarları gösterilir. Tek koşulda sınıra en yakın örneği, birden fazla koşulda ilk örneği görürsün. Buradaki sayı öğün seçeneklerini sayar. Bir öğün seçeneği çok sayıda günlük birleşime girebilir.
+3. **Günlük sınırlar** grubunda bütün öğünler kendi koşullarını karşılıyor. Aynı günlük koşulları kaçıran birleşimler birlikte sayılır. Gösterilen en düşük ve en yüksek miktarlar yalnız o gruba aittir. Farklı ögelerin uç değerleri aynı günde görülmeyebilir.
+
+En sık görülen üç öğün grubunu ve beş günlük grubu ayrı ayrı inceleyebilirsin. Diğer grupların sayıları ayrıca verilir. Bağlantılar koşulun girildiği alana götürür. Tarihe özel hedef varsa ilgili tarih açılır. Günlük tek değer için alt ve üst sınır aynı girişe döner. Besinlerden sodyum satırı plan dışı tuz düşüldükten sonra kalan sınırı gösterir. Bağlantı toplam sodyum beyanını açar. Bir alanı incelemek onayı korur. Değer değişince önceki sonuç kapanır ve yeniden onay gerekir.
+
+![1.536 birleşimin kahvaltı ve günlük hedeflere göre ayrılması](images/menu-elimination.png)
+
+[Bu kurgusal örnekte](automatic-menu.md#2-ocak-2027--s62s65-aday-bulunamadığında-öğün-ve-gün-denetimi) kahvaltıda altı seçenek 450 kcal sınırını aştı. Her biri sekiz öğle ve 24 akşam seçeneğiyle eşleştiği için öğün aşamasında 6 × 8 × 24 = 1.152 birleşim elendi. Kalan 384 birleşimin 146'sı hem enerji hem protein alt sınırını kaçırdı.
+
 #### Tek sınırda elenen birleşimler
 
 Arama tamamlandığında uygun aday yoksa bu tabloyu incele. Her satır, başka hiçbir sınırı ihlal etmeyen ve verileri tam olan birleşimleri sayar. Haftalık aramada başlıktaki tarih ilk başarısız gündür. **En yakın miktar** yalnız o satırdaki birleşimler arasında gözlenen değerdir. Uygulama hedefleri değiştirmez ve elenen menüleri editöre aktarmaz.
@@ -243,6 +259,28 @@ Kayıtlı v3 vakasının haftalık aramasında **Yedi günün sodyum sınırlar�
 
 Plan dışı tuz alışveriş listesine eklenmez. Sodyum beyanı ve dış katkı yalnız arama sırasında kullanılır. Haftayı kaydettiğinde arşiv ve çıktılar bu denetimi içermez. Editöre aktarılan öğünler sonradan değişirse sınırı tekrar denetlemek için yeni bir arama gerekir.
 
+### Menü seçim gerekçeleri
+
+Önizlemede bir alternatif veya tarih seçip **Menü seçim gerekçeleri** bölümünü aç. **Bu günün alternatiflerini incele** ekranında her önerinin kendi **Önerilen değişimin gerekçeleri** bölümü vardır. İncelemek için seçeneği haftaya eklemen gerekmez.
+
+- **Hedef aralığına uzaklık** tablosu girdiğin öncelik sırasını izler. Aralık içindeki değerlerin uzaklığı sıfırdır. Zorunlu günlük hedefler arama sırasında sağlanır. Sıralama hedefinde aralık dışında kalan bir aday da listelenebilir.
+- İlk adaydan farklı bir aday seçtiğinde iki adayın uzaklıklarını ve ilk belirleyici farkı görürsün. Haftada karşılaştırma aynı tarihin ilk adayıyla yapılır. Yedi günün birlikte seçilmesi için içerik ve tekrar koşulları da geçerlidir.
+- **Karşılanan sınırlar** her zorunlu alt ve üst sınırı ayrı gösterir. Örneğin 35–45 g aralığında 40 g için hedefe uzaklık sıfır, iki uca uzaklık 5'er gramdır. Öğün payı o menünün günlük toplam KH miktarına göre hesaplanır. Sodyum miktarı plan dışı katkıyı içerir.
+
+![Kurgusal bir günlük menüde hedefler, sodyum toplamı ve üç öğünün KH payları](images/menu-review.png)
+
+Ortak aday bulunamadığında **Çelişen sodyum ve KH sınırlarını incele** bölümünü aç. Bu bölüm, diğer zorunlu sınırları sağlayan tam verili birleşimler arasında iki koşul da ayrı ayrı karşılanabiliyorsa görünür. Her satır farklı bir birleşim grubuna aittir. En yakın miktarlar birleştirilerek yeni bir menü oluşturulamaz. Aynı sayı açık sınırda elenirken kapalı sınırda geçebilir.
+
+![İki seçenekten biri KH alt sınırına ulaşamıyor, diğeri açık sodyum sınırına eşit](images/menu-conflict.png)
+
+**Birlikte ihlal edilen toplam KH sınırları** tablosunda aynı satırdaki koşulların tümünü kaçıran birleşimlerin sayısını görürsün. Bu birleşimler sodyum ve diğer zorunlu koşulları karşılar. Her birleşim bir kez sayılır. Beşten fazla grup varsa en sık görülen beş grup ve geri kalan birleşimlerin toplam sayısı gösterilir. Haftalık aramada tablo yalnızca aday bulunamayan ilk güne aittir.
+
+[Üç öğünlü örnekte](menu-carbs.md#tekrar-hesaplanabilir-deneme) öğle porsiyonu 40 g olduğunda öğünde 4 g ve gün içinde 34 g toplam KH vardır. İki alt sınır da kaçırılır. Porsiyon 75 g olduğunda öğünde 7,5 g ve gün içinde 37,5 g toplam KH vardır. Yalnız öğün alt sınırı kaçırıldığı için bu birleşim ilk tabloda görünür.
+
+![Kurgusal örnekte tek sınır ihlalleri ile günlük ve öğünlük KH sınırlarının birlikte ihlali](images/menu-kh-overlap.png)
+
+Bu [kurgusal örneklerin hesaplarını](menu-carbs.md#birleşik-denetim-örnekleri) ayrıca inceleyebilirsin. Açıklamalar arama önizlemesine aittir. Hedefleri değiştirmek yeniden onay gerektirir. Kaynak beyanları ve seçim gerekçeleri plan arşivine veya PDF'ye yazılmaz.
+
 ### Çiğ alım ve paket hesabı
 
 1. Haftalık önizlemede veya arşivden açtığın haftada **Haftalık alışveriş listesi** bölümünü genişlet. Malzemeyi seçip FDC numarasını, kaynağı ve hazırlama biçimini kontrol et. **Satın alma hesabı** bölümünü aç.
@@ -280,6 +318,14 @@ Bütçe girdiğinde fiyatı eksik malzemeleri listede görebilirsin. Bir fiyat d
 
 Tek bir günde uygun aday yoksa önce o tarihin hedeflerini, öğün sınırlarını ve elenen seçenekleri incele. Her gün için aday bulunsa da yedi farklı içerik aynı haftaya yerleşemeyebilir. Uyarıda **Hafta geneli** veya birlikte kontrol edilen tarihler ve tekrar denetimi için seçtiğin öğün görünür.
 
+![Üç akşam seçeneğinin ikişer günlük sınırla altı günü karşılayabildiği örnek](images/week-conflict.png)
+
+**İlk satır** tablosunu okurken önce besin veya tarifin hangi tarihlerde bulunduğuna bak. **İçerik** o satırla başlayan farklı günlük menülerin sayısıdır. **En çok** sütununda aynı seçeneğin kaç gün kullanılabileceğine ilişkin üst sınır görünür. Dört farklı içerikte alabalık olsa bile haftalık sınır iki günse alabalık en çok iki gün kullanılabilir. İki seçenek aynı tarihe denk gelebilir. Sütunu toplamak tek başına haftanın kurulabildiğini göstermez.
+
+**Günlük içerik sayıları** bölümünde bir tarihi seçerek o tarihin hedeflerini aç. Diğer düğmelerle tekrar denetiminin yapıldığı öğüne, tekrar sınırına veya ilgili öğünün seçeneklerine dön. Bu bağlantılar ayarları ve onayları korur. Bir koşulu değiştirirsen yeniden kontrol edip onayla.
+
+Yenilemede korunacak günlerde yalnız mevcut içerik, değişecek günlerde mevcut içerik dışındaki seçenekler sayılır. Bir günün yeni içerik sayısı sıfırsa **gününü haftada aç** düğmesi o günü seçer. Tarihi korumak istersen **Bu günü sabit tut** kutusunu kendin işaretle. Ardından diğer serbest günleri yenileyebilirsin.
+
 | Uyarıdaki durum | Neyi kontrol edebilirsin? |
 |---|---|
 | İki tarih için tek içerik var | İki günün özel hedeflerini ve izinli seçenekleri karşılaştır. Aynı menünün farklı gramajları tek içerik sayılır. |
@@ -301,6 +347,23 @@ Mevcut menü sayımın dışındadır. Her farklı günlük içerik ilk karşıl
 
 ![Kurgusal haftada 7 Ocak için üç seçenek, değişen öğün satırları ve hedef farkları](images/week-day-options.png)
 
+### Bir gün tek başına değişemiyorsa
+
+**Bu günün alternatiflerini incele → Hangi günler engel oluyor?** yolunu izle. Üstteki sayımda her içerik yalnız ilk engelinde sayılır. Tabloda aynı içerik için birden fazla engel görebilirsin. Örneğin 2 Ocak için önerilen bir içerik hem 5 Ocak'ta kullanılmış hem de ilk satırındaki alabalık 3 Ocak'ta yer almış olabilir.
+
+**Örnekte değişenler** grubun günlük sıralamada en önde gelen örneğini açar. Mevcut güne göre besini veya tarifi değişen satırlar, yeni net gramlarıyla gösterilir. Yalnız miktarı değişen satırlar bu özette yer almaz. Sabit tarihler ayrıca işaretlenir.
+
+![2 Ocak için günlük içerik ve komşu gün engelleri](images/week-blocked.png)
+
+Tek günlük uygun seçenek sayısı sıfırsa uygulama diğer serbest tarihlerle karşılıklı içerik değişimini de kontrol eder. İki içerik de gideceği tarihin koşullarını karşılamalıdır. İlk satırlar değiştiğinde haftalık sınır ve komşu günler tekrar kontrol edilir. Bu arama mevcut iki içeriği kullanır. Daha geniş bir değişiklik için **Serbest günleri yenile** seçeneği ayrı çalışır.
+
+1. **İki günün içeriğini değiştir** bölümünde bir tarih seç. Seçilen günün günlük sırasına göre ilk üç uygun tarih gösterilir. İki günün hedefleri kendi tarihlerinde kalır. Yeni gramlar her tarihin kendi adaylarından gelir.
+2. Her tarihin değişen satırlarını ve toplamlarını incele. **Haftalık alışverişe etkisi** iki değişikliği birlikte hesaplar. Aynı besinler hafta içinde yer değiştirse bile toplam miktarlar değişebilir.
+3. **İki günü haftada değiştir** ile iki tarihi birlikte önizlemeye al. Diğer beş gün korunur. **Seçenekleri kapat** ile seçim yapmadan dönebilirsin. **Yalnız bu günü yenile** iki günü değiştirmez.
+4. **Son yenilemeyi geri al** ve **Yenilemeyi yinele** iki tarihe birlikte uygulanır. Tarihlerden birini sonradan sabitlediysen önce o günü serbest bırak. Arşive kayıt ayrı bir işlemdir.
+
+![2 Ocak ve 4 Ocak için porsiyonlar ve günlük hedef farkları](images/week-swap.png)
+
 ### Seçmeden önce alışveriş farkını inceleme
 
 **Bu günün alternatiflerini incele** bölümünde bir seçenek seç ve **Haftalık alışverişe etkisi** satırını aç. Tablo mevcut haftayla bu seçeneğin kullanıldığı haftayı karşılaştırır. Eklenen, çıkarılan veya miktarı değişen malzemeler görünür. Aynı kaynaktaki ve aynı hazırlama biçimindeki doğrudan besinler ve tarif malzemeleri birlikte toplanır. İlk iki miktar aynı görünüyorsa tam kesirleri karşılaştır.
@@ -321,11 +384,26 @@ Bir gün seçip **Bu günün alternatiflerini incele → Haftalık maliyetleri k
 
 **Tutar** sütunu yedi günün tamamını kapsar. Örneğin 12/13 fiyatlıysa ara toplam yalnızca fiyatı bilinen 12 malzemeyi içerir. Bu tutar bütçeyi geçiyorsa en az ne kadar aştığını görebilirsin. Ara toplam bütçeye eşit veya daha düşükse kalan malzemenin fiyatı girilene kadar bütçeye uygunluk belirsizdir.
 
-**Eksik fiyatları incele** bölümünde mevcut hafta ile seçili alternatifin eksiklerini görebilirsin. **Hesaba git** ilgili hazırlama biçiminin formunda ilk boş alana götürür. Hesabı tamamladıktan sonra alternatifleri yeniden aç. Yalnızca yeni seçenekte bulunan bir ürüne fiyat girmek için önce seçeneği haftaya alman gerekir. Hafta değiştiğinde veya seçim geri alındığında bütçe, ölçümler ve fiyatlar temizlenir.
+**Eksik fiyatları incele** bölümünde mevcut hafta ile seçili alternatifin eksiklerini görebilirsin. Önce mevcut haftadaki ürünlerin hesabını tamamla. **Hesaba git** ilgili hazırlama biçiminin formunda ilk boş alana götürür. Hesap değişince gün alternatifleri kapanır. Yeniden açtığında güncel tutarları görürsün.
 
 Kurgusal örnekte 13 malzemenin tamamı fiyatlandırıldı. Mevcut hafta 1.168,45 TL tutuyor. İlk seçenek maliyeti 11,95 TL azaltarak 1.156,50 TL bütçeye tam olarak uyuyor. Tabloda ikinci seçeneği incelemek mevcut haftanın tutarını değiştirmiyor.
 
 ![Mevcut haftanın ve üç gün alternatifinin aynı bütçeyle karşılaştırılması](images/week-budget-options.png)
+
+#### Yalnız seçenekteki ürünü fiyatlandırma
+
+1. **Eksik fiyatları incele** bölümünde **Yalnız seçenekte** yazan ürünün FDC numarasını ve hazırlama biçimini kontrol et. **Seçenek için hesapla** düğmesini kullan.
+2. Çiğ örnek ağırlığını, hazır net miktarı ve ölçüm dayanağını gir. Paket sayısını görmek için ambalaj hariç paket gramını da belirt. Fiyatı biliyorsan **Paket fiyatı ekle** ile tutarı, tarihi, bölgeyi ve kaynağı gir. Bilinmeyen fiyatı boş bırakmak için kutuyu işaretleme. Sıfır ücret alınmadığı anlamına gelir.
+3. **Karşılaştırmayı güncelle** ile sonucu incele. Aynı ürün ve hazırlama biçimini kullanan açık seçeneklerin her biri kendi haftalık miktarıyla hesaplanır. Mevcut haftanın listesi ve aday sırası korunur.
+4. **Seçenek hesabını düzenle** ile bilgileri değiştirebilir veya hesabı kaldırabilirsin. **Düzenlemeyi iptal et** son hesaplanan tutara döner. Seçenekleri kapatmak, günü değiştirmek veya mevcut haftanın ölçümünü güncellemek yeni ürün hesaplarını temizler. **Bu seçeneği haftaya al** ile hafta değişir. Bütçe, ölçüm ve fiyatlar yeni listeye ya da arşive aktarılmaz. Geri alma bu girdileri geri getirmez.
+
+#### Tek fiyat eksikken bütçe
+
+Haftalık bütçeden bilinen ara toplam çıkarılır. Yalnız bir malzemenin fiyatı eksikse ve paket sayısı biliniyorsa kalan kuruş, paket sayısına bölünür. Kuruş kesri atılır. Ara toplam bütçeyi aşmışsa sınır gösterilmez. Bu hesap fiyat alanını doldurmaz. Bütçeye uygunluk son fiyat girildiğinde değerlendirilir.
+
+Örneğin 44,11 TL bütçenin 20,00 TL'si diğer malzemelere ayrıldığında iki paket domates için 24,11 TL kalır. Paket başına en çok 12,05 TL ödenebilir. Bu tutarı girince haftalık toplam 44,10 TL olur ve bir kuruş kalır.
+
+![İlk seçenekte iki paket domates için hesaplanan fiyat sınırı ve fiyatı bilinmeyen haftanın ara toplamı](images/week-option-purchase.png)
 
 ### Yenilemeyi karşılaştırma ve geri alma
 

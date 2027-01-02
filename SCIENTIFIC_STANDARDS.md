@@ -14,6 +14,8 @@ Kurgusal vakalar ve geçici SQLite dosyalarıyla yapılan testler, geçmiş plan
 
 ## Kural kabulü
 
+2 Ocak 2027 · [Otomatik menü kural ve kaynak envanteri](docs/menu-rules.md) aramada kullanılan eğitim koşullarını ve ayrı değerlendirme modüllerini gösterir. [Hipertansiyon doğrulama dosyası](docs/menu-sodium-validation.md) yazılım denetimini ve bağımsız inceleme için bekleyen kararları kaydeder. Yeni klinik eşik eklenmedi.
+
 - Her klinik eşik, risk uyarısı ve denklem için kaynak, sürüm, sayfa veya tablo, DOI/PMID ya da URL, kontrol tarihi, hedef nüfus, dışlamalar, birim ve karşılaştırma işaretini kaydet. Düzeltme yayınlarını kontrol et. Kaynaksız klinik eşik ekleme.
 - Konuya göre WHO, EFSA, ESPEN, ASPEN, ADA, KDIGO, NICE, TEMD, TÜBER, USDA, FAO/INFOODS, EuroFIR, ACSM, IOC ve ISSN yayınlarına öncelik ver. PubMed üzerinden özgün çalışmaya ve Cochrane derlemelerine başvur.
 - Ölçüm, kullanıcı beyanı, kaynakta bildirilen değer, hesap, tahmin ve varsayımı ayır. Kapsam dışı veya belirsiz girdilerde yorumun niçin durduğunu açıkla. Eşik kontrolünü yuvarlamadan yap.

@@ -1,10 +1,14 @@
+from csv import DictReader
 from dataclasses import replace
 from datetime import timedelta
 from decimal import Decimal as D
+from fractions import Fraction
+from pathlib import Path
 
 import pytest
 
 from app.engine.menu_search import Rule
+from app.engine.nutrient_totals import total
 from app.engine.targets import Target
 from app.services.menu_sodium import simulate
 from prototypes.sodium_menu import DAY, example, main
@@ -13,6 +17,68 @@ from prototypes.sodium_menu import DAY, example, main
 def run(**changes):
     request, exercise = example()
     return simulate(request, replace(exercise, **changes), day=DAY)
+
+
+def validation_cases():
+    path = Path(__file__).resolve().parents[1] / "docs" / "menu-sodium-validation.csv"
+    with path.open(encoding="utf-8", newline="") as stream:
+        cases = list(DictReader(stream, strict=True))
+    assert [c["ornek"] for c in cases] == [f"HT{i:02}" for i in range(1, 17)]
+    return cases
+
+
+@pytest.mark.parametrize("row", validation_cases(), ids=lambda row: row["ornek"])
+def test_s56_reference_decision_and_exact_amounts(row):
+    # Check the frozen worksheet independently, before exercising the production path.
+    salt, nutrient = row["dis_tuz_g"], row["na_mg_100g"]
+    sign, limit = row["isaret"], Fraction(row["sinir_mg"])
+    assert sign in ("<", "<=")
+    outside = Fraction(salt) * 2000 / 5 if salt else None
+    food = Fraction(nutrient) * Fraction(row["net_g"]) / 100 if nutrient else None
+    amount = None if food is None or outside is None else food + outside
+    for expected, value in (("dis_na_mg", outside), ("toplam_mg", amount)):
+        assert value == (Fraction(row[expected]) if row[expected] else None)
+    if outside is None or outside > limit or (outside == limit and sign == "<"):
+        decision = "dur"
+    elif amount is None:
+        decision = "eksik"
+    elif amount < limit or (amount == limit and sign == "<="):
+        decision = "gecer"
+    else:
+        decision = "elenir"
+    assert decision == row["karar"]
+
+    request, exercise = example()
+    entry = request.slots[0][0]
+    line, = entry.lines
+    sodium, = line.item.nutrients
+    sodium = replace(sodium, value=total([D(nutrient) if nutrient else None]))
+    line = replace(line, item=replace(line.item, nutrients=(sodium,)), quantity=D(row["net_g"]))
+    request = replace(request, slots=((replace(entry, lines=(line,)),),))
+    exercise = replace(exercise, extra_salt_g=salt, upper_mg=row["sinir_mg"], sign=sign)
+    if decision == "dur":
+        with pytest.raises(ValueError, match="standart tuz" if not salt else "tek başına"):
+            simulate(request, exercise, day=DAY)
+        return
+    result = simulate(request, exercise, day=DAY)
+    assert result.budget.outside_mg == outside
+    assert result.budget.food_limit_mg == limit - outside
+    assert result.menu.checked == 1
+    assert result.menu.incomplete == int(decision == "eksik")
+    assert result.menu.violations == int(decision == "elenir")
+    assert result.totals_mg == ((amount,) if decision == "gecer" else ())
+    assert len(result.menu.candidates) == int(decision == "gecer")
+    if result.menu.candidates:
+        assert result.menu.candidates[0].amounts == (food,)
+
+
+def test_sodium_source_matches_desktop_contract_before_search(monkeypatch):
+    source = "Ö" * 160
+    assert run(source=f" {source} ").source == source
+    monkeypatch.setattr("app.services.menu_sodium.preview", lambda *a, **kw: pytest.fail("started search"))
+    for invalid in (source + "a", "satır\niçi", "a\x00b", None, 42):
+        with pytest.raises(ValueError, match="1–160"):
+            run(source=invalid)
 
 
 def test_synthetic_day_and_external_salt(capsys):

@@ -4,13 +4,15 @@ import {decimal, labels, summaryNumber} from './menuNumbers'
 
 export type RankReason = {kind:'target',code:string} | {kind:'matches'|'preferredRepeats'|'repeats'|'tie'}
 
-function explain(reason:RankReason) {
+export function explain(reason:RankReason, weekly=false) {
   switch (reason.kind) {
     case 'target': return 'İlk fark '+labels[reason.code]+' hedefinde. İlk alternatif bu hedefe daha yakın.'
     case 'matches': return 'İlk alternatif daha fazla besin tercihini karşılıyor.'
     case 'preferredRepeats': return 'İlk alternatif, öğünü belirtilen besinleri başka öğünlerde daha az tekrarlıyor.'
     case 'repeats': return 'İlk alternatifte öğünler arasında daha az tekrar var.'
-    case 'tie': return 'Hedef uzaklıkları, tercih ve tekrar sayıları ilk alternatifle aynı. Eşitlikte içerik çeşitliliği ve sabit içerik sırası kullanılır.'
+    case 'tie': return weekly
+      ? 'Hedef uzaklıkları ve tercih ölçütleri aynı. Eşitliği sabit içerik sırası belirledi.'
+      : 'Hedef uzaklıkları, tercih ve tekrar sayıları ilk alternatifle aynı. Eşitlikte içerik çeşitliliği ve sabit içerik sırası kullanılır.'
   }
 }
 

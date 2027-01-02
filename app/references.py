@@ -30,6 +30,15 @@ def build_registry(rows):
 
 SOURCES = build_registry([
     dict(
+        id="who_sodium_guideline",
+        title="Guideline: Sodium Intake for Adults and Children, Recommendations and remarks",
+        author="WHO",
+        year=2012,
+        kind="guideline",
+        url="https://www.ncbi.nlm.nih.gov/sites/books/NBK133292/",
+        checked="2027-01-02",
+    ),
+    dict(
         id="cdc_bmi",
         title="Adult BMI Categories",
         author="CDC",
@@ -180,6 +189,7 @@ LINKS = {
     "aspen": "https://pubmed.ncbi.nlm.nih.gov/34784064/",
     "fever": "https://pubmed.ncbi.nlm.nih.gov/3621073/",
     "stress_review": "https://pubmed.ncbi.nlm.nih.gov/38794690/",
+    "usda_foundation": "https://fdc.nal.usda.gov/Foundation_Foods_Documentation/",
     "usda_sr": "https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_sr_legacy_food_csv_2018-04.zip",
 }
 

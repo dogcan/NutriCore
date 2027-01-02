@@ -10,7 +10,8 @@ from app.engine.optimization import parse
 from app.services import workspace
 from app.services.desktop_plan import target_decimal
 from app.services.menu_daily import UNITS
-from app.services.menu_week import WeekConflict, dated_week, day_replacements, shared_week
+from app.services.menu_preview import DISPLAY_LIMIT
+from app.services.menu_week import WeekConflict, conflict_coverage, dated_week, replacement_review, shared_week
 
 
 def ingredient_names(db, entries):
@@ -89,15 +90,18 @@ def purchase(days, basis):
 
 
 def _measurements(bases, shopping):
-    if not isinstance(bases, list) or len(bases) > len(shopping):
+    return _read_bases(bases, {(row["fdc"], row["source"]) for row in shopping})
+
+
+def _read_bases(bases, allowed):
+    if not isinstance(bases, list) or len(bases) > len(allowed):
         raise ValueError("Haftalık satın alma ölçümlerini kontrol et.")
-    current = {(row["fdc"], row["source"]) for row in shopping}
     conversions, prices = {}, {}
     for basis in bases:
         conversion = _conversion(basis)
         key = conversion.fdc, conversion.source
-        if key not in current or key in conversions:
-            raise ValueError("Her ölçüm haftadaki tek bir malzeme ve hazırlama biçimine ait olmalı.")
+        if key not in allowed or key in conversions:
+            raise ValueError("Her ölçüm ilgili listedeki tek bir malzeme ve hazırlama biçimine ait olmalı.")
         conversions[key] = conversion
         if "price" in basis:
             price = _package_price(basis["price"], 1 if conversion.package_g else None)
@@ -128,7 +132,10 @@ def _week_cost(quantities, prices, names, labels):
             known += item.packages * prices[key]
         else:
             fdc, source = key
-            missing.append(dict(fdc=fdc, source=source, name=labels.get(fdc, names[key])))
+            row = dict(fdc=fdc, source=source, name=labels.get(fdc, names[key]))
+            if item.packages is not None:
+                row["packages"] = str(item.packages)
+            missing.append(row)
     return dict(count=len(quantities), missing=missing, knownCents=str(known),
                 totalCents=None if missing else str(known))
 
@@ -194,6 +201,34 @@ def archived(batch):
     return dict(days=days, shopping=_shopping(snapshots, names, {}))
 
 
+def _identity(item, labels):
+    if item.fdc:
+        return dict(fdc=item.fdc, name=labels.get(item.fdc, item.label.split(" • FDC ")[0]))
+    return dict(recipe=item.recipe_id, revision=item.recipe_revision, name=item.label)
+
+
+def _blocked_options(pool, current, main, blocks, dates, labels, control):
+    """Show the first example of each group without creating a selectable candidate."""
+    def describe(line):
+        return dict(**_identity(line.item, labels), grams=target_decimal(line.grams))
+
+    rows = []
+    for block in blocks:
+        control.check()
+        example = pool[block.position]
+        changes = []
+        for before, after in zip(pool[current].entries, example.entries, strict=True):
+            for i, (old, new) in enumerate(zip(before.lines, after.lines, strict=True), 1):
+                if (old.item.fdc, old.item.recipe_id) != (new.item.fdc, new.item.recipe_id):
+                    changes.append(dict(meal=after.name, row=i, line=describe(new)))
+        rows.append(dict(rank=block.position+1, count=block.count, changes=changes, exchange=block.exchange,
+                         line=describe(example.entries[main].lines[0]),
+                         used=dates[block.used].isoformat() if block.used is not None else None,
+                         adjacent=[dates[d].isoformat() for d in block.adjacent],
+                         limit=[dates[d].isoformat() for d in block.limit]))
+    return rows
+
+
 def generate(payload, results, render, digest, names, labels, control):
     dates = [date.fromisoformat(day) for day in results]
     pools = [r.candidates for r in results.values()]
@@ -221,12 +256,28 @@ def generate(payload, results, render, digest, names, labels, control):
         return f"{affected} · {payload['meals'][main]['name']} · {conflict}"
 
     options = dict(max_repeats=payload["scenario"].get("maxRepeats", 4), control=control)
+
+    def report(conflict, fixed=None, hint=""):
+        days, distinct, rows, ceiling = conflict_coverage(
+            conflict, pools, main, previous=previous, held=fixed, **options)
+        scope = [dict(date=dates[d].isoformat(), distinct=n, fixed=fixed is not None and d in fixed)
+                 for d, n in days]
+        mains = []
+        for item, positions, count, bound in rows[:7]:
+            mains.append(dict(**_identity(item, labels), dates=[dates[d].isoformat() for d in positions],
+                              distinct=count, ceiling=bound))
+        control.check()
+        return dict(kind=conflict.kind, message=str(conflict)+hint, days=scope, distinct=distinct,
+                    mains=mains, omitted=len(rows)-len(mains), ceiling=ceiling)
+
     try:
         if shared:
             order = shared_week(pools[0], main, previous=previous, **options)
         else:
             order = dated_week(pools, main, previous=previous, **options)
     except WeekConflict as exc:
+        if payload.get("explainWeek") is True:
+            return dict(weekConflict=report(exc))
         raise ValueError(explain(exc)) from exc
 
     def build(indices):
@@ -244,35 +295,78 @@ def generate(payload, results, render, digest, names, labels, control):
     if week["token"] != payload.get("token"):
         raise ValueError("Haftalık önizleme veya katalog değişti. Haftayı yeniden oluştur.")
     if choosing:
-        positions, reasons = day_replacements(pools, order, index, main, **options)
+        explain_options = action == "menu_week_options" and payload.get("explainWeek") is True
+        picking_swap = action == "menu_week_pick" and "swapDate" in payload
+        pinned = frozenset(i for i, d in enumerate(results) if d in held)
+        positions, reasons, blocks, swaps = replacement_review(
+            pools, order, index, main, held=pinned, allow_swaps=explain_options or picking_swap, **options)
         day = dates[index].isoformat()
         bases = payload.get("bases", [])
         conversions, prices = _measurements(bases, week["shopping"])
         snapshots = [(d, pool[i].entries) for d, pool, i in zip(dates, pools, order, strict=True)]
         before = _quantities(snapshots, conversions)
         current_cost = _week_cost(before, prices, names, labels)
-        alternatives = []
-        for position in positions:
+        extra_bases = payload.get("extraBases", [])
+        if extra_bases != []:
+            # Only the displayed replacements can introduce new ingredients.
+            # The six unchanged dates already belong to the current shopping list.
+            additions = ingredients((dates[index], pools[index][p].entries) for p in positions)
+            allowed = {(item.fdc, item.source) for item in additions} - before.keys()
+            try:
+                extra, extra_prices = _read_bases(extra_bases, allowed)
+            except ValueError as exc:
+                if action == "menu_week_options":
+                    return dict(error=str(exc), code="MENU_MEASUREMENT")
+                raise
+            conversions += extra
+            prices.update(extra_prices)
+        alternatives, exchanges = [], []
+        trials = [(p, None) for p in positions] + [(s.position, s) for s in swaps[:DISPLAY_LIMIT]]
+        for position, swap in trials:
             control.check()
             replacement = pools[index][position]
             candidate = render(replacement, results[day].request, day)
-            snapshots[index] = dates[index], replacement.entries
-            after = _quantities(snapshots, conversions)
+            proposed = snapshots.copy()
+            proposed[index] = dates[index], replacement.entries
+            partner = None
+            if swap:
+                other_day = dates[swap.other].isoformat()
+                other = pools[swap.other][swap.other_position]
+                proposed[swap.other] = dates[swap.other], other.entries
+                partner = dict(rank=swap.other_position+1, candidate=dict(
+                    render(other, results[other_day].request, other_day), date=other_day))
+            after = _quantities(proposed, conversions)
             impact = _shopping_impact(before, after, prices, names, labels)
             cost = _week_cost(after, prices, names, labels)
             # Bind the displayed option to the exact week and date, even across shared pools.
-            key = digest(["replacement", week["token"], day, position, candidate, bases, impact, current_cost, cost])
-            if action == "menu_week_pick" and key == payload.get("option"):
+            review = [week["token"], day, position, candidate, bases, extra_bases, impact, current_cost, cost]
+            key = (digest(["swap", *review, partner, sorted(held)]) if swap
+                   else digest(["replacement", *review]))
+            if action == "menu_week_pick" and key == payload.get("option") and picking_swap == bool(swap):
                 updated = order.copy()
                 updated[index] = position
+                if swap:
+                    if payload["swapDate"] != other_day:
+                        raise ValueError("İkinci tarih değişti. Seçenekleri yeniden incele.")
+                    updated[swap.other] = swap.other_position
+                    return dict(build(updated), notice=f"{day} ve {other_day} içerikleri yer değiştirdi. "
+                                "Alışveriş listesi güncellendi. Diğer beş gün korundu.")
                 return dict(build(updated), notice=f"{day} ve alışveriş listesi güncellendi. Diğer altı gün korundu.")
-            alternatives.append(dict(key=key, rank=position + 1, candidate=dict(candidate, date=day),
-                                     impact=impact, cost=cost))
+            option = dict(key=key, rank=position+1, candidate=dict(candidate, date=day), impact=impact, cost=cost)
+            if partner:
+                exchanges.append(dict(option, partner=partner))
+            else:
+                alternatives.append(option)
         control.check()
         if action == "menu_week_pick":
             raise ValueError("Seçenek değişti. Bu günün alternatiflerini yeniden incele.")
-        return dict(date=day, currentRank=order[index] + 1, counts=reasons, currentCost=current_cost,
-                    alternatives=alternatives)
+        response = dict(date=day, currentRank=order[index] + 1, counts=reasons, currentCost=current_cost,
+                        alternatives=alternatives)
+        if explain_options:
+            blocked = _blocked_options(pools[index], order[index], main, blocks, dates, labels, control)
+            response.update(blocked=blocked, meal=payload["meals"][main]["name"],
+                            swaps=exchanges, swapCount=len(swaps))
+        return response
     if action == "menu_week_purchase":
         days = ((d, pool[i].entries) for d, pool, i in zip(dates, pools, order, strict=True))
         result = purchase(days, payload.get("basis"))
@@ -298,11 +392,13 @@ def generate(payload, results, render, digest, names, labels, control):
         updated = dated_week(pools, main, previous=order, held=fixed, require_change=True, **options)
     except WeekConflict as exc:
         control.check()
-        detail = explain(exc)
-        if len(fixed) < 6 and len(exc.days) == 1:
-            detail += " Bu günü sabitleyip diğer günleri yenilemeyi deneyebilirsin."
+        hint = (" Bu günü sabitleyip diğer günleri yenilemeyi deneyebilirsin."
+                if len(fixed) < 6 and len(exc.days) == 1 else "")
         reason = "Diğer altı güne uyan yeni içerik yok." if single else "Serbest günlerin tümü birlikte değiştirilemedi."
-        return dict(week, notice=f"{reason} Hafta korundu. {detail}")
+        notice = f"{reason} Hafta korundu."
+        if payload.get("explainWeek") is True:
+            return dict(week, weekConflict=report(exc, fixed, hint), notice=notice)
+        return dict(week, notice=f"{notice} {explain(exc)}{hint}")
     notice = ("Seçilen gün ve alışveriş listesi yenilendi. Diğer altı gün korundu." if single else
               f"{7-len(fixed)} gün yenilendi. Alışveriş listesi yeniden hesaplandı.")
     return dict(build(updated), notice=notice)

@@ -41,7 +41,8 @@ function LimitTable({meals,limits,editLimit,day}:{
     <tbody>{meals.map((meal,i)=><tr key={meal.id}>
       <th scope="row" className="wrap-anywhere">{meal.at} · {meal.name}</th>
       {(['low','high'] as const).map(side=><td key={side}>
-        <input inputMode="decimal" aria-label={(day?day+' ':'')+`${i+1}. öğün KH ${side==='low'?'alt':'üst'} sınırı`}
+        <input data-menu-field={day && day+'/carb_total:'+side+':'+(i+1)}
+          inputMode="decimal" aria-label={(day?day+' ':'')+`${i+1}. öğün KH ${side==='low'?'alt':'üst'} sınırı`}
           value={limits[i]?.[side] ?? ''} onChange={e=>editLimit(i,side,e.target.value)}/>
       </td>)}
     </tr>)}</tbody>

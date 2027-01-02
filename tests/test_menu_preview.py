@@ -40,6 +40,58 @@ def test_distinct_menus_keep_best_portion_and_limit_to_three():
     assert confirm(result, req, 1, confirmed=True) == req.slots[0][4:5]
 
 
+def test_carb_overlap_summary_limits_detail_but_preserves_all_counts():
+    from app.services.menu_review import carb_overlaps
+
+    def meal(index, code, value):
+        nutrient = Nutrient("carb_total", "KH", "g", total([D(value)]))
+        item = Item(code, D(100), (nutrient,), fdc=code, source="v1")
+        return Entry(str(index), f"{index+8:02}:00", (Line(item, D(100)),))
+
+    slots = tuple(tuple(meal(i, code, int(code == "a")) for code in ("abc" if i == 4 else "ab"))
+                  for i in range(1, 5))
+    bounds = tuple(Rule(str(i), "carb_total", "g", ">=", D(1), i) for i in range(1, 5))
+    req = Request("client", "case", "catalog", "rules", slots, bounds,
+                  frozenset((code, "v1") for code in "abc"), frozenset())
+    result = preview(req)
+    summary = carb_overlaps(result)
+    # Seven sets including meal 4 have two combinations each. Four sets
+    # without meal 4 have one each. The editor shows the five largest sets.
+    assert len(result.rule_overlaps) == 11
+    assert [group["count"] for group in summary["groups"]] == [2] * 5
+    assert summary["remaining"] == 8
+    assert all(group["bounds"][-1]["meal"] == 4 for group in summary["groups"])
+
+
+def test_empty_search_caps_examples_without_losing_options_or_days():
+    from app.services.menu_limits import failed_options
+
+    # Seven different subsets of missed minima. The first subset occurs twice.
+    options = []
+    for i, mask in enumerate([1, 2, 3, 4, 5, 6, 7, 1]):
+        nutrients = tuple(Nutrient(code, code, "g", total([D(0 if mask & bit else 1)]))
+                          for code, bit in (("protein", 1), ("carb_total", 2), ("fat", 4)))
+        item = Item(str(i), D(100), nutrients, fdc=str(i), source="v1")
+        options.append(Entry("Test", "08:00", (Line(item, D(100)),)))
+    for meal in (None, 1):
+        rules = tuple(Rule(n.code, n.code, n.unit, ">=", D(1), meal) for n in nutrients)
+        result = preview(replace(request(*options), rules=rules, targets=()))
+        assert not result.candidates
+        report = failed_options(result, set(), {}, {}, SearchControl())["elimination"]
+        if meal:
+            assert (report["mealRejected"], report["dailyRejected"]) == (8, 0)
+            row, = report["meals"]
+            assert [g["count"] for g in row["groups"]] == [2, 1, 1]
+            assert row["remaining"] == 4
+        else:
+            assert (report["mealRejected"], report["dailyRejected"]) == (0, 8)
+            assert [g["count"] for g in report["dailyGroups"]] == [2, 1, 1, 1, 1]
+            assert report["remaining"] == 2
+            assert all(b["low"] == b["high"] == "0" for g in report["dailyGroups"] for b in g["bounds"])
+        with pytest.raises(CancelledError):
+            failed_options(result, set(), {}, {}, SearchControl(cancelled=lambda: True))
+
+
 def variety_request(first, second, **kwargs):
     req = request(*(option(code, 3) for code in sorted(set(first+second))))
     items = {e.lines[0].item.fdc: e for e in req.slots[0]}

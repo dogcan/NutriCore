@@ -41,3 +41,52 @@ Uygulama öncesi kurgusal beklentiler
 | H3 | Son günün tek seçeneği 10 g ve sınırı en çok 9,9999 g | Son gün belirtilir. Kısmi hafta veya alışveriş listesi üretilmez. |
 | H4 | Yalnız bir günün kaynağı, kilitli öğün sınırı veya vaka sürümü değişir | Eski seçim diğer günlere de uygulanamaz. Yenileme, alım hesabı ve kayıt yeniden denetlenir. |
 | H5 | Haftayı sakla, ardından arşivden aç | Günlük karşılaştırma hedefleri korunur. Kurgusal profil, öğün sınırları ve kaynak aktarılmaz. |
+
+## Birleşik denetim örnekleri
+
+**S57–S60 · 2 Ocak 2027** · [KH-01–04, NA-02–03 ve BİR-01 v1](menu-rules.md#profil-kartları) · [Editör ekranları](desktop.md#menü-seçim-gerekçeleri)
+
+Bu örnekler hesap ve karar denetimi içindir. Tüm sınırlar kurgusaldır. Beslenme yeterliliği veya kişisel tedavi hedefi değerlendirilmez. Kaynak, kapsam, tarih, öğün sırası ve iki beyanın onayı için [B1–B4](automatic-menu.md#1-ocak-2027--s37-aynı-adayda-sodyum-ve-toplam-kh) geçerlidir.
+
+### Tekrar hesaplanabilir deneme
+
+İlk ve son öğünlerin her biri 500 mg sodyum içerir. Toplam KH katkıları sırasıyla 0 ve 30 g'dır. İkinci öğündeki kurgusal besinin 100 gramında 10 g toplam KH ve 500 mg sodyum bulunur. İkinci öğün miktarı için 40, 75, 80, 90, 100, 101, 150 ve 200 g seçeneklerini ayrı ayrı dene.
+
+1. İkinci öğün miktarı x g ise bu öğünde x / 10 g, gün boyunca 30 + x / 10 g toplam KH bulunur. İkinci öğünün payı yüzde olarak 100 × x / (300 + x) olur.
+2. Günlük 35–45 g, ilk öğün en çok 0 g, ikinci öğün 8–10 g, son öğün en az 25 g koşullarını denetle. İkinci öğün için 80, 90 ve 100 g seçenekleri tüm KH sınırlarını sağlar.
+3. Günlük sodyumu 1000 + 5 × x + dış katkı olarak hesapla. Dış katkı 0 veya 500 mg. Her iki durumda dört ayrı üst sınırı hem açık hem kapalı uçla dene.
+4. Birleşimleri içerik sıralamasından önce say. Birden çok KH koşulunu ihlal eden aynı birleşim, ilgili sütuna bir defa girer.
+
+| Dış katkı (mg) | Günlük sınır (mg) | Geçen | Yalnız sodyum ihlali | Yalnız KH ihlali | İki ihlal türü |
+|---|---|---:|---:|---:|---:|
+| 0 | < 1400 | 0 | 3 | 2 | 3 |
+| 0 | < 1500 | 2 | 1 | 2 | 3 |
+| 0 | < 1900 | 3 | 0 | 4 | 1 |
+| 0 | < 2000 | 3 | 0 | 4 | 1 |
+| 0 | ≤ 1400 | 1 | 2 | 2 | 3 |
+| 0 | ≤ 1500 | 3 | 0 | 2 | 3 |
+| 0 | ≤ 1900 | 3 | 0 | 4 | 1 |
+| 0 | ≤ 2000 | 3 | 0 | 5 | 0 |
+| 500 | < 1400 | 0 | 3 | 0 | 5 |
+| 500 | < 1500 | 0 | 3 | 0 | 5 |
+| 500 | < 1900 | 0 | 3 | 2 | 3 |
+| 500 | < 2000 | 2 | 1 | 2 | 3 |
+| 500 | ≤ 1400 | 0 | 3 | 0 | 5 |
+| 500 | ≤ 1500 | 0 | 3 | 0 | 5 |
+| 500 | ≤ 1900 | 1 | 2 | 2 | 3 |
+| 500 | ≤ 2000 | 3 | 0 | 2 | 3 |
+
+16 aramanın 10'unda ortak çözüm vardır. İkisinde iki koşul ayrı ayrı sağlanır. Dördünde en küçük porsiyon bile sodyum sınırını aşar. Yalnız ikinci grupta çelişki açıklaması beklenir. [Otomatik test](../tests/test_desktop_menu.py) 128 birleşimin sonuçlarını arama kodundan ayrı hesaplar. Bu taramada her arama için en fazla bir farklı içerik vardır.
+
+### Editörde iki porsiyon
+
+Geçici SR Legacy kataloğunda FDC 172688 için 32 veya 64 g, FDC 170287 için 100 g ve FDC 173424 için 50 g kullan. Sırayla öğünlerde en az 20 g, en çok 40 g, en çok 40 g ve günlük 20–80 g toplam KH koşullarını gir. Dış tuz 1,25 g, günlük sodyum sınırı 858,2 mg. Kontrol için önce açık, ardından kapalı sınır kullan.
+
+| İlk öğün | Toplam KH denetimi | Sodyum denetimi |
+|---|---|---|
+| 32 g | 13,6672 g ile kahvaltı alt sınırının 6,3328 g altında | Açık sınırı karşılar |
+| 64 g | 27,3344 + 18,58 + 0,56 = 46,4744 g. Öğün payları yaklaşık %58,82, %39,98 ve %1,20 | 358,2 + 500 = 858,2 mg. Açık uçta elenir, kapalı uçta geçer |
+
+Karar tam değerlerle verilir. [Python açıklaması](../app/services/menu_review.py) miktar veya uzaklığı altı ondalık basamakla kayıpsız yazamıyorsa kesir gösterir. Sıfır uzaklıkta açık uç ihlali ayrıca belirtilir. Farklı birimler toplanmaz. Kaynaklar, gün ve öğünler değiştiğinde eski sonuç uygulanamaz.
+
+**İnceleme durumu** · Teknik karşılaştırma Codex tarafından yürütüldü. A4 ve A5 için bağımsız klinik değerlendirme açık. Dış incelemede satır kimliği olarak dış katkıyı, işareti ve günlük sınırı birlikte kullan. Gözlenen ilk fark, karar, değerlendirici ve tarih ayrıca kaydedilmeli.

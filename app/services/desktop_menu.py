@@ -18,7 +18,9 @@ from app.engine.daily import analyze_day
 from app.engine.menu_search import Rule, SearchControl
 from app.engine.optimization import FIELDS, parse
 from app.engine.targets import Target
-from app.services import desktop_week, menu_carbs, menu_choices, menu_gaps, menu_limits, menu_sodium, workspace
+from app.services import (
+    desktop_week, menu_carbs, menu_choices, menu_gaps, menu_limits, menu_review, menu_sodium, workspace,
+)
 from app.services.desktop_plan import build_entries, target_decimal, target_rows
 from app.services.menu_builder import Food, Pattern, resolve_slots
 from app.services.menu_daily import UNITS
@@ -234,13 +236,10 @@ def _sodium(fields, client, case, day, age):
                 "saltG", "upperMg", "sign", "source", "approved"}
     if not isinstance(fields, dict) or fields.keys() != required:
         raise ValueError("Günlük sodyum sınırını ve beyanları kontrol et.")
-    source = fields["source"]
-    if not isinstance(source, str) or not source.strip().isprintable() or not 1 <= len(source.strip()) <= 160:
-        raise ValueError("Sodyum sınırının kaynağını 1–160 yazdırılabilir karakterle belirt.")
     exercise = SodiumExercise(
         client=fields["client"], case=fields["case"], day=stamp(fields["date"]), age=age,
         scope=fields["scope"], eligible=fields["eligible"], exclusions_reviewed=fields["exclusions"],
-        matched=fields["approved"], approved=fields["approved"], source=source.strip(),
+        matched=fields["approved"], approved=fields["approved"], source=fields["source"],
         standard_salt=fields["saltConfirmed"], outside_only=fields["saltConfirmed"],
         extra_salt_g=fields["saltG"], upper_mg=fields["upperMg"], sign=fields["sign"])
     return menu_sodium.prepare(exercise, client=client, case=case, day=day)
@@ -501,6 +500,16 @@ def _generate(payload):
                                      exactFood=str(food), exactTotal=str(total))
                 if weekly:
                     row["sodiumLimit"] = _sodium_limit(check)
+        first = results[date].candidates[0]
+        row["review"] = menu_review.selection(daily, candidate, first, sodium[date] if sodium else None,
+                                             "carbs" in row)
+        if candidate is not first:
+            reason = ranking_reason(first, candidate, daily)
+            if weekly:
+                # The other rows are different dates, not competing alternatives.
+                row["review"]["againstDailyFirst"] = reason
+            else:
+                row["rankReason"] = reason
         return row
 
     # The Python process is short-lived. Check all inputs, including unselected
@@ -522,6 +531,8 @@ def _generate(payload):
         stats["failedDate"] = failed
     elif weekly:
         week = desktop_week.generate(payload, results, render, digest, names, LABELS, control)
+        if "weekConflict" in week and "candidates" not in week:
+            return week
         if len(cache) > 1:
             stats["dailyStats"] = {d: _stats(r, combined) for d, r in results.items()}
         return week if direct else dict(week, **stats)
@@ -529,27 +540,32 @@ def _generate(payload):
     if not weekly:
         for row, candidate in zip(candidates, result.candidates, strict=True):
             row["diversity"] = content_comparison(candidate, result.candidates[0])
-            if candidate is not result.candidates[0]:
-                row["rankReason"] = ranking_reason(result.candidates[0], candidate, request)
     if sodium:
         stats["sodium"] = _sodium_limit(sodium[failed])
     if "type2Carbs" in payload["scenario"]:
         stats["carbSource"] = payload["scenario"]["type2Carbs"]["source"].strip()
     if week_carbs and failed:
         stats["carbSource"] = week_carbs[failed]["source"].strip()
+    groups = stats.get("breakdown")
+    if not candidates and groups and not groups["passed"] and groups["sodiumOnly"] and groups["carbsOnly"]:
+        stats["profileConflict"] = menu_review.conflict(result, sodium[failed])
+        overlaps = menu_review.carb_overlaps(result)
+        if overlaps:
+            stats["carbOverlaps"] = overlaps
     if not candidates and "carbSource" in stats:
         target = next(t for t in request.targets if t.code == "carb_total")
         stats["carbTarget"] = dict(low=target_decimal(target.low), high=target_decimal(target.high))
         stats["carbBounds"] = menu_carbs.displayed_limits(request.rules, payload["meals"])
-    ranges = (menu_limits.available_ranges(request, removed, control)
-              if not candidates and result.checked and not applying else [])
+    stats["ranges"] = []
+    if not candidates and result.checked and not applying:
+        stats.update(menu_limits.failed_options(result, removed, LABELS, replacements, control))
     token = digest(candidates)
     control.check()
     if applying:
         if token != payload.get("token") or not 0 <= payload["index"] < len(candidates):
             raise ValueError("Önizleme veya katalog değişti. Adayları yeniden oluştur.")
         return {"meals": candidates[payload["index"]]["meals"]}
-    return dict(token=token, candidates=candidates, ranges=ranges, **stats,
+    return dict(token=token, candidates=candidates, **stats,
                 **menu_limits.failed_intervals(request.rules, result))
 
 

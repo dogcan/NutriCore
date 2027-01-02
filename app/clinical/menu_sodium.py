@@ -43,8 +43,10 @@ def budget(exercise, *, client, case, day):
     if (exercise.standard_salt is not True or exercise.outside_only is not True
             or not isinstance(exercise.extra_salt_g, str) or not exercise.extra_salt_g.strip()):
         raise ValueError("Yalnız plan dışında kalan standart tuz miktarını doğrula.")
-    if (exercise.approved is not True or not isinstance(exercise.source, str)
-            or not exercise.source.strip() or exercise.sign not in ("<", "<=")
+    source = exercise.source.strip() if isinstance(exercise.source, str) else ""
+    if not 1 <= len(source) <= 160 or not source.isprintable():
+        raise ValueError("Sodyum sınırının kaynağını 1–160 yazdırılabilir karakterle belirt.")
+    if (exercise.approved is not True or exercise.sign not in ("<", "<=")
             or not isinstance(exercise.upper_mg, str) or not exercise.upper_mg.strip()):
         raise ValueError("Kaynak, onay, karşılaştırma işareti ve kişisel sodyum sınırı gerekli.")
     _, fields = inputs(dict(profile="ht", age=exercise.age, scope=exercise.scope,

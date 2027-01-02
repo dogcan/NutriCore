@@ -74,6 +74,8 @@ NA-03 girdisi yalnız açık v3 vaka sürümü ve plan günü için beyan edilen
 
 ## A4 bağımsız inceleme durumu
 
+2 Ocak 2027 · [S55 kural envanteri](menu-rules.md) ve [S56 doğrulama dosyası](menu-sodium-validation.md) kaynak karşılaştırmasını, 16 sabit örneği, tarif ve editör denemelerini bir araya getirir. Aşağıdaki dış inceleme adımları için karar alanları S56 dosyasındadır.
+
 1 Ocak 2027 · S42 sırasında [S1–S7 örnekleri](#koddan-önce-belirlenen-örnekler) bellekte, kurgusal girdilerle önceden yazılmış beklentilere karşı çalıştırıldı. S1 ve S2 eşitlik ile sınıra yakın değeri, S3 boş beyanı, S4 eksik tarif katkısını, S5 birim hatasını, S6 çelişen kural kimliklerini ve S7 tarif katkısının tek kez sayılmasını doğruladı. Yedi örnekte de beklenen yazılım davranışı görüldü.
 
 [Masaüstü için ek test](../tests/test_desktop_menu.py) geçici katalogda iki öğünün dokuz birleşimini karşılaştırır. Beş birleşimde katkı bilinmez. Kalan dört toplam 2000, 2001, 2001 ve 2002 mg'dır. Kurgusal < 2001 mg sınırında yalnız tekrarlı gün kalır. ≤ 2001 mg sınırında iki tekrarsız gün de geçer. Çeşitlilik yalnız sınırı geçen adayları sıralar. İşaret değişince eski önizleme kullanılamaz.

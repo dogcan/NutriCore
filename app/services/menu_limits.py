@@ -1,9 +1,10 @@
 """Optional inclusive meal bounds for a fictional day in the desktop editor."""
 from decimal import Decimal
+from math import prod
 import re
 
 from app.engine.meal import analyze
-from app.engine.menu_search import Rule, intersect
+from app.engine.menu_search import OPERATORS, Rule, intersect
 from app.engine.optimization import FIELDS
 from app.services.desktop_plan import target_decimal
 from app.services.menu_daily import UNITS
@@ -108,22 +109,15 @@ def failed_intervals(rules, result):
                 multipleFailures=result.violations - sum(item.count for item in result.single_failures))
 
 
-def available_ranges(request, removed, control):
+def _extend(spans, meal, amounts):
+    for code, value in amounts.items():
+        if value is not None:
+            low, high = spans.get((meal, code), (value, value))
+            spans[meal, code] = min(low, value), max(high, value)
+
+
+def _ranges(request, spans):
     """Outer bounds for each nutrient separately, before enforcing other constraints."""
-    spans = {}
-    codes = {rule.code for rule in request.rules}
-    for i, slot in enumerate(request.slots, 1):
-        for j, entry in enumerate(slot, 1):
-            control.check()
-            if (i, j) in removed:
-                continue
-            for n in analyze(entry.lines).nutrients:
-                value = n.value.complete_amount
-                if n.code not in codes or value is None:
-                    continue
-                key = i, n.code
-                low, high = spans.get(key, (value, value))
-                spans[key] = min(low, value), max(high, value)
     result = []
     for rule in request.rules:
         positions = [rule.meal] if rule.meal else range(1, len(request.slots) + 1)
@@ -137,3 +131,77 @@ def available_ranges(request, removed, control):
                                low=target_decimal(low), high=target_decimal(high),
                                sign=rule.sign, limit=target_decimal(rule.limit)))
     return result
+
+
+def _bound(rule):
+    return dict(key=rule.key, code=rule.code, unit=rule.unit, sign=rule.sign,
+                limit=target_decimal(rule.limit))
+
+
+def _sample(entry, labels, replacement):
+    for index, line in enumerate(entry.lines):
+        item = line.item
+        name = (labels.get(item.fdc, item.label.removesuffix(f" • FDC {item.fdc}"))
+                if item.fdc else item.label.removesuffix(f" • {item.source}"))
+        yield dict(name=name, fdc=item.fdc, recipe=item.recipe_id, revision=item.recipe_revision,
+                   grams=target_decimal(line.grams), fixed=replacement is not None and replacement != index)
+
+
+def _examples(groups, labels, replacement):
+    # Show one real option per group. Never combine extrema of different options.
+    ordered = sorted(groups.items(), key=lambda pair: -pair[1][0])
+    examples = []
+    for failed, (count, entry, amounts) in ordered[:3]:
+        examples.append(dict(count=count, lines=list(_sample(entry, labels, replacement)),
+                             bounds=[dict(_bound(r), value=target_decimal(amounts[r.code])) for r in failed]))
+    return dict(groups=examples, remaining=sum(row[0] for _, row in ordered[3:]))
+
+
+def failed_options(result, removed, labels, replacements, control):
+    """Explain an empty preview using the same resolved options as the search."""
+    request = result.request
+    all_spans = {}
+    meals = []
+    daily = {r.key: r for r in request.rules if r.meal is None}
+    for i, (slot, summary) in enumerate(zip(request.slots, result.meal_options, strict=True), 1):
+        local = [r for r in request.rules if r.meal == i]
+        required = {r.code for r in request.rules if r.meal in (None, i)}
+        groups = {}
+        eligible = 0
+        for j, entry in enumerate(slot, 1):
+            control.check()
+            if (i, j) in removed:
+                continue
+            amounts = {n.code: n.value.complete_amount for n in analyze(entry.lines).nutrients
+                       if n.code in required}
+            _extend(all_spans, i, amounts)
+            if any(amounts.get(code) is None for code in required):
+                continue
+            failed = tuple(r for r in local if not OPERATORS[r.sign](amounts[r.code], r.limit))
+            if not failed:
+                eligible += 1
+                continue
+            count, sample, values = groups.get(failed, (0, entry, amounts))
+            if len(failed) == 1:
+                rule, = failed
+                # Larger is closer for a missed minimum, smaller for a missed maximum.
+                if OPERATORS[rule.sign](amounts[rule.code], values[rule.code]):
+                    sample, values = entry, amounts
+            groups[failed] = count + 1, sample, values
+        if eligible != summary.counts.unmatched or sum(row[0] for row in groups.values()) != summary.counts.outside:
+            raise ValueError("Öğün eleme sayıları doğrulanamadı.")
+        if groups or summary.counts.missing:
+            meals.append(dict(meal=i, eligible=eligible, missing=summary.counts.missing,
+                              **_examples(groups, labels, replacements.get(i - 1))))
+
+    # With no accepted day, every combination surviving local checks fails a daily rule.
+    total = prod(summary.counts.unmatched for summary in result.meal_options)
+    if total != sum(group.count for group in result.daily_failures):
+        raise ValueError("Günlük eleme sayıları doğrulanamadı.")
+    ordered = sorted(result.daily_failures, key=lambda group: -group.count)
+    days = [dict(count=group.count, bounds=[
+        dict(_bound(daily[key]), low=target_decimal(low), high=target_decimal(high))
+        for key, low, high in group.bounds]) for group in ordered[:5]]
+    report = dict(mealRejected=result.violations - total, dailyRejected=total, meals=meals,
+                  dailyGroups=days, remaining=sum(group.count for group in ordered[5:]))
+    return dict(ranges=_ranges(request, all_spans), elimination=report)

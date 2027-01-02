@@ -48,43 +48,155 @@ def _valid_mains(keys, limit):
             and max(Counter(keys).values()) <= limit)
 
 
-def day_replacements(pools, order, day, main, *, max_repeats, control=UNLIMITED):
-    """Classify the date's ranked pool with six positions of a validated week fixed."""
+@dataclass
+class ReplacementBlock:
+    position: int
+    used: int | None
+    adjacent: tuple[int, ...]
+    limit: tuple[int, ...]
+    count: int = 1
+    exchange: str | None = None
+
+
+@dataclass(frozen=True)
+class ContentSwap:
+    position: int
+    other: int
+    other_position: int
+
+
+def _content_swaps(pools, order, day, main, blocks, held, max_repeats, control):
+    """Match content in both directions. Each date supplies its own ranked portions."""
+    current = _signature(pools[day][order[day]])
+    mains = [_food(pool[i].entries[main].lines[0]) for pool, i in zip(pools, order, strict=True)]
+    swaps = []
+    for block in blocks:
+        other = block.used
+        if other is None:
+            continue
+        if other in held:
+            block.exchange = "held"
+            continue
+        block.exchange = "missing"
+        for i, candidate in enumerate(pools[other]):
+            control.check()
+            if _signature(candidate) != current:
+                continue
+            # The seven signatures are preserved, but the first line of a
+            # content can differ across dates. Validate both new first lines.
+            trial = mains.copy()
+            trial[day] = _food(pools[day][block.position].entries[main].lines[0])
+            trial[other] = _food(candidate.entries[main].lines[0])
+            if _valid_mains(trial, max_repeats):
+                block.exchange = "available"
+                swaps.append(ContentSwap(block.position, other, i))
+            else:
+                block.exchange = "repeat"
+            break  # The daily pool is unique by content.
+    return swaps
+
+
+def replacement_review(pools, order, day, main, *, max_repeats, control=UNLIMITED, held=frozenset(),
+                       allow_swaps=False):
+    """Classify a validated week. Keep first-failure counts and all overlapping blockers."""
     control.check()
     check_repeat_limit(max_repeats)
     if type(day) is not int or not 0 <= day < 7:
         raise ValueError("Haftadan bir gün seç.")
     other = {d: pool[i] for d, (pool, i) in enumerate(zip(pools, order, strict=True)) if d != day}
-    used = {_signature(c) for c in other.values()}
-    mains = {d: _food(c.entries[main].lines[0]) for d, c in other.items()}
-    neighbours = {key for d, key in mains.items() if abs(day - d) == 1}
-    counts = Counter(mains.values())
+    used = {_signature(c): d for d, c in other.items()}
+    occurrences = {}
+    for d, candidate in other.items():
+        key = _food(candidate.entries[main].lines[0])
+        occurrences.setdefault(key, []).append(d)
     reasons = dict(used=0, adjacent=0, limit=0, available=0)
     positions = []
+    blocks = {}
     for i, candidate in enumerate(pools[day]):
         control.check()
         if i == order[day]:
             continue
         key = _food(candidate.entries[main].lines[0])
-        if _signature(candidate) in used:
-            reasons["used"] += 1
-        elif key in neighbours:
-            reasons["adjacent"] += 1
-        elif counts[key] >= max_repeats:
-            reasons["limit"] += 1
-        else:
+        duplicate = used.get(_signature(candidate))
+        dates = occurrences.get(key, ())
+        adjacent = tuple(d for d in dates if abs(day - d) == 1)
+        limit = tuple(dates) if len(dates) >= max_repeats else ()
+        if duplicate is None and not adjacent and not limit:
             reasons["available"] += 1
             if len(positions) < DISPLAY_LIMIT:
                 positions.append(i)
+            continue
+        reason = "used" if duplicate is not None else "adjacent" if adjacent else "limit"
+        reasons[reason] += 1
+        group = duplicate, key
+        if group in blocks:
+            blocks[group].count += 1
+        else:
+            blocks[group] = ReplacementBlock(i, duplicate, adjacent, limit)
+    swaps = []
+    if allow_swaps and not positions and day not in held:
+        swaps = _content_swaps(pools, order, day, main, blocks.values(), held, max_repeats, control)
+    return positions, reasons, list(blocks.values()), swaps
+
+
+def day_replacements(pools, order, day, main, *, max_repeats, control=UNLIMITED):
+    """Single-day choices in daily rank order, excluding the current selection."""
+    positions, reasons, _, _ = replacement_review(pools, order, day, main, max_repeats=max_repeats, control=control)
     return positions, reasons
 
 
 class WeekConflict(ValueError):
     """A proven conflict for a subset of calendar positions."""
 
-    def __init__(self, days, message):
+    def __init__(self, days, kind, message):
         super().__init__(message)
         self.days = days
+        self.kind = kind
+
+
+def _eligible(day, i, held, previous):
+    # Pinned dates stay exactly as shown. Every other date must change.
+    return held is None or (day in held) == (i == previous[day])
+
+
+def _spaced(days):
+    """Maximum number of non-adjacent positions in calendar order."""
+    last, count = -2, 0
+    for day in days:
+        if day > last + 1:
+            last, count = day, count + 1
+    return count
+
+
+def conflict_coverage(conflict, pools, main, *, max_repeats, control, previous=None, held=None):
+    """Recount only the affected dates, before the solver's seven-per-key pruning."""
+    contents, groups, positions, items = set(), {}, {}, {}
+    dates = []
+    for day in conflict.days or range(7):
+        daily = set()
+        for i, candidate in enumerate(pools[day]):
+            control.check()
+            if not _eligible(day, i, held, previous):
+                continue
+            line = candidate.entries[main].lines[0]
+            key = _food(line)
+            signature = _signature(candidate)
+            items.setdefault(key, line.item)
+            groups.setdefault(key, set()).add(signature)
+            positions.setdefault(key, set()).add(day)
+            daily.add(signature)
+        contents.update(daily)
+        dates.append((day, len(daily)))
+
+    rows = []
+    for key, signatures in groups.items():
+        control.check()
+        days = sorted(positions[key])
+        bound = min(max_repeats, len(signatures), _spaced(days))
+        rows.append((items[key], days, len(signatures), bound))
+    # The same content can occur under two different first rows.
+    ceiling = min(len(dates), len(contents), sum(row[3] for row in rows))
+    return dates, len(contents), rows, ceiling
 
 
 def _week_conflict(choices, limit, control):
@@ -92,30 +204,29 @@ def _week_conflict(choices, limit, control):
     for size in range(1, 8):
         for days in combinations(range(7), size):
             control.check()
-            contents, by_main, spaced = set(), {}, {}
+            contents, by_main, positions = set(), {}, {}
             rows = ((d, sig, key) for d in days for _, sig, key in choices[d])
             for day, signature, key in rows:
                 contents.add(signature)
                 by_main.setdefault(key, set()).add(signature)
-                # Earliest-first picks the most non-adjacent dates for this key.
-                positions = spaced.setdefault(key, [])
-                if not positions or day > positions[-1] + 1:
-                    positions.append(day)
+                dates = positions.setdefault(key, [])
+                if not dates or day != dates[-1]:
+                    dates.append(day)
                 # Each key contributes at least one to both upper bounds.
                 if len(contents) >= size and len(by_main) >= size:
                     break
             if not contents:
-                return WeekConflict(days, "Bu tarihte mevcut menü dışında uygun içerik yok.")
+                return WeekConflict(days, "empty", "Bu tarihte mevcut menü dışında uygun içerik yok.")
             if len(contents) < size:
-                return WeekConflict(days, f"{size} farklı içerik gerekli. Bu tarihler için toplam "
+                return WeekConflict(days, "content", f"{size} farklı içerik gerekli. Bu tarihler için toplam "
                                     f"{len(contents)} farklı içerik var. Gramaj değişikliği tekrarı önlemez.")
             capacity = sum(min(limit, len(group)) for group in by_main.values())
             if capacity < size:
-                return WeekConflict(days, f"Haftalık tekrar üst sınırı {limit} gün. İlk satırdaki "
+                return WeekConflict(days, "limit", f"Haftalık tekrar üst sınırı {limit} gün. İlk satırdaki "
                                     f"{len(by_main)} farklı seçenekle {size} günün en fazla {capacity} günü karşılanabilir.")
-            spaced_capacity = sum(min(limit, len(group), len(spaced[key])) for key, group in by_main.items())
+            spaced_capacity = sum(min(limit, len(group), _spaced(positions[key])) for key, group in by_main.items())
             if spaced_capacity < size:
-                return WeekConflict(days, "İlk satırda art arda tekrara izin verilmediğinde mevcut seçenekler "
+                return WeekConflict(days, "adjacent", "İlk satırda art arda tekrara izin verilmediğinde mevcut seçenekler "
                                     f"ve tekrar sınırıyla {size} günün en fazla {spaced_capacity} günü karşılanabilir.")
     return None
 
@@ -166,10 +277,10 @@ def shared_week(candidates, main, *, previous=None, renew=None, max_repeats=4, c
                 break
     if len(chosen) < 7:
         if len(mains) < 7:
-            raise WeekConflict((), f"Hafta için 7 farklı içerik gerekli. Bu seçimlerle {len(mains)} içerik var.")
+            raise WeekConflict((), "content", f"Hafta için 7 farklı içerik gerekli. Bu seçimlerle {len(mains)} içerik var.")
         if len(counts) == 1:
-            raise WeekConflict((0, 1), "İlk satırda tek seçenek var. İki gün art arda tekrar kaçınılmaz.")
-        raise WeekConflict((), f"Haftalık tekrar üst sınırı {max_repeats} gün. İlk satırdaki "
+            raise WeekConflict((0, 1), "adjacent", "İlk satırda tek seçenek var. İki gün art arda tekrar kaçınılmaz.")
+        raise WeekConflict((), "limit", f"Haftalık tekrar üst sınırı {max_repeats} gün. İlk satırdaki "
                            f"{len(counts)} farklı seçenekle 7 günün en fazla {len(chosen)} günü karşılanabilir.")
     for order in permutations(chosen):
         control.check()
@@ -213,8 +324,7 @@ def dated_week(candidates, main, *, previous=None, renew=None, held=None, max_re
         for i, (signature, key) in enumerate(pool):
             control.check()
             # Each daily pool already contains one candidate per content.
-            # Held dates must keep the exact choice, every other date must change.
-            if held is not None and (day in held) != (i == previous[day]):
+            if not _eligible(day, i, held, previous):
                 continue
             seen[key] += 1
             if seen[key] <= 7:
@@ -249,7 +359,7 @@ def dated_week(candidates, main, *, previous=None, renew=None, held=None, max_re
             return previous
         if conflict:
             raise conflict
-        raise WeekConflict((), "Tarihe özel hedefler, farklı içerik ve haftalık tekrar koşulları birlikte sağlanamadı.")
+        raise WeekConflict((), "combined", "Tarihe özel hedefler, farklı içerik ve haftalık tekrar koşulları birlikte sağlanamadı.")
     return selected
 
 

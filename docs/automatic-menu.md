@@ -855,6 +855,128 @@ Yedi tarihin her birinde ilk alternatifin elle seçilmesi **Yalnız bu günü ye
 
 **Çalışma kaydı.** 02.06–02.16 TSİ arasında ayrılan 12 dakikanın yaklaşık 10 dakikası kullanıldı. Python 3.13 ile 1.586 ana test ve 60 ek test, Edge ile 74 test ve Rust bağlantı testi geçti. Kurulum paketi sınanmadı. Denemeler kurgusal fiyat ve ölçümlerle yazılım davranışını kapsadı. A4 bağımsız klinik incelemesi açık.
 
+### 2 Ocak 2027 · S53 Seçeneğe özel satın alma hesabı ve S54 son eksik fiyat
+
+05.37 TSİ itibarıyla uygulama ve doğrulama için 12 dakika ayrıldı. M01, M02, M08, M10 ve M11 kapsamında haftayı değiştirmeden yeni malzemeyi fiyatlandırmayı ve yalnız bir fiyat eksikken bütçenin izin verdiği paket fiyatını göstermeyi hedefliyoruz. A4 bağımsız incelemesi açık.
+
+| Kurgusal deneme | Beklenen sonuç |
+|---|---|
+| Haftaya yeni giren 100 g hazır ürün için 80 g net başına 100 g çiğ ürün, 100 g paket, 12,05 TL fiyat | 125 g çiğ ürün ve iki paket için 24,10 TL. Mevcut haftanın tutarı ve aday sırası korunur. |
+| Kalan bütçe 24,11 TL ve yalnız iki paketlik bir satırın fiyatı eksik | Paket başına en çok 12,05 TL. Fiyat girilene kadar haftalık toplam bilinmez. |
+| İki eksik fiyat, bilinmeyen paket sayısı veya aşılmış bütçe | Paket fiyatı sınırı gösterilmez. |
+| Başka hazırlama biçimi, görünmeyen aday, eski ölçüm veya geciken yanıt | Yanlış fiyat kabul edilmez. Önceki seçenek yeni ölçümle uygulanamaz. |
+
+**S53 · Yeni ürünler.** [Hafta servisi](../app/services/desktop_week.py) yalnız gösterilen alternatiflerdeki doğrudan besin ve tarif malzemelerinden mevcut haftada bulunmayan FDC ve kaynak çiftlerini çıkarır. Yeni ölçümleri bu kümeyle sınırlar. Aynı ürün birden çok seçenekte geçiyorsa her haftanın miktarını ve paket sayısını ayrı hesaplar. Seçim kimliği, mevcut ve ek ölçümleri kapsar. Geçersiz ölçüm düzeltilebilir. Katalog değişikliği ise önizlemeyi geçersiz kılar. Sıralama, SQL ve şema değişmedi.
+
+**S54 · Son eksik fiyat.** [Karşılaştırma tablosu](../desktop/src/WeekCostComparison.tsx) mevcut hafta ve her seçenek için eksik fiyatları ayrı inceler. Tek eksik satırda paket sayısı biliniyorsa ve ara toplam bütçeyi aşmıyorsa kalan kuruşu paket sayısına `BigInt` ile böler. Bölümün tam kısmı paket fiyatının üst sınırıdır. Bu değer maliyete eklenmez. Bütçe tarayıcıda kalır.
+
+**Windows geliştirme derlemesi.** Edge ile React ekranı geçici USDA kataloğundaki Python servisine bağlandı. Kurgusal 1–7 Ocak haftasında fiyatlı dokuz malzeme toplam 21,00 TL tuttu. Yedinci günün ilk alternatifinde bir ürün çıktı ve iki paket domates eklendi. Sıfır gram reddedildi. Düzeltilen ölçümle [20,00 TL ara toplam ve 12,05 TL paket sınırı](desktop.md#tek-fiyat-eksikken-bütçe) görüldü. Paket fiyatı 12,05 TL girilince 44,10 TL toplam, 23,10 TL artış ve bir kuruş kalan bütçe elde edildi. İkinci seçeneğin eksik fiyatı korunuyordu. İlk seçenek uygulandığında altı tarih korundu. Geri alma bütçeyi temizledi. 900 piksel genişlikte yatay taşma görülmedi. Geçici katalog bayt düzeyinde değişmedi.
+
+**Tarif denemesi.** Ayrı bir geçici katalogda yedi günün her biri için üçer alternatif sınandı. Her birinde mercimek çorbasının altı malzemesi yeni ürün olarak fiyatlandırıldı. Kurgusal 80 g net / 100 g çiğ oranı ve 1 g paketle 5/6 g net katkı 25/24 g çiğ alıma ve iki pakete karşılık geldi. 21 seçeneğin tümünde seçim sonrası listeden kesirlerle ayrı hesaplanan toplam ve maliyet farkı önizlemeyle eşleşti.
+
+**Çalışma kaydı.** 05.37–05.50 TSİ arasında yaklaşık 13 dakika kullanıldı. Ayrılan 12 dakika, hata ve iptal kontrollerinin ardından testler yeniden çalıştırılırken aşıldı. [Python servis testleri](../tests/test_desktop_menu.py) ve [Edge senaryoları](../desktop/tests/menuGenerator.spec.ts) dahil 1.587 ana Python testi, 60 ek test, 77 Edge testi ve Rust bağlantı testi geçti. Kurgusal girdilerle hesaplama ve arayüz davranışı denetlendi. Gerçek fiyatlar ve ölçüm dayanakları doğrulanmadı. Kurulu paket sınanmadı. A4 bağımsız klinik incelemesi açık.
+
+### 2 Ocak 2027 · S55 Kural envanteri ve S56 hipertansiyon doğrulama dosyası
+
+05.54 TSİ itibarıyla kaynak karşılaştırması, kurgusal örnekler, yazılım ve testler için 15 dakika ayrıldı. İlk açık aşama A4. M01, M02, M03, M04, M05, M10, M11, M13 ve M15 için otomatik aramanın hangi girdiye dayandığını ve nerede durduğunu kaydet. Dış uzman kararını ayrı tut.
+
+**Önceden belirlenen kontroller.** 1.500 mg besin katkısına dışarıdan 1,25 g standart tuz eklendiğinde toplam 2.000 mg olur. Açık üst sınırda elenir, kapalı sınırda kalır. Dış tuz tek başına sınıra eşitse açık sınırda arama başlamaz. Kapalı sınırda yalnız tam ve sıfır katkı geçer. Kaynağı 160 yazdırılabilir karakter olan beyan kabul edilmeli. 161 karakter veya satır içi kontrol karakteri iki giriş yolunda da reddedilmeli. Altı porsiyonluk ders çorbasında bir porsiyon ve 1,25 g dış tuz toplamı 10079/12 mg olmalı.
+
+**S55.** [Envanter](menu-rules.md) günlük hedefleri, katalog ve birim kurallarını, sodyum ile toplam KH denemelerini ve birleşim koşullarını kaynaklarıyla eşleştirir. [Kaynak testleri](../tests/test_sources.py) altı bağlantıyı ve yerel SR Legacy arşivindeki altı ögenin kimlik ve birimlerini denetler. Otomatik üretimde kullanılmayan profil ve rapor kuralları ayrı gösterilir.
+
+**S56.** [Hipertansiyon doğrulama dosyası](menu-sodium-validation.md) ve [sabit beklentiler](menu-sodium-validation.csv) hazırlandı. NA-03 kaynağı artık bellek içi denemede ve masaüstünde aynı Python işlevinde denetleniyor. Önceden yalnız masaüstünde uygulanan metin sınırı iki yolda da geçerli. 16 satırın tamamında kesir hesabı ve servis kararı eşleşti. Katalogdaki tarif tuzu ile dış tuz ayrı sayıldı. Gerçek Python servisine bağlanan Edge denemesinde 858,2 mg toplam için açık ve kapalı sınırlar, iki onay, iptal, geri alma ve yineleme kontrol edildi. SQL veya şema değişmedi.
+
+**Çalışma kaydı.** 05.54–06.08 TSİ arasında ayrılan 15 dakikanın yaklaşık 14 dakikası kullanıldı. Ek taramada 1.152 birleşim ayrı hesapla eşleşti. İlk tam çalışmada WHO kılavuzu eklenince konsolun 24 kaynak bekleyen testi başarısız oldu. Beklenti 25 kaynak ve 12 kural olarak düzeltildi. Son çalışmada 1.607 ana Python testi, 60 ek Python testi, 77 Edge testi ve bir Rust bağlantı testi geçti. S55 envanteri ve S56 teknik dosyası hazır. A4 dış uzman kararı, A5 klinik birleşim değerlendirmesi ve kurulu paket kabulü açık.
+
+### 2 Ocak 2027 · S57–S60 Öğün dağılımı ve seçim gerekçeleri
+
+**Plan.** 06.11 TSİ itibarıyla uygulama ve denemelere 20 dakika ayrıldı. S57 için günlük toplam KH ve öğün paylarını etkin sınırlarla, S58 için aynı adayın tarihli sodyum ve KH beyanlarını birlikte göster. S59 için iki koşulun ayrı ayrı sağlanabildiği ama ortak aday bulunamadığı aramayı açıkla. S60 için hedef önceliğini ve günlük aday sırasını seçilen gün ve değişim önizlemesinde göster.
+
+**Beklenen sonuçlar.** K1–K7 ve H1–H4 için payda adayın gerçek toplamı olmalı, sıfır ve kesirli sınırlar korunmalı. B1–B4 için dış tuz bir kez eklenmeli, açık uçta eşitlik ihlal sayılmalı. Eksik veriden çatışma çıkarılmamalı. M05, M10, M11 ve M13 için kilit, yeniden denetim ve onay korunmalı. A4 ve A5 dış incelemesi açık.
+
+**S57 ve S58.** [Birleşik denetim örnekleri](menu-carbs.md#birleşik-denetim-örnekleri) üç öğündeki KH paylarını ve aynı aday için dış tuz dahil günlük sodyumu gösterir. [Karar tablosu](../app/services/menu_review.py) gerçek öğün ve gün miktarlarına göre her bağlayıcı sınıra uzaklığı hesaplar. Yalnız veri tamlığını kontrol eden örtük sıfır sınırı listelenmez. Hesapta, arama motorunda ve klinik kapsamda yeni eşik yok.
+
+**S59.** M02, M04 ve M15 için [çatışma ekranı](images/menu-conflict.png) eksik veriyi dışarıda bırakır. Diğer zorunlu koşulları geçenler arasında yalnız KH ve yalnız sodyum ihlali ayrı örneklerde görülürse ve ortak çözüm yoksa iki kaynak ve kural kimlikleri gösterilir. Tek ihlalde ilk sınırın hangi miktarla kaçırıldığı görünür. Aynı anda birden fazla sınırı ihlal eden birleşimlerden yapay bir yakınlık değeri türetilmez. Sonuç yalnız taranan seçenekler için geçerlidir.
+
+**S60.** M01, M05, M10, M11 ve M13 için [seçim gerekçeleri](desktop.md#menü-seçim-gerekçeleri) hedef önceliğini, zorunluluğu, kilitleri ve aynı günün ilk adayından ayrılan ilk ölçütü açıklar. Haftalık değişim önerisi kabulden önce incelenebilir. Önizleme plan arşivini, PDF'yi veya SQLite şemasını değiştirmez.
+
+**Editör denemesi.** 900 piksel genişlikte Edge, gerçek Python servisi ve geçici SR Legacy kataloğu kullanıldı. İki porsiyonlu örnekte 858,2 mg için açık ve kapalı sınır sonuçları, onaydan vazgeçme, uygulama, geri alma ve yineleme doğrulandı. 2–8 Ocak tarihli ikinci denemede son günün dış tuzu 0 g, diğerlerininki 1 g idi. Aynı besin sınırını kullanan yedi gün arasında son günün beyanı korundu. Seçilen değişimin açıklaması önizlemeyle birebir eşleşti. İki denemede de geçici katalog ve vaka dosyaları değişmedi.
+
+**Çalışma kaydı.** 06.11–06.25 TSİ arasında ayrılan 20 dakikanın yaklaşık 14 dakikası kullanıldı. 16 aramadaki 128 birleşimin eleme dağılımları ayrı hesapla eşleşti. Çözümü bilinen 10 aramanın 10'unda aday bulundu. İki aramada ayrı ayrı sağlanabilen koşullar birlikte karşılanamadı. Dört aramada hiçbir seçenek sodyum koşulunu sağlamadı. İlk tam çalışmada haftalık satırın günlük alternatif karşılaştırması içermemesi gerektiğini denetleyen test başarısız oldu. Tarih içi karşılaştırma ayrı açıklama alanına taşındı. Son turda 1.608 ana Python testi, 60 ek Python testi, 79 Edge testi ve bir Rust bağlantı testi geçti. A4 ve A5 bağımsız incelemesi ile kurulu paket kabulü açık.
+
+### 2 Ocak 2027 · S61 Aynı birleşimde birden çok KH ihlali
+
+**Plan.** 12.45 TSİ itibarıyla geliştirme ve testler için 10 dakika ayrıldı. M02, M04 ve M15 kapsamında, sodyum koşulunu geçen ancak birden fazla KH sınırını birlikte ihlal eden birleşimleri çelişki ekranında ayrı göster. Arama sırasını, eşikleri ve onay akışını koru.
+
+**Beklenti.** [Üç öğünlü örnekte](menu-carbs.md#tekrar-hesaplanabilir-deneme) dış katkı 0 mg ve sınır < 1.400 mg iken 40 g seçeneği hem günlük 35 g hem ikinci öğündeki 8 g alt sınırını kaçırır. Bu tek birleşim iki kez sayılmamalı. 75 g seçeneği yalnız öğün alt sınırını kaçırır. Sodyumu da aşan veya eksik veri içeren birleşimler bu iki gruba girmemeli.
+
+**Uygulama.** [Arama motoru](../app/engine/menu_search.py) tek ögeye ait birden fazla ihlali, birlikte karşılanmayan kural kimliklerine göre gruplar. İndeksli aramada son öğün seçeneklerinin bit maskelerini ayırır. Tam taramada aynı kimlikleri sıralayıp sayar. [Önizleme](../app/services/menu_review.py) sodyum ve KH çelişkisinde en sık görülen beş ayrı KH grubunu ve kalan birleşim sayısını döndürür. Eşit sayıda kural kimliklerinin sırası kullanılır. Menü seçimi, sıralama, SQL ve şema değişmedi.
+
+**Denetim.** Bellek içi ek taramada dört öğünün her birinde (toplam KH g, sodyum mg) çiftleri (0, 4), (2, 2) ve (4, 0) olarak seçildi. İkinci öğünün ortanca seçeneğinde sodyumun bilinmediği durum da sınandı. Günlük KH alt sınırı ve sodyum üst sınırı için ayrı ayrı 4, 8, 12 değerleri, sodyum için iki işaret ve her öğün için ≥ 2 veya ≤ 2 g KH denendi. 576 arama ve 46.656 birleşimde doğrudan tam sayı hesabı, indeksli arama ve tam tarama eşleşti. 7.776 birleşim eksik kaldı. 10.608 birleşim yalnız KH için birden çok koşulu kaçırdı.
+
+**Ekran kontrolü.** Geçici katalog ve kurgusal vaka ile üretilen Python yanıtı Edge'deki [çelişki ekranına](images/menu-kh-overlap.png) aktarıldı. Sekiz birleşimden üçü yalnız sodyum, ikisi yalnız KH, üçü her ikisi nedeniyle elendi. 40 ve 75 g seçenekleri beklendiği gibi ayrıldı. 900 pikselde yatay taşma görülmedi. Geçici katalog ve vaka dosyalarının içeriği değişmedi.
+
+**Geniş tarama.** İlk iki öğünde 0–49, üçüncüde 0–99 tam sayı seçenekleri aynı sayıda g KH ve mg sodyum verdi. Kurgusal günlük koşullar ≥ 100 g KH ve < 100 mg sodyum, üç öğünün her birinde ≥ 25 g KH idi. 250.000 birleşimden 127.500'ü yalnız KH, 43.950'si yalnız sodyum, 78.550'si her iki öge nedeniyle elendi. Yalnız KH grubunda 2.925 birleşim tek sınırı kaçırdı. Kalan 124.575 birleşimin yedi ihlal grubuna dağılımı ayrı tam sayı hesabıyla eşleşti.
+
+**Çalışma kaydı.** 12.45–12.51 TSİ arasında ayrılan 10 dakikanın yaklaşık 6 dakikası kullanıldı. 1.609 ana Python testi, 60 ek Python testi, 80 Edge testi ve bir Rust bağlantı testi geçti. Kurgusal örneklerde sayım ve gösterim doğrulandı. Yeni klinik eşik eklenmedi. A4 ve A5 bağımsız incelemesi ve kurulu paket kabulü açık.
+
+### 2 Ocak 2027 · S62–S65 Aday bulunamadığında öğün ve gün denetimi
+
+**Plan.** 13.00 TSİ itibarıyla geliştirme ve doğrulamaya 15 dakika ayrıldı. M01, M02, M04, M05, M11 ve M15 kapsamında tek tek öğünlerin hangi koşullarda elendiğini, öğünleri geçen birleşimleri hangi günlük sınırların elediğini ve ilgili girişlere nasıl dönüleceğini göster. Tarihli ve ortak koşulları, eksik veriyi ve kilitleri koru.
+
+**Beklenti.** Bir öğünde 50, 100, 150 g armut ve 50–70 kcal öğün sınırı kullan. 28,5 ve 85,5 kcal öğünde elenir. 57 kcal öğün sınırını geçer, günlük 60–61 kcal koşulunda elenir. İkinci bir öge aynı birleşimi elerse günlük sayım değişmemeli. Bir öğünde seçenek kalmazsa günlük ihlal grubu oluşmamalı. İlgili alana dönmek girdileri değiştirmemeli. Düzenleme önceki onayı kaldırmalı.
+
+**S65 · 13.07 TSİ.** İlk ekran denemesinde öğünleri geçen 384 birleşimin genel aralığı her satırda tekrarlandı. Ayrılan süre içinde bu gösterimi her grubun kendi alt ve üst değerleriyle değiştir. Örneğin enerji hedefinin altında kalan bir grubun en yüksek enerjisi hedefin altında olmalı. Aynı grupta iki ögenin uçları farklı birleşimlerden gelebilir.
+
+**S62 · Öğünler.** [Python servisi](../app/services/menu_limits.py) veri eksiklerini ve dışlanan seçenekleri öğün ihlallerinden ayırır. Tam verili seçenekler, aynı anda ihlal ettikleri öğün koşullarına göre gruplandırılır. En sık görülen üç grubun her biri için bir seçeneğin bütün satırları gösterilir. Tek ihlalde sınıra en yakın, çoklu ihlalde ilk örnek kullanılır. Kilitli satırların katkısı korunur. Diğer gruplardaki seçenek sayısı ayrıca verilir.
+
+**S63 ve S65 · Günler.** [Arama motoru](../app/engine/menu_search.py) yalnız verisi tam ve tüm öğün sınırlarını geçen birleşimleri günlük ihlal gruplarına ayırır. İndeksli yolda son öğün seçeneklerinin bit maskelerini, tam taramada ihlal edilen günlük kuralların sıralanmış kimliklerini kullanır. Her grupta her ihlal için kendi en düşük ve en yüksek değeri saklanır. Hiçbir aday yokken grup sayılarının toplamı, her öğünde kalan seçenek sayılarının çarpımına eşit olmalıdır. Servis bu eşitliği denetler ve en sık görülen beş grubun ayrıntılarını döndürür. Diğer birleşimler ayrıca sayılır.
+
+**S64 · Editöre dönüş.** [Eleme ekranı](../desktop/src/MenuElimination.tsx) miktarı, sınırı veya hedefi değiştirmeden ilgili alanı açar. Tarihli KH koşulunda daha sıkı uç, eşitlikte ortak uç açılır. Sodyum satırında besinlere kalan değer ve beyanın kendisi ayrılır. Arama sırası, kabul kuralları, SQL ve şema değişmedi. Elenen örnekler önizlemede kalır.
+
+**Ayrı hesap.** Üç başlangıç öğününde kahvaltı ≤ 450 kcal, günlük enerji tam 1.750 kcal ve günlük protein 80–90 g zorunlu seçildi. Diğer hedefler yalnız sıralama içindi. Yerel SR Legacy 2018-04 arşivinde `food_nutrient.csv` içinden 13 besinin 1008 ve 1003 değerleri okundu. Net gramlar ve 100 g başına değerlerle yapılan kesir hesabı 8 × 8 × 24 birleşimi kapsadı. Altı kahvaltı seçeneği 1.152 birleşimi eledi. Sınırı aşan en yakın kahvaltı 462,08 kcal idi.
+
+| Kalan birleşimlerin kaçırdığı koşullar | Sayı | Enerji aralığı (kcal) | İhlal edilen protein koşulundaki aralık (g) |
+|---|---:|---:|---:|
+| Enerji ve protein alt sınırı | 146 | 1.372,98–1.730,18 | 58,784–79,904 |
+| Enerji alt, protein üst sınırı | 138 | 1.291,98–1.649,93 | 90,044–112,869 |
+| Yalnız enerji alt sınırı | 98 | 1.294,98–1.653,68 | — |
+| Enerji üst, protein alt sınırı | 2 | 1.768,68–1.771,68 | 70,529–70,759 |
+
+**Doğrulama.** Edge'deki [ekranın](images/menu-elimination.png) menü çağrıları geçici USDA kataloğu kullanan Python servisine bağlandı. Sayılar ve uçlar ayrı hesapla eşleşti. Kahvaltı alanına dönmek onayı korudu. İkinci kurgusal denemede kahvaltı üst sınırı 650 kcal, enerji 1.750–1.900 kcal ve protein yalnız sıralama hedefi olarak girildi. Yeniden onaylandığında sekiz içerik bulundu. İlk adayın 11 satırı uygulandı, geri almada boş taslak geri geldi. Katalog içeriği değişmedi. S61'deki 576 arama ayrıca tekrarlandı. 46.656 birleşimde 768 günlük grubun sayıları ve uç değerleri doğrudan tam sayı hesabıyla eşleşti.
+
+**Haftalık denemeler.** 2–8 Ocak haftasında son güne özel 9.999 kcal hedefiyle 1.536 birleşim günlük adımda elendi. 3 Ocak seçiliyken bağlantı 8 Ocak'ın alanını açtı. Ortak hedef korundu. Tarihli koşul kaldırılıp yeniden onaylandığında yedi gün birlikte üretildi.
+
+Geçici v3 örneğinde 1–7 Ocak haftasının son kahvaltısına kurgusal ≤ 0 g KH koşulu girildi. Sekiz kahvaltının en düşük toplam KH miktarı 34,2664 g idi. 1.536 birleşim öğün aşamasında elendi. İkinci denemede bu sınır 200 g, son günün sodyum koşulu ≤ 400 mg ve plan dışı tuz 1 g olarak girildi. Besinlere kalan sınır 0 mg olduğundan 456,3–834 mg aralığındaki tüm birleşimler günlük adımda elendi. KH ve sodyum bağlantıları doğru tarih ve girişleri açtı. Uçlar SR Legacy 1005 ve 1093 kayıtlarıyla ayrıca hesaplandı. Katalog ve vaka dosyaları bayt düzeyinde korundu.
+
+**Çalışma kaydı.** 13.00–13.12 TSİ arasında ayrılan 15 dakikanın yaklaşık 12 dakikası kullanıldı. 1.614 ana Python testi, 60 ek Python testi, 81 Edge testi ve bir Rust bağlantı testi geçti. Ek Edge denemelerinde menü çağrıları gerçek Python servisine yönlendirildi. Kurulu Tauri paketi sınanmadı. Doğrulama kurgusal girdiler, yazılım kararları ve yerel arşivdeki değerlerin aritmetiğiyle sınırlı. A4 ve A5 bağımsız incelemesi açık.
+
+### 2 Ocak 2027 · S66–S68 · Haftanın kurulamayan günleri
+
+**Plan · 13.14 TSİ · 15 dakika.** Her gün için aday varken haftanın neden kurulamadığını göster. S66'da çakışan tarihlerdeki ayrı içerikleri ve ilk satır seçeneklerini say. S67'de yedi günlük önizleme ve yenileme ekranında dayanakları göster. S68'de geçici katalogda hesabı, ayarlara dönüşü ve eski haftanın korunmasını denetle. Bir üst sınırın kesin çözüm sayısı sanılması ve gramajın yeni içerik sayılması risklerini ayrı örneklerle sına.
+
+**S66 · Hesap.** [Haftalık seçim](../app/services/menu_week.py) çakışmanın türünü ve ilgili tarihleri döndürür. Arama, her tarihte aynı ilk satır için en çok yedi içeriği dener. Açıklama sayıları ise o tarihler için tam günlük listelerden hesaplanır. Gramaj ve aynı öğündeki satır sırası içerik kimliğini değiştirmez. Aynı içerik iki ayrı ilk satırla görüldüğünde genel toplamda bir kez sayılır. Bir ilk satırın kullanım üst sınırı üç değerin en küçüğüdür.
+
+- O besin veya tarifle başlayan farklı günlük içerik sayısı
+- Kullanıcının belirlediği haftalık tekrar sınırı
+- Seçeneğin bulunduğu tarihlerden art arda gelmeyecek biçimde seçilebilecek en çok gün sayısı
+
+Genel üst sınır, satır sınırları toplamını, farklı içerik sayısını ve incelenen tarih sayısını aşamaz. Birlikte sağlanamayan koşullar için tek engel kanıtlanamadığında yedi günün tamamı gösterilir. Kısmi plan üretilmez.
+
+**S67 · Masaüstü.** [Haftalık servis](../app/services/desktop_week.py) yalnız açıkça `explainWeek: true` isteyen çağrıya ayrıntı ekler. Bu alan seçim kimliğini değiştirmez. İlk denemede başarısızlık yanıtında yalnız açıklama vardır. Yenilemede önceki seçim ve alışveriş listesi ile birlikte geçici açıklama gelir. [Ekran](../desktop/src/WeekConflict.tsx) ilk yedi satırı ve varsa gösterilmeyen seçenek sayısını verir. [Tarih ve ayar bağlantıları](desktop.md#hafta-oluşmadığında-veya-yenilenemediğinde) alanı açar. Sabitleme, değişiklik ve yeniden onay kullanıcıya aittir. SQL ve şema değişmedi.
+
+**S68 · Ayrı kontrol.** Üç başlangıç öğünündeki net gramlar ve yerel SR Legacy 2018-04 arşivindeki 1008 değerleriyle kesir hesabı yapıldı. 1.536 birleşim 12 farklı içeriğe ayrıldı. Akşamın ilk satırındaki alabalık, nohut ve tavuk seçeneklerinin her biri dört içerikte bulundu. Üç seçenekten oluşan tüm diziler ayrıca tarandı. Art arda aynı seçeneği kullanmadan ikişer günlük sınırla altı gün için 30 dizi, yedi gün için sıfır dizi bulundu. Üçer günlük sınırla yedi gün için 168 dizi bulundu. Bunlar yalnız ilk satır dizileridir.
+
+**Edge ve Python.** [2–8 Ocak örneğinde](images/week-conflict.png) sınır iki günden üç güne elle değiştirilip yeniden onaylanınca yedi ayrı içerik oluştu. Kurgusal 1.746,82 kcal değerine tam uyan yalnız bir birleşim vardı. Bu koşul hem 3 hem 8 Ocak'a verildiğinde yalnız bu iki tarih gösterildi. Tek başına 8 Ocak'a verildiğinde hafta kuruldu. Tek gün ve toplu yenileme başarısız olduğunda yedi menü, seçim sırası, önizleme kimliği ve alışveriş listesi korundu. Bağlantıdan açılan 8 Ocak elle sabitlenince diğer altı gün değişti. Geçici katalog bayt düzeyinde aynı kaldı.
+
+**Yenileme denetimi.** [Otomatik testte](../tests/test_menu_week.py) 300 kurgusal hafta için çözüm bulunup bulunmadığı doğrudan sıralamalarla karşılaştırılır. Çakışan tarihlerde her seçeneğin art arda gelmeyen gün sayısı tüm tarih alt kümeleriyle doğrulanır. Ek bir çalışmada 82027 tohumu ile 1.600 kurgusal yenileme denendi. 161 yenileme gerçekleşti. Kalanlarda 601 kez yeni seçenek kalmadı, 409 kez içerik, 406 kez komşuluk ve 19 kez tekrar sınırı engeli saptandı. Dört durumda yalnız koşulların birlikte sağlanamadığı gösterilebildi. Bildirilen tarihlerde 15.914 kısmi ve tam yerleşim tek tek kontrol edildi. Hiçbir geçerli yerleşim bildirilen üst sınırı aşmadı.
+
+**Çalışma kaydı.** 13.14–13.26 TSİ arasında ayrılan 15 dakikanın yaklaşık 12 dakikası kullanıldı. 1.619 ana Python testi, 60 ek Python testi, 84 Edge testi ve bir Rust bağlantı testi geçti. Ek Edge denemelerinde menü çağrıları gerçek Python servisine bağlandı. Kurulu Tauri paketi sınanmadı. Kontroller kurgusal menülerde seçim, aritmetik, ekran davranışı ve geçici katalogla sınırlı. Yeni klinik kural eklenmedi. Bağımsız A4 ve A5 incelemesi açık.
+
+### 2 Ocak 2027 · S69–S72 · Tek günün önündeki engeller ve iki günün içerik değişimi
+
+**Plan · 13.56 TSİ · 15 dakika.** S69'da diğer altı günün hangi içerikleri ve ilk satırları engellediğini göster. S70'te tek gün seçeneği kalmadığında sabit günlere dokunmadan iki tarihin içeriklerini karşılıklı değiştirme olanağını denetle. S71'de iki günün kendi hedefleriyle hesaplanan porsiyonlarını ve alışveriş farkını seçimden önce karşılaştır. S72'de tarihli hedeflerin karışması, eski bir seçimin uygulanması ve haftalık tekrar risklerini bağımsız sayım ve geri alma denemesiyle sına. Değişiklik yalnız açık seçimle haftalık önizlemeye uygulanmalı.
+
 ## 11. Kabul senaryoları
 
 | Kimlik | Kurgusal deneme | Beklenen kanıt |

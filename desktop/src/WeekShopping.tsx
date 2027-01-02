@@ -3,7 +3,7 @@ import {message} from './api'
 import {decimal} from './menuNumbers'
 
 type PriceInfo = {currency:'TRY', date:string, region:string, source:string}
-type Measurement = {raw:string, net:string, package:string, evidence:string, price?:PriceInfo & {amount:string}}
+export type Measurement = {raw:string, net:string, package:string, evidence:string, price?:PriceInfo & {amount:string}}
 export type Basis = Measurement & {
   fdc:string, source:string
 }
@@ -71,13 +71,51 @@ export function PurchaseResult({value:p}:{value:Purchase}) {
   </div>
 }
 
+export function readyToCalculate(values:Measurement) {
+  const {price}=values
+  return Boolean(values.raw && values.net && values.evidence.trim() && (!price ||
+    (values.package && price.amount && price.region.trim() && price.date && price.source.trim())))
+}
+
+export function PurchaseFields({values,edit}:{values:Measurement,edit:(next:Measurement)=>void}) {
+  const price=values.price
+  return <>
+    <p className="my-2">Aynı örneğin çiğ ağırlığını ve listedeki hazırlama biçiminde elde edilen net ağırlığı gir.
+      Paket için ambalaj hariç çiğ ürün gramını kullan.</p>
+    <div className="grid gap-2 sm:grid-cols-3">
+      {([['raw','Çiğ örnek (g)'],['net','Hazır net (g)'],['package','Paket (g, isteğe bağlı)']] as const)
+        .map(([key,label])=><label key={key} className="min-w-0 flex flex-col items-start!">{label}
+          <input inputMode="decimal" value={values[key]} onChange={e=>edit({...values,[key]:e.target.value})}/>
+        </label>)}
+    </div>
+    <label className="flex flex-col items-start! mt-2">Ölçüm dayanağı
+      <input value={values.evidence} maxLength={160} placeholder="Ölçüm veya etiket kaynağı"
+        onChange={e=>edit({...values,evidence:e.target.value})}/>
+    </label>
+    <label className="package-price mt-2 flex items-center gap-2">
+      <input type="checkbox" checked={!!price} onChange={e=>edit({...values,price:e.target.checked
+        ? {amount:'',currency:'TRY',date:'',region:'',source:''} : undefined})}/>
+      Paket fiyatı ekle
+    </label>
+    {price && <>
+      <p className="muted my-2">Paket gramını ve aşağıdaki dört alanı doldur. Fiyat bilinmiyorsa seçimi kaldır.</p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {([['amount','Paket fiyatı (TL)'],['date','Fiyat tarihi'],['region','Bölge'],['source','Fiyat kaynağı']] as const)
+          .map(([key,label])=><label key={key} className="min-w-0 flex flex-col items-start!">{label}
+            <input type={key==='date'?'date':'text'} inputMode={key==='amount'?'decimal':undefined}
+              maxLength={key==='amount'?12:100} value={price[key]}
+              onChange={e=>edit({...values,price:{...price,[key]:e.target.value}})}/>
+          </label>)}
+      </div>
+    </>}
+  </>
+}
+
 function PurchaseForm({row,calculate,publish,disabled}:{
   row:Ingredient,calculate:Calculate,publish:Publish,disabled:boolean
 }) {
   const [values,setValues]=useState(empty)
   const result=row.purchase
-  const price=values.price
-  const missingPrice=price && (!values.package || !price.amount || !price.region.trim() || !price.date || !price.source.trim())
   const [error,setError]=useState('')
   const [busy,setBusy]=useState(false)
   const serial=useRef(0)
@@ -109,37 +147,10 @@ function PurchaseForm({row,calculate,publish,disabled}:{
   }
   return <details className="metric my-2" data-fdc={row.fdc} data-source={row.source}>
     <summary>Satın alma hesabı{result && ' · '+decimal(result.rawDisplay)+' g çiğ'}</summary>
-    <p className="my-2">Aynı örneğin çiğ ağırlığını ve listedeki hazırlama biçiminde elde edilen net ağırlığı gir.
-      Paket için ambalaj hariç çiğ ürün gramını kullan.</p>
     <fieldset disabled={disabled} className="min-w-0">
-      <div className="grid gap-2 sm:grid-cols-3">
-        {([['raw','Çiğ örnek (g)'],['net','Hazır net (g)'],['package','Paket (g, isteğe bağlı)']] as const)
-          .map(([key,label])=><label key={key} className="min-w-0 flex flex-col items-start!">{label}
-            <input inputMode="decimal" value={values[key]} onChange={e=>edit({...values,[key]:e.target.value})}/>
-          </label>)}
-      </div>
-      <label className="flex flex-col items-start! mt-2">Ölçüm dayanağı
-        <input value={values.evidence} maxLength={160} placeholder="Ölçüm veya etiket kaynağı"
-          onChange={e=>edit({...values,evidence:e.target.value})}/>
-      </label>
-      <label className="package-price mt-2 flex items-center gap-2">
-        <input type="checkbox" checked={!!price} onChange={e=>edit({...values,price:e.target.checked
-          ? {amount:'',currency:'TRY',date:'',region:'',source:''} : undefined})}/>
-        Paket fiyatı ekle
-      </label>
-      {price && <>
-        <p className="muted my-2">Paket gramını ve aşağıdaki dört alanı doldur. Fiyat bilinmiyorsa seçimi kaldır.</p>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {([['amount','Paket fiyatı (TL)'],['date','Fiyat tarihi'],['region','Bölge'],['source','Fiyat kaynağı']] as const)
-            .map(([key,label])=><label key={key} className="min-w-0 flex flex-col items-start!">{label}
-              <input type={key==='date'?'date':'text'} inputMode={key==='amount'?'decimal':undefined}
-                maxLength={key==='amount'?12:100} value={price[key]}
-                onChange={e=>edit({...values,price:{...price,[key]:e.target.value}})}/>
-            </label>)}
-        </div>
-      </>}
+      <PurchaseFields values={values} edit={edit}/>
       <div className="flex gap-2 flex-wrap mt-3">
-        <button type="button" disabled={busy || !!result || missingPrice || !values.raw || !values.net || !values.evidence.trim()}
+        <button type="button" disabled={busy || !!result || !readyToCalculate(values)}
           onClick={run}>Alım miktarını hesapla</button>
         <button type="button" onClick={()=>edit(empty)}>Ölçümü temizle</button>
       </div>
